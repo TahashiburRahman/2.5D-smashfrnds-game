@@ -1,0 +1,240 @@
+{
+  "version": "0.1.0-prototype",
+  "format": "PNG RGBA sprite atlas",
+  "grid": {
+    "columns": 4,
+    "rows": 4,
+    "cell_width": 128,
+    "cell_height": 128,
+    "index_base": 0,
+    "order": "row-major"
+  },
+  "anchor_px": [
+    64,
+    112
+  ],
+  "facing": "right",
+  "source": "AI-generated pose atlas; prototype resolution; costume variations may differ from original portraits.",
+  "clips": {
+    "idle": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 3,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 9,
+      "loop": true
+    },
+    "jump": {
+      "frames": [
+        6
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "fall": {
+      "frames": [
+        7
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "light_attack": {
+      "frames": [
+        8,
+        9,
+        8
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "heavy_attack": {
+      "frames": [
+        10,
+        11,
+        10
+      ],
+      "fps": 7,
+      "loop": false
+    },
+    "block": {
+      "frames": [
+        12
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "dodge": {
+      "frames": [
+        13
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "hit": {
+      "frames": [
+        14
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "knockout": {
+      "frames": [
+        15
+      ],
+      "fps": 1,
+      "loop": false
+    }
+  },
+  "fighters": [
+    {
+      "id": "blaze",
+      "sheet": "blaze_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          38,
+          93
+        ],
+        "height": [
+          31,
+          82
+        ]
+      }
+    },
+    {
+      "id": "meilin",
+      "sheet": "meilin_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          43,
+          96
+        ],
+        "height": [
+          33,
+          84
+        ]
+      }
+    },
+    {
+      "id": "aegis",
+      "sheet": "aegis_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          47,
+          94
+        ],
+        "height": [
+          30,
+          83
+        ]
+      }
+    },
+    {
+      "id": "dune",
+      "sheet": "dune_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          56,
+          96
+        ],
+        "height": [
+          26,
+          81
+        ]
+      }
+    },
+    {
+      "id": "titan",
+      "sheet": "titan_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          53,
+          96
+        ],
+        "height": [
+          26,
+          85
+        ]
+      }
+    },
+    {
+      "id": "nyx",
+      "sheet": "nyx_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          44,
+          96
+        ],
+        "height": [
+          23,
+          77
+        ]
+      }
+    },
+    {
+      "id": "volt",
+      "sheet": "volt_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          47,
+          95
+        ],
+        "height": [
+          25,
+          80
+        ]
+      }
+    },
+    {
+      "id": "frost",
+      "sheet": "frost_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          46,
+          95
+        ],
+        "height": [
+          28,
+          78
+        ]
+      }
+    },
+    {
+      "id": "thorn",
+      "sheet": "thorn_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          44,
+          97
+        ],
+        "height": [
+          23,
+          81
+        ]
+      }
+    },
+    {
+      "id": "shade",
+      "sheet": "shade_animations.png",
+      "source_pose_size_px_range": {
+        "width": [
+          38,
+          93
+        ],
+        "height": [
+          21,
+          76
+        ]
+      }
+    }
+  ]
+}
