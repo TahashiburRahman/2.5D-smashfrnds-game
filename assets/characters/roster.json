@@ -1,0 +1,76 @@
+{
+  "game": "SmashFrnds",
+  "asset_version": "0.1.0",
+  "sprite_type": "static_base_pose",
+  "canvas_px": [
+    384,
+    448
+  ],
+  "facing": "right",
+  "anchor_px": [
+    192,
+    430
+  ],
+  "characters": [
+    {
+      "id": "blaze",
+      "name": "Blaze",
+      "role": "Street brawler",
+      "sprite": "blaze.png"
+    },
+    {
+      "id": "meilin",
+      "name": "Meilin",
+      "role": "Martial artist",
+      "sprite": "meilin.png"
+    },
+    {
+      "id": "aegis",
+      "name": "Aegis",
+      "role": "Armored knight",
+      "sprite": "aegis.png"
+    },
+    {
+      "id": "dune",
+      "name": "Dune",
+      "role": "Desert ranger",
+      "sprite": "dune.png"
+    },
+    {
+      "id": "titan",
+      "name": "Titan",
+      "role": "Heavy wrestler",
+      "sprite": "titan.png"
+    },
+    {
+      "id": "nyx",
+      "name": "Nyx",
+      "role": "Cyber ninja",
+      "sprite": "nyx.png"
+    },
+    {
+      "id": "volt",
+      "name": "Volt",
+      "role": "Tech engineer",
+      "sprite": "volt.png"
+    },
+    {
+      "id": "frost",
+      "name": "Frost",
+      "role": "Ice sorceress",
+      "sprite": "frost.png"
+    },
+    {
+      "id": "thorn",
+      "name": "Thorn",
+      "role": "Nature druid",
+      "sprite": "thorn.png"
+    },
+    {
+      "id": "shade",
+      "name": "Shade",
+      "role": "Shadow assassin",
+      "sprite": "shade.png"
+    }
+  ]
+}
