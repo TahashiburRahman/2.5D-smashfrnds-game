@@ -36,3 +36,6 @@ P is reserved for the shared guide; P1 heavy attack is G. The button sits inside
 
 ## Health and match ending
 HP bars visualize clamp(100 - damage, 0, 100) and reset on respawn. Do not add HP-based elimination without explicit approval; the core game retains stock/ring-out rules. Freeze fighters immediately at match end, show FINISH for 0.9 seconds, then reveal results. Guard the delayed transition against stale match UI.
+
+## V0.1.1 branch instructions
+On develop/v0.1.1-hd-visuals, follow docs/HD_VISUAL_PLAN.md. Preserve main and the original assets until an accepted HD pilot. Use native HD source renders, not interpolated legacy images. Per-fighter atlas overrides are supported; retain the current combat and collision coordinate system. Avoid caching every HD atlas at once. Do not publish or merge as V0.1.1 until the actual assets and visual/performance tests are complete.

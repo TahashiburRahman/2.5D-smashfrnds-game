@@ -41,3 +41,9 @@
 - Graphical capture run 48253670290 passed and refreshed the three README screenshots. The executable's source commit is 1ab1855; later changes are documentation/screenshots only.
 - Owner approved promoting the completed V0.1.0 core milestone to main; retain the development branch and all original assets. No additional gameplay changes in this promotion.
 - Full manual acceptance, final balance, higher-resolution animations, unique moves, audio and online play remain future work. The executable remains an unsigned development prerelease.
+
+## V0.1.1 HD visual overhaul — groundwork
+- Created a separate development branch from the verified V0.1.0 main checkpoint.
+- Added per-fighter grid, anchor, clip and display-height overrides with legacy compatibility; KO art inherits fighter scale and offset. Explicit linear filtering and match-level atlas cache clearing.
+- Updated asset validator and runtime probe to cover flexible atlas dimensions and synthetic HD anchor/scale math. Added HD source artwork production plan and separate validation workflow.
+- No HD artwork replaced yet; new runtime CI pending. No main merge or V0.1.1 executable release.

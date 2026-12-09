@@ -14,6 +14,9 @@ var metadata: Dictionary = {}
 var problems: Array[String] = []
 var cache: Dictionary = {}
 var sheet_paths: Dictionary = {}
+var fighter_visuals: Dictionary = {}
+const LEGACY_DISPLAY_HEIGHT := 172.8
+const MAX_ATLAS_SIZE := 4096
 
 func read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -29,15 +32,15 @@ func initialize() -> bool:
 	problems.clear()
 	cache.clear()
 	sheet_paths.clear()
+	fighter_visuals.clear()
 	roster = read_json(ROOT + "roster.json").get("characters", [])
 	metadata = read_json(ANIM + "animations.json")
 	if roster.size() != 10:
 		problems.append("Expected 10 roster entries")
-	var grid: Dictionary = metadata.get("grid", {})
-	if int(grid.get("columns",0)) != 4 or int(grid.get("rows",0)) != 4 or int(grid.get("cell_width",0)) != 128 or int(grid.get("cell_height",0)) != 128:
-		problems.append("Unexpected animation grid")
 	for fighter in metadata.get("fighters",[]):
-		sheet_paths[str(fighter["id"])] = ANIM + str(fighter["sheet"])
+		var id: String = str(fighter["id"])
+		sheet_paths[id] = ANIM + str(fighter["sheet"])
+		fighter_visuals[id] = fighter
 	for fighter in roster:
 		var id: String = fighter["id"]
 		var portrait: String = ROOT + str(fighter["sprite"])
@@ -45,33 +48,71 @@ func initialize() -> bool:
 			problems.append("Missing " + portrait)
 		if not sheet_paths.has(id) or not ResourceLoader.exists(str(sheet_paths.get(id,""))):
 			problems.append("Missing atlas for " + id)
+			continue
+		validate_visual(id)
 	for stage in MAPS:
 		if not ResourceLoader.exists(MAP_ROOT + str(stage["file"])):
 			problems.append("Missing map " + str(stage["file"]))
-	var clips: Dictionary = metadata.get("clips",{})
+	return problems.is_empty()
+
+func grid_for(id: String) -> Dictionary:
+	return fighter_visuals.get(id,{}).get("grid",metadata.get("grid",{}))
+
+func clips_for(id: String) -> Dictionary:
+	return fighter_visuals.get(id,{}).get("clips",metadata.get("clips",{}))
+
+func anchor_for(id: String) -> Array:
+	return fighter_visuals.get(id,{}).get("anchor_px",metadata.get("anchor_px",[]))
+
+func visual_settings(id: String) -> Dictionary:
+	var grid := grid_for(id)
+	var cell := Vector2(float(grid["cell_width"]),float(grid["cell_height"]))
+	var anchor := anchor_for(id)
+	var display_height := float(fighter_visuals.get(id,{}).get("display_cell_height",LEGACY_DISPLAY_HEIGHT))
+	return {"offset":cell*0.5-Vector2(float(anchor[0]),float(anchor[1])), "scale":Vector2.ONE*(display_height/cell.y)}
+
+func validate_visual(id: String) -> void:
+	var grid := grid_for(id)
+	var cols := int(grid.get("columns",0))
+	var rows := int(grid.get("rows",0))
+	var w := int(grid.get("cell_width",0))
+	var h := int(grid.get("cell_height",0))
+	if cols<=0 or rows<=0 or w<=0 or h<=0 or cols*w>MAX_ATLAS_SIZE or rows*h>MAX_ATLAS_SIZE:
+		problems.append("Invalid atlas grid for "+id)
+		return
+	var anchor := anchor_for(id)
+	if anchor.size()!=2 or float(anchor[0])!=w*0.5 or float(anchor[1])<0 or float(anchor[1])>h:
+		problems.append("Invalid centered foot anchor for "+id)
+	var height := float(fighter_visuals[id].get("display_cell_height",LEGACY_DISPLAY_HEIGHT))
+	if height<=0 or height>300:
+		problems.append("Invalid display cell height for "+id)
+	var clips := clips_for(id)
+	if clips.size()!=CLIPS.size():
+		problems.append("Unexpected clip count for "+id)
 	for name in CLIPS:
 		if not clips.has(name):
-			problems.append("Missing clip " + name)
+			problems.append("Missing clip "+name+" for "+id)
 			continue
 		var clip: Dictionary = clips[name]
-		if float(clip.get("fps",0)) <= 0 or clip.get("frames",[]).is_empty():
-			problems.append("Invalid clip " + name)
+		if float(clip.get("fps",0))<=0 or clip.get("frames",[]).is_empty():
+			problems.append("Invalid clip "+name+" for "+id)
 		for index in clip.get("frames",[]):
-			if int(index) < 0 or int(index) >= 16:
-				problems.append("Invalid frame in " + name)
-	return problems.is_empty()
+			if float(index)!=int(index) or int(index)<0 or int(index)>=cols*rows:
+				problems.append("Invalid frame in "+name+" for "+id)
+
 
 func frames_for(id: String) -> SpriteFrames:
 	if cache.has(id):
 		return cache[id]
 	var frames := SpriteFrames.new()
 	var atlas: Texture2D = load(sheet_paths[id])
-	var grid: Dictionary = metadata["grid"]
+	var grid := grid_for(id)
 	var w := int(grid["cell_width"])
 	var h := int(grid["cell_height"])
 	var cols := int(grid["columns"])
-	for key in metadata["clips"]:
-		var clip: Dictionary = metadata["clips"][key]
+	var clips := clips_for(id)
+	for key in clips:
+		var clip: Dictionary = clips[key]
 		frames.add_animation(key)
 		frames.set_animation_speed(key,float(clip["fps"]))
 		frames.set_animation_loop(key,bool(clip["loop"]))

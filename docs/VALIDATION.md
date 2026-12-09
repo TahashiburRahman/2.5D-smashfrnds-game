@@ -26,3 +26,6 @@ Previous compact guide Windows CI [48252306707](https://github.com/TahashiburRah
 - [Published Windows build 4](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.4): ZIP, SHA256SUMS.txt, source-smoke.log and export-smoke.log confirmed present.
 - [Graphical capture](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48253670290): all steps successful; three screenshot files are present at development head 276f59564d39047599f2cf9431fb4a313e201ef1. Comparison with the tested code shows screenshot-only changes. Promotion adds documentation only.
 - Comparison to the original main shows 21 added files and no changes to original assets. Main promotion explicitly authorized by owner. Manual acceptance of the final build is not independently verified; historical pending entries above describe their respective earlier checkpoints.
+
+## V0.1.1 groundwork
+Existing metadata confirms 128x128 legacy cells, 21–85 px figure heights across poses, 384x448 portraits, and 1672x941 maps. No original art has been changed. New HD-ready source and synthetic scale test added; CI is pending. Manual visual improvement cannot be claimed until native HD source artwork is delivered and rendered.

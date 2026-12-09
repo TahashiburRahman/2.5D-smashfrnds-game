@@ -64,3 +64,6 @@ Map art is static, with estimated collision geometry. Animation art is prototype
 
 ## Automated development build
 The Windows CI pipeline imports the project, validates assets, runs the shared runtime probe, exports an x86-64 EXE, and launches that exported EXE with --headless -- --smashfrnds-smoke. A successful pipeline may publish a versioned unsigned development prerelease; see GitHub Actions and Releases for actual results. Headless checks are not a substitute for the interactive checklist. The owner authorized this V0.1.0 promotion to main. Future changes require their own tests and approval.
+
+## V0.1.1 HD visual development
+This branch prepares the HD asset pipeline, while main retains V0.1.0. The current artwork is still the original low-resolution prototype. See [HD visual plan](docs/HD_VISUAL_PLAN.md) for target resolutions, incremental pilot and acceptance gates. Per-fighter atlas grid, anchor and clips may now override the legacy defaults. No new HD artwork is included in this checkpoint.

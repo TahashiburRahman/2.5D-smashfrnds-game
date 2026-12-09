@@ -144,6 +144,7 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	node.texture = texture
+	node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	node.position = rect.position
 	node.size = rect.size
 	parent.add_child(node)
@@ -224,6 +225,8 @@ func start_selected() -> void:
 
 func start_match() -> void:
 	clear_match()
+	# Release old atlas references before loading a different match.
+	catalog.cache.clear()
 	var stage: Dictionary = Catalog.MAPS[selection[3]]
 	stage_root = Node2D.new()
 	stage_root.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -231,6 +234,7 @@ func start_match() -> void:
 	var background := Sprite2D.new()
 	background.texture = load(Catalog.MAP_ROOT+str(stage["file"]))
 	background.centered = false
+	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	background.scale = VIEW/background.texture.get_size()
 	background.z_index = -10
 	stage_root.add_child(background)
@@ -245,7 +249,7 @@ func start_match() -> void:
 	for i in range(2):
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		var fighter = Fighter.new()
-		fighter.setup(data,catalog.frames_for(data["id"]),i+1,i==1 and selection[0]==0,Vector2(365 if i==0 else 915,floor_line.z-8),floor_line.z)
+		fighter.setup(data,catalog.frames_for(data["id"]),i+1,i==1 and selection[0]==0,Vector2(365 if i==0 else 915,floor_line.z-8),floor_line.z,catalog.visual_settings(data["id"]))
 		fighter.strike.connect(resolve_strike)
 		stage_root.add_child(fighter)
 		fighters.append(fighter)
@@ -454,8 +458,9 @@ func show_ko_pose(fighter) -> void:
 	var pose := AnimatedSprite2D.new()
 	pose.sprite_frames = fighter.art.sprite_frames
 	pose.flip_h = fighter.art.flip_h
-	pose.offset = Vector2(0,-48)
-	pose.scale = Vector2(1.35,1.35)
+	pose.offset = fighter.art.offset
+	pose.scale = fighter.art.scale
+	pose.texture_filter = fighter.art.texture_filter
 	pose.position = Vector2(clampf(fighter.position.x,55,1225),clampf(fighter.position.y,170,665))
 	stage_root.add_child(pose)
 	pose.play(&"knockout")

@@ -36,7 +36,7 @@ var weight := 1.0
 var art: AnimatedSprite2D
 var shield: Polygon2D
 
-func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float) -> void:
+func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float, visual: Dictionary) -> void:
 	fighter_name = data["name"]
 	player = number
 	cpu = is_cpu
@@ -69,8 +69,9 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	add_child(shadow)
 	art = AnimatedSprite2D.new()
 	art.sprite_frames = frames
-	art.offset = Vector2(0,-48)
-	art.scale = Vector2(1.35,1.35)
+	art.offset = visual["offset"]
+	art.scale = visual["scale"]
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	art.flip_h = facing < 0
 	add_child(art)
 	art.play(&"idle")

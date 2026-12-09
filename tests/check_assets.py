@@ -19,7 +19,8 @@ def png(path, expected, rgba=False):
         assert zlib.crc32(kind+payload) & 0xffffffff == crc, (path,kind)
         if kind == b'IHDR':
             dimensions = struct.unpack_from('>II',payload)
-            assert dimensions == expected, (path,dimensions,expected)
+            if expected is not None:
+                assert dimensions == expected, (path,dimensions,expected)
             if rgba:
                 assert payload[9] == 6, path
         offset += length+12
@@ -29,7 +30,8 @@ def png(path, expected, rgba=False):
     else:
         raise AssertionError(f'No IEND: {path}')
     assert dimensions is not None
-    print('PASS',path.relative_to(ROOT))
+    print('PASS',path.relative_to(ROOT),dimensions)
+    return dimensions
 
 roster = json.loads((CHAR/'roster.json').read_text(encoding='utf-8'))
 meta = json.loads((ANIM/'animations.json').read_text(encoding='utf-8'))
@@ -37,17 +39,25 @@ ids = {c['id'] for c in roster['characters']}
 assert ids == {'blaze','meilin','aegis','dune','titan','nyx','volt','frost','thorn','shade'}
 assert len(roster['characters']) == len(ids) == 10
 assert {c['id'] for c in meta['fighters']} == ids
-assert meta['anchor_px'] == [64,112]
-assert [meta['grid'][k] for k in ['columns','rows','cell_width','cell_height']] == [4,4,128,128]
-assert set(meta['clips']) == {'idle','run','jump','fall','light_attack','heavy_attack','block','dodge','hit','knockout'}
-for name,clip in meta['clips'].items():
-    assert clip['frames'] and all(isinstance(i,int) and 0<=i<16 for i in clip['frames']), name
-    assert clip['fps']>0 and isinstance(clip['loop'],bool), name
+required_clips = {'idle','run','jump','fall','light_attack','heavy_attack','block','dodge','hit','knockout'}
 for c in roster['characters']:
-    png(CHAR/c['sprite'],(384,448),True)
+    png(CHAR/c['sprite'],tuple(c.get('canvas_px',roster['canvas_px'])),True)
 for c in meta['fighters']:
+    grid = c.get('grid',meta['grid'])
+    cols,rows,w,h = [grid[k] for k in ['columns','rows','cell_width','cell_height']]
+    assert all(isinstance(v,int) and v>0 for v in (cols,rows,w,h))
+    assert cols*w<=4096 and rows*h<=4096, c['id']
+    anchor = c.get('anchor_px',meta['anchor_px'])
+    assert len(anchor)==2 and anchor[0]==w/2 and 0<=anchor[1]<=h, c['id']
+    assert 0<c.get('display_cell_height',172.8)<=300
+    clips = c.get('clips',meta['clips'])
+    assert set(clips)==required_clips
+    for name,clip in clips.items():
+        assert clip['frames'] and all(isinstance(i,int) and 0<=i<cols*rows for i in clip['frames']), (c['id'],name)
+        assert clip['fps']>0 and isinstance(clip['loop'],bool), name
     assert c['sheet'] == c['id']+'_animations.png'
-    png(ANIM/c['sheet'],(512,512),True)
+    png(ANIM/c['sheet'],(cols*w,rows*h),True)
 for name in ['sunset_neon_rooftop_arena.png','forest_ruins_arena.png','golden_bazaar_sunset_arena.png']:
-    png(ROOT/'assets/maps'/name,(1672,941))
+    w,h = png(ROOT/'assets/maps'/name,None)
+    assert w>=1672 and h>=941 and abs(w/h-16/9)<0.005, name
 print('PASS roster, animation contract and 23 PNG images')

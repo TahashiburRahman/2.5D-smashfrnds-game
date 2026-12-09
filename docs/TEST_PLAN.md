@@ -27,3 +27,6 @@ Verify the wide timer stays at x=500..780, left guide inside x=356..484 and righ
 
 ## V0.1.0 checkpoint results
 Automated Windows build 4 and graphical screenshot capture succeeded (see VALIDATION.md for runs and release). The owner authorized promotion of the core milestone to main. The full manual checklist above remains open; the downloadable executable is a development prerelease. Do not equate automated probes with full gameplay/visual acceptance.
+
+## HD visual groundwork and future acceptance
+Verify legacy sprites maintain their original world scale and foot alignment; use per-fighter 512x512 atlas metadata and verify clip count, anchor and mirrored feet. Test a mixed HD/legacy match before replacing all assets. Inspect 1080p, 1440p, 4K screenshots and F3 geometry; measure memory and FPS on the actual laptop/PC. See HD_VISUAL_PLAN.md. No final HD quality claim before these tests.

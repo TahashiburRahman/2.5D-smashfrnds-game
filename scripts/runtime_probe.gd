@@ -30,7 +30,23 @@ func run(game) -> int:
 	for c in game.catalog.roster:
 		var frames: SpriteFrames = game.catalog.frames_for(c["id"])
 		check(frames.get_animation_names().size()==10,str(c["id"])+" animation clips")
-		check(frames.get_frame_count("run")==4,str(c["id"])+" running poses")
+		var clips: Dictionary = game.catalog.clips_for(c["id"])
+		check(frames.get_frame_count("run")==clips["run"]["frames"].size(),str(c["id"])+" running poses")
+		var settings: Dictionary = game.catalog.visual_settings(c["id"])
+		var grid: Dictionary = game.catalog.grid_for(c["id"])
+		var anchor: Array = game.catalog.anchor_for(c["id"])
+		var cell := Vector2(float(grid["cell_width"]),float(grid["cell_height"]))
+		var foot := Vector2(float(anchor[0]),float(anchor[1]))
+		var offset: Vector2 = settings["offset"]
+		check((foot-cell*0.5+offset).is_zero_approx(),str(c["id"])+" foot anchor aligns")
+		game.catalog.cache.clear()
+	# Synthetic metadata only: prove the same world size for 4x source resolution.
+	game.catalog.fighter_visuals["__hd_probe"] = {"grid":{"columns":8,"rows":8,"cell_width":512,"cell_height":512},"anchor_px":[256,448]}
+	var hd: Dictionary = game.catalog.visual_settings("__hd_probe")
+	var hd_scale: Vector2 = hd["scale"]
+	var hd_offset: Vector2 = hd["offset"]
+	check(is_equal_approx(hd_scale.y*512.0,172.8) and hd_offset==Vector2(0,-192),"HD cell retains world size and foot anchor")
+	game.catalog.fighter_visuals.erase("__hd_probe")
 	for i in range(3):
 		game.selection = [1,0,1,i]
 		game.start_match()
