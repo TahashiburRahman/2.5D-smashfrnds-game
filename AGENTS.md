@@ -5,8 +5,8 @@ Read docs/HANDOVER.md, README.md, docs/HD_VISUAL_PLAN.md, docs/ASSET_GENERATION.
 
 - Repository: TahashiburRahman/2.5D-smashfrnds-game.
 - Active branch: develop/v0.1.1-hd-visuals. Continue here.
-- Main rollback: 5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac (V0.1.0); historical branch develop/v0.1.0-core-game.
-- Last verified asset checkpoint 15e7692eb700bff797012803fa60037889e1fc1c, CI 48278212628 success. Documentation checkpoint follows.
+- Main: owner-approved interim V0.1.1 portrait/map baseline. Original V0.1.0 rollback: backup/v0.1.0-core at 5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac; historical branch develop/v0.1.0-core-game remains unchanged. Animation changes stay on develop/v0.1.1-hd-visuals until further explicit approval.
+- Last verified asset checkpoint 15e7692eb700bff797012803fa60037889e1fc1c, CI 48278212628 success. Handover 217871b also passed CI 48279688433. Owner then authorized an interim main promotion with docs-only updates.
 - User chose portraits, then maps, then animations. Ten portraits and three maps committed; all ten atlases unchanged. NEXT: receive/review Blaze HD animation pilot. Do not redo accepted work or roll out all nine other sheets before pilot approval.
 - Owner generates assets in Gemini to conserve image-generation usage. Review uploaded ZIPs/images and handle metadata, integration, tests and repo updates. Give precise Windows PowerShell instructions when changes must be local.
 
@@ -31,4 +31,4 @@ Record changes, actual test evidence, known issues and next step in README, CHAN
 P1 A/D move, W jump, S+W drop, F light, G heavy, H block, R dodge. P2 arrows move/jump/drop, J light, K heavy, L block, U dodge. P toggles both control guides; Esc pause; F3 debug. Guide inside wide timer; panels in marked gaps x=356..484 and x=792..922, y=20..116. Nonmodal, closes on pause/end/rematch. HP bars visualize clamp(100 - damage,0,100), reset on respawn; zero is not a new KO rule. Three stocks, three minutes, ring-out. Gold FINISH freezes fighters for 0.9 seconds before results. Preserve both local 1v1 and Player vs CPU.
 
 ## Gates
-Run asset checker, Godot import, headless smoke and exact commit CI (.github/workflows/hd-validation.yml; Linux Godot 4.3). Check mixed HD/legacy, foot alignment, mirroring, all ten states, attack reach and F3 geometry. Inspect larger-screen clarity (1080p/1440p/4K), measure FPS/memory/input on owner hardware; 60 FPS target, not achieved claim. Current screenshot gallery is historical V0.1.0; refresh using real captures, not mockups. Old capture/Windows workflows target core branch; adapt separately for HD. V0.1.1 Windows export test, final manual acceptance, version updates and owner merge approval are still open.
+Run asset checker, Godot import, headless smoke and exact commit CI (.github/workflows/hd-validation.yml; Linux Godot 4.3). Check mixed HD/legacy, foot alignment, mirroring, all ten states, attack reach and F3 geometry. Inspect larger-screen clarity (1080p/1440p/4K), measure FPS/memory/input on owner hardware; 60 FPS target, not achieved claim. Current screenshot gallery is historical V0.1.0; refresh using real captures, not mockups. Old capture/Windows workflows target core branch; adapt separately for HD. V0.1.1 Windows export test, final manual acceptance, version updates and approval for the future animation promotion are still open.

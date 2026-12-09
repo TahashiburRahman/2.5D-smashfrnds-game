@@ -29,3 +29,6 @@ Legacy 128x128 cells contain character figures only 21–85 px tall across all p
 Portraits use per-entry canvas_px in roster.json. Initial HD atlas target 2048x2048 transparent PNG, 4x4 row-major, 512x512 cells, center x=256, grounded feet y=448, consistent body scale. Keep natural airborne/KO poses. Only accepted actual dimensions/anchors go into per-fighter animations.json overrides; global values remain legacy fallback. Catalog computes offset = cell center - anchor and scale = default logical height 172.8 / source cell height. Max atlas 4096x4096 (64 MiB uncompressed RGBA before mipmaps); bound active atlas references and measure. Preserve collision and attack timings. Map target native 3840x2160, exact 16:9 and normalized platforms unchanged; current maps are upscaled instead. Preserve paths and provenance. Full acceptance required before release.
 
 See [generation prompts](ASSET_GENERATION.md), [handover](HANDOVER.md) and [test plan](TEST_PLAN.md).
+
+## Interim promotion
+Owner approved main containing the tested portrait/map stage. Original V0.1.0 rollback branch backup/v0.1.0-core remains at 5b4e3a4. Next animation work remains on develop/v0.1.1-hd-visuals. Final animation merge, release and quality gates still require separate approval.

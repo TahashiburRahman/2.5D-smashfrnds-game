@@ -15,3 +15,6 @@ Use original sheet and current HD blaze.png in Gemini, prompt in [ASSET_GENERATI
 | 4 | 12 block | 13 dodge | 14 hit | 15 knockout |
 
 Inspect real dimensions, alpha, pose content and anchor. Update only approved fighter metadata with actual values; preserve clip timing and other nine sheets. Test mixed HD/legacy before rollout. Expanded frame counts later. Source CI passed with legacy sheets; HD visual tests pending. See [handover](../../../docs/HANDOVER.md).
+
+## Branch policy
+Main holds the owner-approved portrait/map checkpoint with these legacy atlases. Commit animation replacements only on develop/v0.1.1-hd-visuals until approved. Original V0.1.0 rollback: backup/v0.1.0-core at 5b4e3a4.

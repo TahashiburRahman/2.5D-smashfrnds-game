@@ -63,4 +63,4 @@ All ten current files are 1024x1024; per-entry roster canvas metadata already up
 Current maps are 1344x756 generated JPEGs converted/upscaled to 1920x1080 PNG. Not native Full HD/4K; verify F3 and actual visual/performance acceptance.
 
 ## Review rules
-Inspect actual bytes, dimensions, format, real transparency, frame content and geometry, not just filename or generator claims. Reject or request regeneration when needed. Normalize without distorting poses; disclose lower native resolution. Keep filenames lowercase, matching metadata and main untouched.
+Inspect actual bytes, dimensions, format, real transparency, frame content and geometry, not just filename or generator claims. Reject or request regeneration when needed. Normalize without distorting poses; disclose lower native resolution. Keep filenames lowercase and metadata matched. Main is the approved portrait/map checkpoint; do animation integration only on develop/v0.1.1-hd-visuals. Original V0.1.0 is on backup/v0.1.0-core.

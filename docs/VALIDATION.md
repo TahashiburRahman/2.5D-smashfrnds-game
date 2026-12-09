@@ -37,3 +37,8 @@ Existing metadata confirms 128x128 legacy cells, 21–85 px figure heights acros
 - Owner terminal reported PASS for 23 PNGs/metadata; maps 1920x1080, atlases 512x512, portraits 1024x1024. Three maps reimported, game launched on Windows Godot 4.7.2 (Intel HD Graphics 530, ANGLE fallback); owner checked and confirmed, exact F3 geometry and FPS unrecorded.
 - Map ZIP review: 1344x756 JPEG source, bicubic conversion/upscale to PNG; not native HD/4K. Current screenshot gallery is V0.1.0, all ten atlases unchanged. No V0.1.1 EXE published.
 - Comparison against main confirms ten portraits, roster, three maps, pipeline/tests/docs changed; no animation PNG changes. Main stays at 5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac. Handover is documentation only. Historical pending entries above describe earlier checkpoints.
+
+## Interim main promotion
+- [Handover CI 48279688433](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48279688433), commit 217871bc7cf4ea47b359b693ea12cd53dbbdbf12: completed successfully. This and the three earlier HD CI runs passed before promotion.
+- Owner explicitly authorized interim portrait/map main promotion. Original main 5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac preserved on backup/v0.1.0-core and develop/v0.1.0-core-game. Earlier statements about main being unchanged are historical.
+- Promotion changes documentation only relative to tested 217871b. Legacy gameplay atlases remain unchanged. No new Windows EXE, no native 4K maps, final visual/FPS acceptance and animation integration pending. All animation work stays on development branch until approved.

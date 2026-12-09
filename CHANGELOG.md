@@ -54,3 +54,8 @@
 - Owner supplied three 1344x756 JPEG maps, converted/upscaled to 1920x1080 PNG. Commit 15e7692 passed CI 48278212628; owner reported local validation, import and gameplay check. Not native 4K; exact F3 alignment/FPS unrecorded.
 - 13/23 replacement PNGs; all ten gameplay atlases unchanged. Next: Blaze 4x4 HD pilot, then other nine upon acceptance. Larger frame counts later.
 - Handover and generation prompts added; active docs corrected. Docs-only checkpoint, no changes to assets, runtime or main.
+
+### V0.1.1 — interim portrait/map checkpoint promoted (2026-12-09)
+- Handover commit 217871b passed CI 48279688433. Owner explicitly approved moving the playable portrait/map checkpoint to main while animation generation continues.
+- Original V0.1.0 main commit 5b4e3a4 preserved on backup/v0.1.0-core and historical develop/v0.1.0-core-game; existing executable remains available.
+- Main and develop/v0.1.1-hd-visuals initially synchronized at this documentation-only promotion. All ten gameplay atlases remain legacy. Continue animation work on development only. No final V0.1.1 release or EXE yet.

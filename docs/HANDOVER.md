@@ -4,8 +4,8 @@ Last verified asset checkpoint 2026-12-09: 15e7692eb700bff797012803fa60037889e1f
 
 ## Resume here
 - Repository: https://github.com/TahashiburRahman/2.5D-smashfrnds-game
-- Active branch: develop/v0.1.1-hd-visuals. Continue there; no restart or merge to main.
-- Safe main V0.1.0: 5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac. Historical branch develop/v0.1.0-core-game. [Playable V0.1.0 backup](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.4).
+- Active branch: develop/v0.1.1-hd-visuals. Continue animation work there. Main now contains the approved interim portrait/map checkpoint; no further promotion without owner approval.
+- Safe original V0.1.0: backup/v0.1.0-core at 5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac. Historical branch develop/v0.1.0-core-game is unchanged. [Playable V0.1.0 backup](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.4).
 - Owner generates artwork in Gemini; assistant validates actual files, integrates metadata and code, tests, updates GitHub/docs and supplies PowerShell when needed. Owner chose portraits -> maps -> animations. No need to redo completed assets.
 - **Next exact task:** receive/review blaze_animations.png or ZIP. Approve only if technically/visually suitable. Integrate Blaze alone, test mixed HD/legacy gameplay, obtain visual approval before remaining nine.
 - Read AGENTS.md, README, HD_VISUAL_PLAN, ASSET_GENERATION, TEST_PLAN, VALIDATION and CHANGELOG. No prior conversation needed.
@@ -79,7 +79,21 @@ Local 1v1 and Player vs CPU, 10 fighters/3 arenas, double jump, drop through, li
 5. No main merge without explicit owner approval; update documentation after each milestone.
 
 ## Rollback
-For V0.1.0 play, first ensure no conflicting tracked edits, then git switch main and git pull --ff-only origin main; reimport and run. Or use published backup build. To undo rejected HD changes, inspect history and use targeted git revert commit or restore a specific tracked asset from accepted checkpoint with owner approval, plus matching metadata. Never force push, hard reset or blindly revert the whole branch.
+For the approved interim portrait/map baseline, ensure no conflicting tracked edits, run git fetch origin, git switch main, git pull --ff-only origin main; reimport and run. For original V0.1.0 play, use git fetch origin then git switch --track origin/backup/v0.1.0-core (first time only; subsequently git switch backup/v0.1.0-core), or use the published backup build. The original commit can also be inspected without changing branches via git show 5b4e3a4. To undo rejected HD changes, inspect history and use targeted git revert commit or restore a specific tracked asset from accepted checkpoint with owner approval, plus matching metadata. Never force push, hard reset or blindly revert the whole branch.
 
 ## Copyable new-chat instruction
-Continue SmashFrnds from https://github.com/TahashiburRahman/2.5D-smashfrnds-game on develop/v0.1.1-hd-visuals. Read AGENTS.md and docs/HANDOVER.md first, then inspect latest head and CI. Main V0.1.0 is my rollback point. Follow the recorded next action; don't redo completed assets or merge main without my approval. I generate artwork with Gemini; you validate, integrate, test and update the repo/documentation.
+Continue SmashFrnds from https://github.com/TahashiburRahman/2.5D-smashfrnds-game on develop/v0.1.1-hd-visuals. Read AGENTS.md and docs/HANDOVER.md first, then inspect latest head and CI. Main is my approved interim portrait/map baseline; original V0.1.0 rollback is backup/v0.1.0-core at 5b4e3a4. Follow the recorded next action; don't redo completed assets or merge main without my approval. I generate artwork with Gemini; you validate, integrate, test and update the repo/documentation.
+
+## Approved main checkpoint
+Owner explicitly requested promoting the completed portrait/map stage while working on animations. Both main and HD development are synchronized at the docs-only promotion checkpoint. All ten legacy animation sheets remain. Handover 217871b passed CI 48279688433. To play current main, close game and use PowerShell:
+
+```powershell
+cd "$HOME\Downloads\smashfrnds\2.5D-smashfrnds-game"
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git status
+git log -1 --oneline
+```
+
+Reimport before play. Before replacing or committing animations, switch back to develop/v0.1.1-hd-visuals and pull it. Preserve both main and original backup until further explicit approval. No V0.1.1 EXE is published.

@@ -45,6 +45,7 @@ Verify legacy sprites maintain their original world scale and foot alignment; us
 | 1080p/1440p/4K clarity and FPS/memory | OPEN |
 | V0.1.1 standalone Windows export/runtime | OPEN |
 | Updated real screenshot gallery | OPEN, V0.1.0 gallery remains |
-| Owner approval to merge | OPEN |
+| Interim portrait/map main promotion | APPROVED by owner; source CI passed |
+| Owner approval for final animation promotion | OPEN |
 
 For each sheet inspect decoded alpha, actual native dimensions, 16 correctly ordered occupied cells, no clipping/overlap/checkerboard, costume and scale consistency, centered feet and mirrored direction. Run Python checker, import and source probe after matching metadata. Test mixed HD/legacy in both modes. Record exact commit, screenshots and FPS; generic smoke success is not full visual acceptance.
