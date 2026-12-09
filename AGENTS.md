@@ -1,5 +1,11 @@
 # AGENTS.md — SmashFrnds development contract
 
+<!-- SIX-ANIMATION-STATUS -->
+
+**Current animation checkpoint (2026-12-09):** six new 1024x1024 RGBA animation sheets reviewed/prepared outside the repository (Aegis, Blaze, Dune, Frost, Meilin, Nyx); binary transfer to GitHub is pending local installation and push. Four sheets remain to generate: Shade, Thorn, Titan, Volt. The current committed atlases remain legacy until the installer and asset commit succeed. Next: install the six-sheet package on develop/v0.1.1-hd-visuals, validate and test gameplay, then push; continue with Shade after generation quota refresh. See docs/ANIMATION_PROGRESS.md. Main and original V0.1.0 backup stay untouched.
+
+<!-- END-SIX-ANIMATION-STATUS -->
+
 ## Start here
 Read docs/HANDOVER.md, README.md, docs/HD_VISUAL_PLAN.md, docs/ASSET_GENERATION.md, CHANGELOG.md, docs/TEST_PLAN.md and docs/VALIDATION.md before editing. Inspect current branch, HEAD, diff and CI; this checkpoint may be superseded by later commits. Repository is the source of truth, not prior chat memory.
 

@@ -1,5 +1,11 @@
 # SmashFrnds — V0.1.1 HD visuals (development)
 
+<!-- SIX-ANIMATION-STATUS -->
+
+**Current animation checkpoint (2026-12-09):** six new 1024x1024 RGBA animation sheets reviewed/prepared outside the repository (Aegis, Blaze, Dune, Frost, Meilin, Nyx); binary transfer to GitHub is pending local installation and push. Four sheets remain to generate: Shade, Thorn, Titan, Volt. The current committed atlases remain legacy until the installer and asset commit succeed. Next: install the six-sheet package on develop/v0.1.1-hd-visuals, validate and test gameplay, then push; continue with Shade after generation quota refresh. See docs/ANIMATION_PROGRESS.md. Main and original V0.1.0 backup stay untouched.
+
+<!-- END-SIX-ANIMATION-STATUS -->
+
 Original Godot 4.3+ platform fighter with 2D physics and semi-realistic 2.5D raster artwork. Main now contains the owner-approved interim V0.1.1 portrait/map checkpoint. Continue animation development on develop/v0.1.1-hd-visuals; do not promote further changes without approval. Original V0.1.0 is preserved at 5b4e3a4 on backup/v0.1.0-core and develop/v0.1.0-core-game. This is not the final V0.1.1 release.
 
 **New developer or AI assistant? Read [AGENTS.md](AGENTS.md) and [docs/HANDOVER.md](docs/HANDOVER.md) first.** No prior chat is required. [HD visual plan](docs/HD_VISUAL_PLAN.md) · [Reusable generation prompts](docs/ASSET_GENERATION.md) · [Validation record](docs/VALIDATION.md).

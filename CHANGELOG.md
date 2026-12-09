@@ -1,5 +1,11 @@
 # Changelog
 
+<!-- SIX-ANIMATION-STATUS -->
+
+**Current animation checkpoint (2026-12-09):** six new 1024x1024 RGBA animation sheets reviewed/prepared outside the repository (Aegis, Blaze, Dune, Frost, Meilin, Nyx); binary transfer to GitHub is pending local installation and push. Four sheets remain to generate: Shade, Thorn, Titan, Volt. The current committed atlases remain legacy until the installer and asset commit succeed. Next: install the six-sheet package on develop/v0.1.1-hd-visuals, validate and test gameplay, then push; continue with Shade after generation quota refresh. See docs/ANIMATION_PROGRESS.md. Main and original V0.1.0 backup stay untouched.
+
+<!-- END-SIX-ANIMATION-STATUS -->
+
 ## V0.1.0 — development prototype (2026-12-09)
 - Re-reviewed asset-only main and development branch at 9014fddb20df78e4bfde35830367ecd6160d4d9d.
 - Added Godot project, menus, selection, stage collisions, animations, two match modes, core combat, stocks, timer and results.

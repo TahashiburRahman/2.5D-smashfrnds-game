@@ -1,5 +1,11 @@
 # Validation status
 
+<!-- SIX-ANIMATION-STATUS -->
+
+**Current animation checkpoint (2026-12-09):** six new 1024x1024 RGBA animation sheets reviewed/prepared outside the repository (Aegis, Blaze, Dune, Frost, Meilin, Nyx); binary transfer to GitHub is pending local installation and push. Four sheets remain to generate: Shade, Thorn, Titan, Volt. The current committed atlases remain legacy until the installer and asset commit succeed. Next: install the six-sheet package on develop/v0.1.1-hd-visuals, validate and test gameplay, then push; continue with Shade after generation quota refresh. See docs/ANIMATION_PROGRESS.md. Main and original V0.1.0 backup stay untouched.
+
+<!-- END-SIX-ANIMATION-STATUS -->
+
 GitHub review: both branches began at asset baseline 9014fddb20df78e4bfde35830367ecd6160d4d9d. The repository tree contains 10 fighter portraits, 10 atlas PNGs, 3 map PNGs, roster JSON, animation JSON and asset documentation. All metadata paths, 4x4 grid, anchor and clip names were inspected. No existing art was intended to be changed.
 
 This revision is based on the prior core prototype, with metadata-driven atlas filenames and separate ground/upper ledge collision layers. Godot executable is unavailable in the authoring environment; engine import, GDScript compilation, automated smoke tests, manual playtest and EXE export are NOT executed. The provided tests must be run on a machine with Godot. Collision coordinates are estimates. Visual quality and frame consistency require manual inspection.
