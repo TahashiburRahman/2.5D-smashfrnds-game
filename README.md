@@ -1,6 +1,9 @@
 # SmashFrnds — V0.1.0 core prototype
 
-Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster artwork. Development branch: develop/v0.1.0-core-game. Asset baseline: 9014fddb20df78e4bfde35830367ecd6160d4d9d. This is a source prototype, not a verified release.
+Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster artwork. Development branch: develop/v0.1.0-core-game. Asset baseline: 9014fddb20df78e4bfde35830367ecd6160d4d9d. An unsigned Windows development prerelease is available; human gameplay and visual acceptance are still pending.
+
+## Windows download
+[SmashFrnds V0.1.0 development build 1](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.1) — automated Windows runtime and exported EXE checks passed.
 
 ## Run
 1. Clone or pull this branch.
@@ -31,10 +34,10 @@ Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster
 scripts/catalog.gd loads assets and stage geometry; scripts/fighter.gd owns physics and combat states; scripts/main.gd owns UI, match flow and combat resolution. scenes/main.tscn is the entry point. Do not modify the existing assets casually.
 
 ## Validation
-Run python tests/check_assets.py. After importing in Godot, run godot --headless --path . --script tests/smoke_test.gd (substitute your actual Godot binary path). Follow docs/TEST_PLAN.md and record results in CHANGELOG.md. Godot engine was not available in the authoring environment; compilation and runtime behavior are unverified.
+Run python tests/check_assets.py. After importing in Godot, run godot --headless --path . --script tests/smoke_test.gd (substitute your actual Godot binary path). Follow docs/TEST_PLAN.md and record results in CHANGELOG.md. GitHub Actions build 1 passed the asset, import, source runtime and exported Windows EXE probes. Manual playtesting is pending.
 
 ## Export
-Install matching Godot export templates, create builds/, then Project > Export > Windows Desktop. CLI: godot --headless --path . --export-release "Windows Desktop" builds/SmashFrnds-v0.1.0.exe. No executable has been built yet.
+Install matching Godot export templates, create builds/, then Project > Export > Windows Desktop. CLI: godot --headless --path . --export-release "Windows Desktop" builds/SmashFrnds-v0.1.0.exe. The first unsigned development EXE was built and published in GitHub Actions build 1.
 
 ## Known limitations
 Map art is static, with estimated collision geometry. Animation art is prototype resolution with some costume differences and single-frame states. Attacks use approximate directional range checks. No audio, unique specials, online play, controllers, ledge grabs or final balance. Do not merge main until tests and user approval.

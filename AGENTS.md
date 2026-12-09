@@ -23,7 +23,10 @@ main.gd: menus, stage physics, hit resolution, HUD, pause and results.
 Use explicit timers, typed GDScript where practical and small testable changes. Do not claim tests pass unless executed.
 
 ## Next checkpoint
-Import with Godot, address parser/runtime errors, run smoke tests and all manual checks, tune platform geometry and CPU, then export/test Windows EXE. Current source is not runtime validated. Keep main stable.
+Import with Godot, address parser/runtime errors, run smoke tests and all manual checks, tune platform geometry and CPU, then export/test Windows EXE. Development build 1 passed automated source and exported Windows runtime probes; interactive checks are still required. Keep main stable.
 
 ## Build gate
 The shared runtime probe lives in scripts/runtime_probe.gd and runs in both source and the exported Windows game. Keep CI green, do not bypass the build gate, and label automated prereleases as development builds. Manual visual and gameplay tests remain mandatory before stable release.
+
+## Screenshot gallery
+Use tests/capture_screenshots.gd in a graphical Godot session (not headless) to refresh the three README images. Never replace real captures with mockups. Keep all gallery files in docs/screenshots/.

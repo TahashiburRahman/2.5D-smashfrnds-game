@@ -8,3 +8,6 @@ See TEST_PLAN.md for pending acceptance checks.
 
 ## Candidate review (2026-12-09)
 Local prior asset checker passed all 23 PNGs and the JSON contract. All 26 asset files from the local archives match the current GitHub blob hashes. The source was reviewed and patched for identified gameplay issues. Direct Godot download failed due to unavailable network/DNS in the authoring environment, and no installed Godot executable was found. No engine run or executable build has been performed locally. CI source and exported-binary probes are prepared; check the actual Actions logs for pass/fail. No human playtest has taken place.
+
+## Verified CI result
+GitHub Actions run [48233855219](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48233855219) completed successfully at 650cdea85b6243f4c4ef22e6515ba12a706e51e5. [v0.1.0-dev.1](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.1) was published with the Windows ZIP, SHA256 and both runtime logs. The screenshot workflow is a separate graphical smoke run, not human playtesting.

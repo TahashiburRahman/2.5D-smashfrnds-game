@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - develop/v0.1.0-core-game
+    paths-ignore:
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'tests/capture_screenshots.gd'
+      - '.github/workflows/capture-screenshots.yml'
+      - '.github/workflows/windows-prerelease.yml'
   workflow_dispatch:
 
 permissions:

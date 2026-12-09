@@ -1,0 +1,112 @@
+name: Capture in-game README screenshots
+
+on:
+  push:
+    branches:
+      - develop/v0.1.0-core-game
+    paths:
+      - 'tests/capture_screenshots.gd'
+      - '.github/workflows/capture-screenshots.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smashfrnds-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/develop/v0.1.0-core-game'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install graphical runner and Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import game assets
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --editor --import --path . 2>&1 | tee "$RUNNER_TEMP/screenshot-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/screenshot-import.log"; then exit 1; fi
+      - name: Render the menu and two gameplay modes
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p docs/screenshots
+          timeout 120 xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --script tests/capture_screenshots.gd 2>&1 | tee "$RUNNER_TEMP/screenshot-capture.log"
+          grep -q 'SCREENSHOT_CAPTURE_RESULT success=true' "$RUNNER_TEMP/screenshot-capture.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/screenshot-capture.log"; then exit 1; fi
+          python - <<'PY'
+          from pathlib import Path
+          import struct
+          for name in ('01-character-selection','02-player-vs-cpu','03-local-multiplayer'):
+              p=Path('docs/screenshots')/(name+'.png')
+              data=p.read_bytes()
+              assert data[:8]==b'\x89PNG\r\n\x1a\n'
+              assert struct.unpack_from('>II',data,16)==(1280,720)
+              assert len(data)>10000
+              print(p,len(data))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smashfrnds-in-game-screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: error
+      - name: Add verified screenshots to README and push
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('README.md')
+          s=p.read_text(encoding='utf-8')
+          gallery="""<!-- screenshot-gallery:start -->
+          ## In-game screenshots
+
+          Actual 1280 × 720 Godot viewport captures from an automated graphical game session using the current assets and scripted player input.
+
+          ### Character selection
+          ![SmashFrnds character and arena selection](docs/screenshots/01-character-selection.png)
+
+          ### Player vs CPU — Forest Ruins
+          ![SmashFrnds player versus CPU gameplay](docs/screenshots/02-player-vs-cpu.png)
+
+          ### Local multiplayer — Golden Bazaar
+          ![SmashFrnds local two-player gameplay](docs/screenshots/03-local-multiplayer.png)
+          <!-- screenshot-gallery:end -->
+
+          """
+          import re
+          pattern=r'<!-- screenshot-gallery:start -->.*?<!-- screenshot-gallery:end -->\n*'
+          if re.search(pattern,s,re.S):
+              s=re.sub(pattern,lambda m:gallery,s,flags=re.S)
+          else:
+              s=s.replace('## Run\n',gallery+'## Run\n',1)
+          p.write_text(s,encoding='utf-8')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/screenshots/01-character-selection.png docs/screenshots/02-player-vs-cpu.png docs/screenshots/03-local-multiplayer.png
+          if git diff --cached --quiet; then exit 0; fi
+          git fetch origin develop/v0.1.0-core-game
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" || { echo 'Branch changed; rerun on new head.'; exit 1; }
+          git commit -m "Add three actual in-game screenshots to README"
+          git push origin HEAD:refs/heads/develop/v0.1.0-core-game
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-capture-logs
+          path: |
+            ${{ runner.temp }}/screenshot-import.log
+            ${{ runner.temp }}/screenshot-capture.log
+          if-no-files-found: ignore

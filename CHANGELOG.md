@@ -14,3 +14,7 @@
 - Added ground contact shadows and damage popups; fixed simultaneous final-stock draw and result shield cleanup.
 - Added shared runtime probe for source and exported game: all fighters, all stages, jump limits, attacks, guard, invulnerability, stocks, pause, timeout and CPU.
 - Automated test/export/prerelease pipeline prepared. Engine unavailable locally; GitHub Actions results determine actual build status. Manual gameplay and visual polish remain pending.
+
+### V0.1.0 development build 1 and screenshot capture
+- Windows CI run 48233855219 succeeded; v0.1.0-dev.1 is published with EXE ZIP, SHA256 and runtime logs.
+- Added a reproducible graphical screenshot capture test and automated README gallery publication. Gallery images are captured from the running Godot game, not composited artwork.
