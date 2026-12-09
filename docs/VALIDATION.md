@@ -20,3 +20,9 @@ Previous guide build [48242167536](https://github.com/TahashiburRahman/2.5D-smas
 
 ## Marked HUD gaps / HP / FINISH revision
 Previous compact guide Windows CI [48252306707](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48252306707) and screenshot capture [48252306651](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48252306651) completed successfully. This revision aligns the guides to the supplied screenshot, adds a visual HP meter and introduces the finish transition. Existing stock and damage mechanics are unchanged. Runtime probe was extended; new Windows CI and graphical capture are pending. No local Godot execution of this revision.
+
+## V0.1.0 main milestone — confirmed results
+- [Windows CI build 4](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48253670345) at 1ab1855e88621749dc17ef8e3c562446178cc407: all configured steps successful (PNG/JSON checks, import, source smoke probe, export, exported EXE smoke probe, packaging and publication).
+- [Published Windows build 4](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.4): ZIP, SHA256SUMS.txt, source-smoke.log and export-smoke.log confirmed present.
+- [Graphical capture](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48253670290): all steps successful; three screenshot files are present at development head 276f59564d39047599f2cf9431fb4a313e201ef1. Comparison with the tested code shows screenshot-only changes. Promotion adds documentation only.
+- Comparison to the original main shows 21 added files and no changes to original assets. Main promotion explicitly authorized by owner. Manual acceptance of the final build is not independently verified; historical pending entries above describe their respective earlier checkpoints.

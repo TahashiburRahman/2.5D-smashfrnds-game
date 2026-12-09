@@ -4,7 +4,7 @@
 Build an original Godot 4 platform fighter. V0.1.0 focuses on the local core match loop, not online play or final artwork.
 
 ## Workflow
-- Work on develop/v0.1.0-core-game. Do not merge main without owner approval.
+- V0.1.0 is promoted to main with owner approval. Retain develop/v0.1.0-core-game as history. Create a fresh versioned development branch from main for future work; do not merge new changes without owner approval.
 - Read README.md, CHANGELOG.md, docs/TEST_PLAN.md and docs/VALIDATION.md before edits.
 - Inspect git status and branch. Do not force push, hard reset or delete assets to fix routine conflicts.
 - Make scoped changes; update CHANGELOG.md and validation notes with actual test outcomes, known bugs and next steps.
@@ -23,7 +23,7 @@ main.gd: menus, stage physics, hit resolution, HUD, pause and results.
 Use explicit timers, typed GDScript where practical and small testable changes. Do not claim tests pass unless executed.
 
 ## Next checkpoint
-Import with Godot, address parser/runtime errors, run smoke tests and all manual checks, tune platform geometry and CPU, then export/test Windows EXE. Development build 1 passed automated source and exported Windows runtime probes; interactive checks are still required. Keep main stable.
+V0.1.0 build 4 passed automated Windows import, source and exported EXE probes and graphical screenshot capture. Keep main stable; complete the remaining manual acceptance checklist, tune platform geometry and CPU as needed, and plan V0.1.1 on a new development branch. Do not claim unrecorded manual checks as passed.
 
 ## Build gate
 The shared runtime probe lives in scripts/runtime_probe.gd and runs in both source and the exported Windows game. Keep CI green, do not bypass the build gate, and label automated prereleases as development builds. Manual visual and gameplay tests remain mandatory before stable release.

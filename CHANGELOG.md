@@ -35,3 +35,9 @@
 - Added color-changing HP indicators to both existing player cards, derived from damage without changing stock or ring-out rules; replenish on respawn.
 - Added animated FINISH! banner for 0.9 seconds before results, freezing fighters immediately on timeout or final stock loss.
 - Updated runtime checks for exact guide bounds, health values, respawn and FINISH transition. Previous compact guide CI and screenshot run succeeded. New CI and visual capture pending.
+
+### V0.1.0 — main milestone (2026-12-09)
+- Latest HUD, health meters, P guide / G heavy attack and FINISH transition passed Windows CI run 48253670345, including source and exported EXE probes. Build v0.1.0-dev.4 is published with Windows ZIP, SHA256 and both test logs.
+- Graphical capture run 48253670290 passed and refreshed the three README screenshots. The executable's source commit is 1ab1855; later changes are documentation/screenshots only.
+- Owner approved promoting the completed V0.1.0 core milestone to main; retain the development branch and all original assets. No additional gameplay changes in this promotion.
+- Full manual acceptance, final balance, higher-resolution animations, unique moves, audio and online play remain future work. The executable remains an unsigned development prerelease.

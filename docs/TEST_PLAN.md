@@ -24,3 +24,6 @@ In both modes, verify the small [P] GUIDE button within the timer opens/closes c
 
 ## HUD gaps, HP and FINISH
 Verify the wide timer stays at x=500..780, left guide inside x=356..484 and right guide inside x=792..922 (both y=20..116). Check both health bars are full on start, decrease with damage, change green/yellow/red, clamp at zero without ending the stock, and refill on respawn. Final stock must empty the bar. On timeout or final stock loss, fighters stop immediately, guide closes, FINISH appears before results for 0.9 seconds, and rematch/menu clear all transient UI. Repeat in both modes and verify at the user's display size.
+
+## V0.1.0 checkpoint results
+Automated Windows build 4 and graphical screenshot capture succeeded (see VALIDATION.md for runs and release). The owner authorized promotion of the core milestone to main. The full manual checklist above remains open; the downloadable executable is a development prerelease. Do not equate automated probes with full gameplay/visual acceptance.
