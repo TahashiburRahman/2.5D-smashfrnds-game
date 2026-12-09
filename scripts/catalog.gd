@@ -27,6 +27,8 @@ func read_json(path: String) -> Dictionary:
 
 func initialize() -> bool:
 	problems.clear()
+	cache.clear()
+	sheet_paths.clear()
 	roster = read_json(ROOT + "roster.json").get("characters", [])
 	metadata = read_json(ANIM + "animations.json")
 	if roster.size() != 10:

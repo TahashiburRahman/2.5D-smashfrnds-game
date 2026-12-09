@@ -23,6 +23,9 @@ var attack_cd := 0.0
 var dodge_cd := 0.0
 var drop_left := 0.0
 var jumps := 2
+var coyote := 0.0
+var jump_buffer := 0.0
+var shadow: Polygon2D
 var bot_tick := 0.0
 var bot_jump := false
 var bot_light := false
@@ -55,6 +58,15 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	collision.shape = rect
 	collision.position.y = -46
 	add_child(collision)
+	shadow = Polygon2D.new()
+	var shadow_points := PackedVector2Array()
+	for i in range(32):
+		shadow_points.append(Vector2(cos(TAU*i/32.0)*29,sin(TAU*i/32.0)*7))
+	shadow.polygon = shadow_points
+	shadow.color = Color(0.02,0.03,0.06,0.36)
+	shadow.position.y = -1
+	shadow.z_index = -1
+	add_child(shadow)
 	art = AnimatedSprite2D.new()
 	art.sprite_frames = frames
 	art.offset = Vector2(0,-48)
@@ -103,6 +115,8 @@ func bot_controls() -> float:
 			bot_jump = true
 			bot_tick = 0.25
 		return signf(640-position.x)
+	if attack_left <= 0 and stun <= 0 and absf(dx) > 4:
+		facing = 1 if dx >= 0 else -1
 	if bot_tick <= 0:
 		bot_tick = 0.18+randf()*0.18
 		if absf(dx) < 100 and absf(dy) < 65:
@@ -124,10 +138,15 @@ func _physics_process(delta: float) -> void:
 	drop_left = maxf(0,drop_left-delta)
 	bot_tick = maxf(0,bot_tick-delta)
 	set_collision_mask_value(3,drop_left <= 0)
-	if is_on_floor() and velocity.y >= 0:
+	jump_buffer = maxf(0,jump_buffer-delta)
+	coyote = maxf(0,coyote-delta)
+	if is_on_floor() and velocity.y >= 0 and drop_left <= 0:
 		jumps = 2
-	else:
-		velocity.y = minf(velocity.y+1500*delta,1150)
+		coyote = 0.10
+	elif coyote <= 0:
+		jumps = mini(jumps,1)
+	# Keep a downward contact velocity even while grounded.
+	velocity.y = minf(velocity.y+1500*delta,1150)
 	var axis := 0.0
 	var jump_now := false
 	var light_now := false
@@ -149,6 +168,8 @@ func _physics_process(delta: float) -> void:
 		dodge_now = action("dodge")
 		guard_now = action("block",true)
 		down_now = action("down",true)
+	if jump_now:
+		jump_buffer = 0.12
 	guard = false
 	if stun > 0:
 		velocity.x = move_toward(velocity.x,0,180*delta)
@@ -188,12 +209,17 @@ func _physics_process(delta: float) -> void:
 			art.play(&"heavy_attack" if heavy_now else &"light_attack")
 		else:
 			velocity.x = move_toward(velocity.x,axis*move_speed,2200*delta)
-			if jump_now and down_now and is_on_floor() and position.y < floor_y-35:
+			if jump_buffer > 0 and down_now and is_on_floor() and position.y < floor_y-35:
+				jump_buffer = 0
+				coyote = 0
+				jumps = 1
 				drop_left = 0.24
 				set_collision_mask_value(3,false)
 				position.y += 5
 				velocity.y = 150
-			elif jump_now and jumps > 0:
+			elif jump_buffer > 0 and jumps > 0:
+				jump_buffer = 0
+				coyote = 0
 				jumps -= 1
 				velocity.y = -780
 			if not is_on_floor() or velocity.y < 0:
@@ -206,6 +232,7 @@ func _physics_process(delta: float) -> void:
 	shield.visible = guard
 	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
 	move_and_slide()
+	shadow.visible = is_on_floor()
 
 func receive_hit(amount: float, direction: int, heavy: bool) -> bool:
 	if not active or invuln > 0:
@@ -219,6 +246,8 @@ func receive_hit(amount: float, direction: int, heavy: bool) -> bool:
 	stun = 0.13 if blocked else clampf(0.21+damage*0.0015,0.21,0.65)
 	attack_left = 0
 	dodge_left = 0
+	jump_buffer = 0
+	coyote = 0
 	guard = false
 	invuln = 0.11
 	art.play(&"hit")
@@ -233,6 +262,13 @@ func lose_stock() -> void:
 		return
 	position = spawn+Vector2(0,-100)
 	velocity = Vector2.ZERO
+	facing = 1 if player == 1 else -1
+	jump_buffer = 0
+	coyote = 0
+	attack_elapsed = 0
+	attack_fired = false
+	bot_tick = 0
+	shield.hide()
 	damage = 0
 	jumps = 2
 	stun = 0

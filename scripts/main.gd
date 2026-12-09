@@ -2,6 +2,7 @@ extends Node2D
 ## Main menu, stage setup, match loop, combat resolution and HUD.
 const Catalog = preload("res://scripts/catalog.gd")
 const Fighter = preload("res://scripts/fighter.gd")
+const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("78e2ff")
 var catalog = Catalog.new()
@@ -35,6 +36,8 @@ func _ready() -> void:
 	add_child(ui)
 	if catalog.initialize():
 		show_menu()
+		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
+			call_deferred("run_export_probe")
 	else:
 		menu = screen()
 		var box := VBoxContainer.new()
@@ -43,6 +46,13 @@ func _ready() -> void:
 		box.add_child(make_label("ASSET CHECK FAILED",32))
 		for problem in catalog.problems:
 			box.add_child(make_label(problem,18))
+		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
+			get_tree().quit(1)
+
+func run_export_probe() -> void:
+	var probe = RuntimeProbe.new()
+	var code: int = await probe.run(self)
+	get_tree().quit(code)
 
 func bind_key(action: String, key: Key) -> void:
 	if not InputMap.has_action(action):
@@ -288,8 +298,10 @@ func resolve_strike(attacker, heavy: bool) -> void:
 	var dy: float = target.position.y-attacker.position.y
 	var reach := 128.0 if heavy else 91.0
 	if dx*attacker.facing>=-12 and absf(dx)<=reach and absf(dy)<=80:
+		var before: float = target.damage
 		if target.receive_hit(16.0 if heavy else 8.0,attacker.facing,heavy):
 			impact(target.position+Vector2(0,-50),heavy)
+			damage_popup(target.position+Vector2(0,-92),target.damage-before,heavy)
 
 func impact(point: Vector2, heavy: bool) -> void:
 	var flash := Polygon2D.new()
@@ -307,6 +319,17 @@ func impact(point: Vector2, heavy: bool) -> void:
 	tween.tween_property(flash,"scale",Vector2(1.8,1.8),0.16)
 	tween.tween_property(flash,"modulate:a",0.0,0.16)
 	tween.chain().tween_callback(flash.queue_free)
+
+func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
+	var popup := make_label("+%d%%" % roundi(amount),26 if heavy else 19)
+	popup.position = point-Vector2(25,0)
+	popup.z_index = 21
+	popup.add_theme_color_override("font_color",Color("ffcf6b") if heavy else Color("f4f7fc"))
+	stage_root.add_child(popup)
+	var tween := popup.create_tween().set_parallel(true)
+	tween.tween_property(popup,"position:y",popup.position.y-35,0.45)
+	tween.tween_property(popup,"modulate:a",0.0,0.45)
+	tween.chain().tween_callback(popup.queue_free)
 
 func _process(delta: float) -> void:
 	if not running or ended:
@@ -365,11 +388,13 @@ func finish_match() -> void:
 	var b = fighters[1]
 	if a.stocks != b.stocks:
 		winner = 0 if a.stocks>b.stocks else 1
-	elif not is_equal_approx(a.damage,b.damage):
+	elif a.stocks>0 and not is_equal_approx(a.damage,b.damage):
 		winner = 0 if a.damage<b.damage else 1
 	for f in fighters:
 		f.active = false
 		f.set_physics_process(false)
+		f.shield.hide()
+		f.art.modulate.a = 1.0
 		if f.stocks>0:
 			f.clip(&"idle")
 	overlay = screen()

@@ -15,3 +15,6 @@ Record Godot version, OS, commit and PASS/FAIL for each test. Do not treat pendi
 11. Export Windows build with templates, launch EXE independently of Godot editor, verify JSON resources and playable match.
 
 Run tests/check_assets.py and tests/smoke_test.gd before final manual testing. Release only after fixes and user approval.
+
+## Automated candidate gate
+Run python tests/check_assets.py, import Godot 4.3, run the source smoke probe and launch the exported Windows EXE with --headless -- --smashfrnds-smoke. Require exit code zero, a SMASHFRNDS_SMOKE_RESULT with failures=0, and no engine script errors. This covers basic logic, not visual fidelity or human control feel. A CI prerelease is not a stable release.

@@ -38,3 +38,6 @@ Install matching Godot export templates, create builds/, then Project > Export >
 
 ## Known limitations
 Map art is static, with estimated collision geometry. Animation art is prototype resolution with some costume differences and single-frame states. Attacks use approximate directional range checks. No audio, unique specials, online play, controllers, ledge grabs or final balance. Do not merge main until tests and user approval.
+
+## Automated development build
+The Windows CI pipeline imports the project, validates assets, runs the shared runtime probe, exports an x86-64 EXE, and launches that exported EXE with --headless -- --smashfrnds-smoke. A successful pipeline may publish a versioned unsigned development prerelease; see GitHub Actions and Releases for actual results. Headless checks are not a substitute for the interactive checklist. No main merge is authorized.

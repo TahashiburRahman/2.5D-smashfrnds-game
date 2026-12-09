@@ -7,3 +7,10 @@
 - Added Windows export preset, test scripts, README and agent instructions.
 - Asset paths and schemas reviewed against GitHub. Engine compilation, smoke tests, manual gameplay and EXE export pending.
 - Next: import on development PC, resolve errors, align platform collisions and tune gameplay. No main merge.
+
+### V0.1.0 development candidate — testing and polish
+- Reviewed current development source and revalidated 23 PNGs from byte-matching local asset archives (26/26 asset blobs match GitHub).
+- Added grounded contact gravity, buffered jump, short coyote window, one aerial jump after walking off, respawn state reset and improved CPU facing.
+- Added ground contact shadows and damage popups; fixed simultaneous final-stock draw and result shield cleanup.
+- Added shared runtime probe for source and exported game: all fighters, all stages, jump limits, attacks, guard, invulnerability, stocks, pause, timeout and CPU.
+- Automated test/export/prerelease pipeline prepared. Engine unavailable locally; GitHub Actions results determine actual build status. Manual gameplay and visual polish remain pending.

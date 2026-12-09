@@ -24,3 +24,6 @@ Use explicit timers, typed GDScript where practical and small testable changes. 
 
 ## Next checkpoint
 Import with Godot, address parser/runtime errors, run smoke tests and all manual checks, tune platform geometry and CPU, then export/test Windows EXE. Current source is not runtime validated. Keep main stable.
+
+## Build gate
+The shared runtime probe lives in scripts/runtime_probe.gd and runs in both source and the exported Windows game. Keep CI green, do not bypass the build gate, and label automated prereleases as development builds. Manual visual and gameplay tests remain mandatory before stable release.
