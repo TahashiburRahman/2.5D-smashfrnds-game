@@ -1,11 +1,17 @@
-# SmashFrnds prototype fighter animation sheets
+# SmashFrnds fighter animation atlases
 
-Ten transparent 512 x 512 PNG atlases, each with 16 distinct source poses in a 4 x 4 grid of 128 x 128 cells. These are AI-generated prototype artwork, not polished high-resolution hand-animated assets. Costumes and details can differ from the original static roster. Some clips contain only one or two unique poses. No separate special or kick cycle is included.
+At the V0.1.1 checkpoint all ten atlases remain legacy AI-generated 512x512 PNG sheets (4x4 of 128x128 RGBA cells). The portraits are now 1024x1024, but these sheets drive actual gameplay. This is the remaining major pixelation bottleneck.
 
-Extract the ZIP into the repository root so these files land under `assets/characters/animations/`. Existing character portraits and maps are not replaced.
+Runtime automatically creates SpriteFrames using scripts/catalog.gd and animations.json. Global grid/anchor/clips are legacy fallback, per-fighter overrides supported. No manual editor resource creation required. Legacy anchor [64,112], scale 1.35; target 512px cell anchor [256,448], scale 0.3375 at default logical display cell height 172.8. KO inherits transform.
 
-## Godot 4
+## Next: Blaze pilot
+Use original sheet and current HD blaze.png in Gemini, prompt in [ASSET_GENERATION.md](../../../docs/ASSET_GENERATION.md). Target 2048x2048 RGBA, 4x4 cells, same order:
 
-Create a SpriteFrames resource and use Add frames from sprite sheet; select the fighter atlas, set horizontal and vertical to 4 each, and select cells using `animations.json` (zero-based row-major indexing). Use AnimatedSprite2D and set its offset to Vector2(0, -48) with centered enabled to place the common anchor (64,112) at the fighter origin. Mirror with flip_h. Set animation FPS and loop according to the JSON. Jump and fall use held poses; physics controls actual displacement. Attack timings, damage, hitboxes, animation transitions and collision are not included. Single-pose dodge and hit animations should be held by the gameplay state machine for the desired duration.
+| Row | Col 1 | Col 2 | Col 3 | Col 4 |
+| --- | --- | --- | --- | --- |
+| 1 | 0 idle 1 | 1 idle 2 | 2 run 1 | 3 run 2 |
+| 2 | 4 run 3 | 5 run 4 | 6 jump | 7 fall |
+| 3 | 8 light prep | 9 light strike | 10 heavy prep | 11 heavy strike |
+| 4 | 12 block | 13 dodge | 14 hit | 15 knockout |
 
-The artwork has not been tested in Godot. Review visual consistency, effects, edges and playback before using in a release.
+Inspect real dimensions, alpha, pose content and anchor. Update only approved fighter metadata with actual values; preserve clip timing and other nine sheets. Test mixed HD/legacy before rollout. Expanded frame counts later. Source CI passed with legacy sheets; HD visual tests pending. See [handover](../../../docs/HANDOVER.md).

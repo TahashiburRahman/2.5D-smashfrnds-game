@@ -29,3 +29,11 @@ Previous compact guide Windows CI [48252306707](https://github.com/TahashiburRah
 
 ## V0.1.1 groundwork
 Existing metadata confirms 128x128 legacy cells, 21–85 px figure heights across poses, 384x448 portraits, and 1672x941 maps. No original art has been changed. New HD-ready source and synthetic scale test added; CI is pending. Manual visual improvement cannot be claimed until native HD source artwork is delivered and rendered.
+
+## V0.1.1 verified asset checkpoint (2026-12-09)
+- [Pipeline CI 48258712010](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48258712010), commit 5099269b8ba42cc87ae69b1b28cb13d384c8676a: success.
+- [Portrait CI 48273054678](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48273054678), commit 4246afa61818d42eeee83ea61c7f96abbdeaa8bd: success. Ten per-entry 1024x1024 canvases in roster; owner reported reimport of ten PNGs and game launch.
+- [Map CI 48278212628](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48278212628), commit 15e7692eb700bff797012803fa60037889e1fc1c: success. All three source-smoke jobs and asset, import/source test and artifact steps confirmed successful. Linux Godot 4.3 CI, not V0.1.1 Windows export.
+- Owner terminal reported PASS for 23 PNGs/metadata; maps 1920x1080, atlases 512x512, portraits 1024x1024. Three maps reimported, game launched on Windows Godot 4.7.2 (Intel HD Graphics 530, ANGLE fallback); owner checked and confirmed, exact F3 geometry and FPS unrecorded.
+- Map ZIP review: 1344x756 JPEG source, bicubic conversion/upscale to PNG; not native HD/4K. Current screenshot gallery is V0.1.0, all ten atlases unchanged. No V0.1.1 EXE published.
+- Comparison against main confirms ten portraits, roster, three maps, pipeline/tests/docs changed; no animation PNG changes. Main stays at 5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac. Handover is documentation only. Historical pending entries above describe earlier checkpoints.

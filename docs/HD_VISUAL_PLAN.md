@@ -1,27 +1,31 @@
 # V0.1.1 — HD visual overhaul
 
-Status: asset pipeline groundwork; no HD artwork delivered yet. Stable V0.1.0 stays on main.
+## Current development checkpoint — 2026-12-09
 
-## Problem
-Legacy 128x128 animation cells contain character figures only 21–85 pixels tall across all poses; enlarging them cannot restore detail. Legacy portraits are 384x448; maps 1672x941. The 1280x720 canvas_items reference coordinate system is appropriate for scalable HUD and collision geometry; replacing it with 4K coordinates alone would not improve texture fidelity.
+| Component | State |
+| --- | --- |
+| HD pipeline | Complete, source CI passed (5099269) |
+| Portraits | 10/10 replaced, native file dimensions 1024x1024 RGBA (4246afa) |
+| Maps | 3/3 replaced, 1920x1080 PNG upscaled from 1344x756 JPEG (15e7692); not native HD/4K |
+| Gameplay atlases | 0/10 replaced; original 512x512 sheets remain |
+| Next task | Validate Blaze HD animation pilot before rolling out to remaining nine |
+| V0.1.1 release | Not built or published; manual visual/performance checks remain open |
 
-## Art direction
-Keep existing original 10 characters, costume silhouettes, and three arena themes. Aim for semi-realistic 2.5D with consistent lighting, proportions, facial details, materials, and combat silhouettes. Prefer rigged 3D source models rendered orthographically into transparent 2D frames (or consistently hand-authored HD frames). Do not enlarge low-resolution sprites and label them HD.
+13/23 replacement PNGs committed (56.5% by file count, not total development completion). Latest asset checkpoint 15e7692 passed [source CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48278212628). The owner reported successful local asset validation, import, launch and map check; exact F3 alignment and FPS measurements are not recorded. The published executable and current screenshot gallery are still V0.1.0.
 
-## Asset contract
-- Portraits: true 1024x1024 RGBA source render; per-character optional canvas_px in roster.json allows incremental replacement.
-- Animation: 512x512 transparent cells, typically figure ~330–350 px tall for standing pose; center x=256, foot anchor y=448, right-facing. Keep feet and scale consistent. Target 40–64 distinct poses per fighter, 8–12 run frames, 4–8 attack frames, multiple jump, fall, guard, dodge, hit and knockout poses. Preserve current ten named clips and tune fps to combat timings.
-- Single atlas per fighter (up to 4096x4096), row-major, zero-based. Use 8x8 cells for 64 slots; unused cells are permitted, but clips must point only to valid authored poses. Put grid, anchor_px, clips and optional display_cell_height (default 172.8 logical px) in that fighter's animations.json entry. Existing global values remain fallback for legacy fighters. No change to hitboxes, attack timing, or stage geometry in this step.
-- Arena backgrounds: native 3840x2160 16:9 artwork. Preserve existing normalized collision lines and walkable ledges; compare overlay F3 to new art. Keep paths stable.
-- Import at full source resolution, linear texture filtering, no nearest-neighbor pixel enlargement. Measure memory and frame rate before committing to all 10 4K atlases. A single 4096x4096 uncompressed RGBA texture is 64 MiB before mipmaps; only active fighter atlases should be retained by the match.
-- Preserve working assets until HD pilot is accepted; no copyrighted franchise artwork. Record asset provenance.
+## Goals
+Legacy 128x128 cells contain character figures only 21–85 px tall across all poses; enlarging cannot restore detail. Original portraits 384x448, maps 1672x941. Keep 1280x720 canvas_items reference coordinates for gameplay/HUD; source resolution is independent. Semi-realistic 2.5D, natural anatomy, consistent costumes and detailed materials. Owner generates images with Gemini; assistant validates and integrates. Prefer native detail and consistent renders, not interpolated pixels.
 
-## Production stages
-1. Pipeline groundwork: per-fighter resolution/clip overrides, foot-anchor math, compatible validation; CI check. 
-2. Pilot: Blaze and Neon Rooftop, HD portrait, complete consistent animation set and new 4K arena. Compare screenshots at 1080p, 1440p and 4K. Verify idle, run, attacks and foot placement; test collision overlay.
-3. Roll out to nine remaining fighters and two arenas only after pilot is accepted. Keep art direction consistent; avoid mixing costumes across poses.
-4. Performance and visual acceptance: target smooth 60 FPS on the actual development PC; check GPU memory, load time, input responsiveness, clear HUD and visual clarity. Use real screenshots, not mockups.
-5. Build and release V0.1.1 on a separate release gate after all tests and owner approval. No main merge yet.
+## Revised production order
+1. HD pipeline — complete: per-fighter grid, anchor, clips and display-height overrides; linear filtering; match cache clearing; tests.
+2. Portraits — all ten integrated and initially accepted.
+3. Maps — all three experimental replacements integrated; native 4K source quality, F3 alignment and performance acceptance remain open.
+4. **Next: Blaze pilot.** Original atlas plus current HD portrait as references. Keep exact 4x4 layout, inspect actual transparency, dimensions, identity, pose order, anchors and margins. Test one HD fighter vs legacy opponent on Neon Rooftop in both modes. Owner approves visuals before other nine.
+5. Roll out other nine using the same accepted process. Keep ten clips and FPS for initial pilot. Expanded 40–64 poses (8–12 run, 4–8 attack and additional state frames) later if approved.
+6. Compare real gameplay at 1080p, 1440p, 4K where available, F3 platform lines, memory, load time, input and measured FPS (60 FPS target where feasible on Intel HD 530).
+7. Update version, new Windows export and screenshot workflow; test standalone EXE and get owner approval before main merge.
 
-## Current limitation
-Original assets remain unchanged. This commit makes the game accept higher resolution atlases; it does not improve the art by itself. HD rendering/source model production and manual visual testing are still required.
+## Technical contract
+Portraits use per-entry canvas_px in roster.json. Initial HD atlas target 2048x2048 transparent PNG, 4x4 row-major, 512x512 cells, center x=256, grounded feet y=448, consistent body scale. Keep natural airborne/KO poses. Only accepted actual dimensions/anchors go into per-fighter animations.json overrides; global values remain legacy fallback. Catalog computes offset = cell center - anchor and scale = default logical height 172.8 / source cell height. Max atlas 4096x4096 (64 MiB uncompressed RGBA before mipmaps); bound active atlas references and measure. Preserve collision and attack timings. Map target native 3840x2160, exact 16:9 and normalized platforms unchanged; current maps are upscaled instead. Preserve paths and provenance. Full acceptance required before release.
+
+See [generation prompts](ASSET_GENERATION.md), [handover](HANDOVER.md) and [test plan](TEST_PLAN.md).

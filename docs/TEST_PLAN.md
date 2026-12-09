@@ -30,3 +30,21 @@ Automated Windows build 4 and graphical screenshot capture succeeded (see VALIDA
 
 ## HD visual groundwork and future acceptance
 Verify legacy sprites maintain their original world scale and foot alignment; use per-fighter 512x512 atlas metadata and verify clip count, anchor and mirrored feet. Test a mixed HD/legacy match before replacing all assets. Inspect 1080p, 1440p, 4K screenshots and F3 geometry; measure memory and FPS on the actual laptop/PC. See HD_VISUAL_PLAN.md. No final HD quality claim before these tests.
+
+## V0.1.1 acceptance matrix (2026-12-09)
+| Check | Status |
+| --- | --- |
+| Pipeline source CI | PASS 48258712010 |
+| Portrait source CI | PASS 48273054678 |
+| Map source CI | PASS 48278212628 |
+| Local Windows import and launch | Owner reported success for portraits/maps |
+| Exact F3 map geometry | OPEN, specific measurements not recorded |
+| Blaze HD atlas | OPEN, awaiting candidate |
+| Remaining nine HD atlases | OPEN, after pilot |
+| All clips/mirroring/feet/attack visual alignment | OPEN for HD |
+| 1080p/1440p/4K clarity and FPS/memory | OPEN |
+| V0.1.1 standalone Windows export/runtime | OPEN |
+| Updated real screenshot gallery | OPEN, V0.1.0 gallery remains |
+| Owner approval to merge | OPEN |
+
+For each sheet inspect decoded alpha, actual native dimensions, 16 correctly ordered occupied cells, no clipping/overlap/checkerboard, costume and scale consistency, centered feet and mirrored direction. Run Python checker, import and source probe after matching metadata. Test mixed HD/legacy in both modes. Record exact commit, screenshots and FPS; generic smoke success is not full visual acceptance.

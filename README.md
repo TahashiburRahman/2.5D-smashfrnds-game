@@ -1,8 +1,23 @@
-# SmashFrnds — V0.1.0
+# SmashFrnds — V0.1.1 HD visuals (development)
 
-Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster artwork. The V0.1.0 core milestone is promoted to `main` with owner approval. The development branch `develop/v0.1.0-core-game` is retained for history. Windows build 4 passed automated source and exported runtime checks; full manual gameplay and visual acceptance remain open. The downloadable build is an unsigned development prerelease.
+Original Godot 4.3+ platform fighter with 2D physics and semi-realistic 2.5D raster artwork. Active branch: develop/v0.1.1-hd-visuals. V0.1.0 remains on main at 5b4e3a4 as the safe rollback. Do not merge V0.1.1 until the owner approves.
 
-## Windows download
+**New developer or AI assistant? Read [AGENTS.md](AGENTS.md) and [docs/HANDOVER.md](docs/HANDOVER.md) first.** No prior chat is required. [HD visual plan](docs/HD_VISUAL_PLAN.md) · [Reusable generation prompts](docs/ASSET_GENERATION.md) · [Validation record](docs/VALIDATION.md).
+
+## Current development checkpoint — 2026-12-09
+
+| Component | State |
+| --- | --- |
+| HD pipeline | Complete, source CI passed (5099269) |
+| Portraits | 10/10 replaced, native file dimensions 1024x1024 RGBA (4246afa) |
+| Maps | 3/3 replaced, 1920x1080 PNG upscaled from 1344x756 JPEG (15e7692); not native HD/4K |
+| Gameplay atlases | 0/10 replaced; original 512x512 sheets remain |
+| Next task | Validate Blaze HD animation pilot before rolling out to remaining nine |
+| V0.1.1 release | Not built or published; manual visual/performance checks remain open |
+
+13/23 replacement PNGs committed (56.5% by file count, not total development completion). Latest asset checkpoint 15e7692 passed [source CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48278212628). The owner reported successful local asset validation, import, launch and map check; exact F3 alignment and FPS measurements are not recorded. The published executable and current screenshot gallery are still V0.1.0.
+
+## Windows download — V0.1.0 backup only
 [Download SmashFrnds V0.1.0 for Windows x64 (build 4)](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v0.1.0-dev.4/SmashFrnds-v0.1.0-windows-x64.zip)
 
 Extract the ZIP and launch `SmashFrnds-v0.1.0.exe`; Godot is not required to run the executable. [Release notes, SHA256 checksum and runtime logs](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.4). This build contains the tested game code at `1ab1855`; subsequent changes are screenshots and documentation only.
@@ -10,7 +25,7 @@ Extract the ZIP and launch `SmashFrnds-v0.1.0.exe`; Godot is not required to run
 <!-- screenshot-gallery:start -->
 ## In-game screenshots
 
-Actual 1280 × 720 Godot viewport captures from an automated graphical game session using the current assets and scripted player input.
+Historical 1280 × 720 Godot viewport captures of V0.1.0, before the HD asset replacements, produced by automated gameplay input. These are not current V0.1.1 screenshots.
 
 ### Character selection
 ![SmashFrnds character and arena selection](docs/screenshots/01-character-selection.png)
@@ -23,12 +38,12 @@ Actual 1280 × 720 Godot viewport captures from an automated graphical game sess
 <!-- screenshot-gallery:end -->
 
 ## Run
-1. Clone the repository or switch to `main` and pull the latest code.
+1. Clone the repository or switch to `develop/v0.1.1-hd-visuals` and pull the latest code. See [local commands](docs/HANDOVER.md#local-windows-workflow). Use main only for the V0.1.0 backup.
 2. Import `project.godot` in Godot 4.3 or newer and wait for assets to import. For command-line launches, first run `godot --headless --editor --import --path .` (use your actual executable path).
 3. Press F5 or run `godot --path .`. Choose a match mode, both fighters, and an arena.
 
 ## Implemented in source
-- All 10 fighters and 3 maps selectable; original portraits and 10 animation clips per fighter read from existing JSON.
+- All 10 fighters and 3 maps selectable; new portraits, replacement arenas and ten legacy animation clips per fighter read from existing JSON.
 - Local 1v1 and player vs CPU; running, double jump, drop through upper platforms, light/heavy attack, block, dodge, damage percentage, hitstun and knockback.
 - Three stocks, three minutes, ring-out, respawn protection, HUD, pause, rematch and match results.
 - Basic CPU movement, attacks, guarding and recovery. Aegis/Titan are heavier; Nyx/Shade are faster. Other moves are shared.
@@ -57,7 +72,7 @@ scripts/catalog.gd loads assets and stage geometry; scripts/fighter.gd owns phys
 Run python tests/check_assets.py. After importing in Godot, run godot --headless --path . --script tests/smoke_test.gd (substitute your actual Godot binary path). Follow docs/TEST_PLAN.md and record results in CHANGELOG.md. [Windows CI build 4](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48253670345) passed the asset, import, source runtime and exported Windows EXE probes. [Graphical screenshot capture](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48253670290) passed and refreshed the three gallery files. The owner ran an earlier revision locally; the complete manual acceptance checklist for the final build is not recorded as passed.
 
 ## Export
-Install matching Godot export templates, create builds/, then Project > Export > Windows Desktop. CLI: godot --headless --path . --export-release "Windows Desktop" builds/SmashFrnds-v0.1.0.exe. The current verified executable is development build 4, available from the download above.
+Install matching Godot export templates, create builds/, then Project > Export > Windows Desktop. CLI: godot --headless --path . --export-release "Windows Desktop" builds/SmashFrnds-v0.1.0.exe. The currently published executable is V0.1.0 development build 4. Project version and old Windows packaging workflow still identify V0.1.0; update them only at the V0.1.1 release gate.
 
 ## Known limitations
 Map art is static, with estimated collision geometry. Animation art is prototype resolution with some costume differences and single-frame states. Attacks use approximate directional range checks. No audio, unique specials, online play, controllers, ledge grabs or final balance. The V0.1.0 core milestone is complete for promotion to main; these limitations are future development work, not claims of a fully finished commercial game.
@@ -66,4 +81,4 @@ Map art is static, with estimated collision geometry. Animation art is prototype
 The Windows CI pipeline imports the project, validates assets, runs the shared runtime probe, exports an x86-64 EXE, and launches that exported EXE with --headless -- --smashfrnds-smoke. A successful pipeline may publish a versioned unsigned development prerelease; see GitHub Actions and Releases for actual results. Headless checks are not a substitute for the interactive checklist. The owner authorized this V0.1.0 promotion to main. Future changes require their own tests and approval.
 
 ## V0.1.1 HD visual development
-This branch prepares the HD asset pipeline, while main retains V0.1.0. The current artwork is still the original low-resolution prototype. See [HD visual plan](docs/HD_VISUAL_PLAN.md) for target resolutions, incremental pilot and acceptance gates. Per-fighter atlas grid, anchor and clips may now override the legacy defaults. No new HD artwork is included in this checkpoint.
+The owner generates images with Gemini; the assistant reviews real pixels, normalizes accepted artwork, adjusts metadata, tests and commits on the HD branch. Portraits then maps were completed in the owner's chosen order. The pipeline supports per-fighter atlas grid, anchor, clip and display-height overrides. The next task is a single Blaze HD animation pilot. The original animations still drive gameplay. Expanded frame counts, native 4K maps, final quality/FPS checks and a new Windows release remain future work.

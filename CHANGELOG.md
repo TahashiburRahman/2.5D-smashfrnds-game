@@ -47,3 +47,10 @@
 - Added per-fighter grid, anchor, clip and display-height overrides with legacy compatibility; KO art inherits fighter scale and offset. Explicit linear filtering and match-level atlas cache clearing.
 - Updated asset validator and runtime probe to cover flexible atlas dimensions and synthetic HD anchor/scale math. Added HD source artwork production plan and separate validation workflow.
 - No HD artwork replaced yet; new runtime CI pending. No main merge or V0.1.1 executable release.
+
+### V0.1.1 — verified asset checkpoint and handover (2026-12-09)
+- Pipeline commit 5099269 passed CI 48258712010.
+- Owner generated all ten 1024x1024 RGBA portraits with Gemini; copied lowercase PNGs and updated per-character canvas_px. Commit 4246afa passed CI 48273054678; owner reported successful import/launch.
+- Owner supplied three 1344x756 JPEG maps, converted/upscaled to 1920x1080 PNG. Commit 15e7692 passed CI 48278212628; owner reported local validation, import and gameplay check. Not native 4K; exact F3 alignment/FPS unrecorded.
+- 13/23 replacement PNGs; all ten gameplay atlases unchanged. Next: Blaze 4x4 HD pilot, then other nine upon acceptance. Larger frame counts later.
+- Handover and generation prompts added; active docs corrected. Docs-only checkpoint, no changes to assets, runtime or main.
