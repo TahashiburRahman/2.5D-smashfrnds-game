@@ -1,0 +1,26 @@
+# AGENTS.md — SmashFrnds development contract
+
+## Objective
+Build an original Godot 4 platform fighter. V0.1.0 focuses on the local core match loop, not online play or final artwork.
+
+## Workflow
+- Work on develop/v0.1.0-core-game. Do not merge main without owner approval.
+- Read README.md, CHANGELOG.md, docs/TEST_PLAN.md and docs/VALIDATION.md before edits.
+- Inspect git status and branch. Do not force push, hard reset or delete assets to fix routine conflicts.
+- Make scoped changes; update CHANGELOG.md and validation notes with actual test outcomes, known bugs and next steps.
+- Do not commit .godot/, builds/, executable files or unapproved third-party assets.
+
+## Asset contracts
+- assets/characters/roster.json is the source of truth for 10 IDs and portrait names (384x448 PNG).
+- assets/characters/animations/animations.json supplies 4x4 row-major 128x128 cells, anchor (64,112), right-facing, 10 clip definitions and sheet paths. Atlases are 512x512. Do not guess clip order.
+- assets/maps contains forest_ruins_arena.png, golden_bazaar_sunset_arena.png, sunset_neon_rooftop_arena.png (1672x941). No nested maps/maps folder.
+- Preserve paths, IDs and asset art. No copyrighted franchise assets.
+
+## Architecture
+catalog.gd: asset loader, stage coordinates and SpriteFrames cache.
+fighter.gd: movement, combat state, AI, damage, stocks. Physics drives displacement; visuals do not.
+main.gd: menus, stage physics, hit resolution, HUD, pause and results.
+Use explicit timers, typed GDScript where practical and small testable changes. Do not claim tests pass unless executed.
+
+## Next checkpoint
+Import with Godot, address parser/runtime errors, run smoke tests and all manual checks, tune platform geometry and CPU, then export/test Windows EXE. Current source is not runtime validated. Keep main stable.

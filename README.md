@@ -1,0 +1,40 @@
+# SmashFrnds — V0.1.0 core prototype
+
+Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster artwork. Development branch: develop/v0.1.0-core-game. Asset baseline: 9014fddb20df78e4bfde35830367ecd6160d4d9d. This is a source prototype, not a verified release.
+
+## Run
+1. Clone or pull this branch.
+2. Import project.godot in Godot 4.3 or newer and wait for assets to import.
+3. Press F5. Choose a match mode, both fighters, and an arena.
+
+## Implemented in source
+- All 10 fighters and 3 maps selectable; original portraits and 10 animation clips per fighter read from existing JSON.
+- Local 1v1 and player vs CPU; running, double jump, drop through upper platforms, light/heavy attack, block, dodge, damage percentage, hitstun and knockback.
+- Three stocks, three minutes, ring-out, respawn protection, HUD, pause, rematch and match results.
+- Basic CPU movement, attacks, guarding and recovery. Aegis/Titan are heavier; Nyx/Shade are faster. Other moves are shared.
+- Windows Desktop export preset (embedded PCK, JSON included).
+
+## Keyboard controls
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move | A/D | Left/Right |
+| Jump / double jump | W | Up |
+| Drop through upper platform | S+W | Down+Up |
+| Light attack | F | J |
+| Heavy attack | G | K |
+| Block (hold) | H | L |
+| Dodge | R | U |
+| Pause | Esc | Esc |
+| Platform debug | F3 | F3 |
+
+## Source structure
+scripts/catalog.gd loads assets and stage geometry; scripts/fighter.gd owns physics and combat states; scripts/main.gd owns UI, match flow and combat resolution. scenes/main.tscn is the entry point. Do not modify the existing assets casually.
+
+## Validation
+Run python tests/check_assets.py. After importing in Godot, run godot --headless --path . --script tests/smoke_test.gd (substitute your actual Godot binary path). Follow docs/TEST_PLAN.md and record results in CHANGELOG.md. Godot engine was not available in the authoring environment; compilation and runtime behavior are unverified.
+
+## Export
+Install matching Godot export templates, create builds/, then Project > Export > Windows Desktop. CLI: godot --headless --path . --export-release "Windows Desktop" builds/SmashFrnds-v0.1.0.exe. No executable has been built yet.
+
+## Known limitations
+Map art is static, with estimated collision geometry. Animation art is prototype resolution with some costume differences and single-frame states. Attacks use approximate directional range checks. No audio, unique specials, online play, controllers, ledge grabs or final balance. Do not merge main until tests and user approval.

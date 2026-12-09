@@ -1,0 +1,6 @@
+.godot/
+.import/
+builds/
+*.exe
+*.pck
+__pycache__/

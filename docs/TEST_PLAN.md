@@ -1,0 +1,17 @@
+# V0.1.0 acceptance checklist
+
+Record Godot version, OS, commit and PASS/FAIL for each test. Do not treat pending tests as passes.
+
+1. Import project and launch F5: no parser or runtime errors.
+2. Main menu: all 10 fighters and 3 map previews work; test both modes.
+3. Animation: run, jump/fall, light/heavy, block/dodge, hit/KO poses play and mirror correctly. Check feet alignment.
+4. On each arena, spawn on main floor, jump through both upper ledges, land on them, drop through upper platforms only; F3 overlay matches artwork.
+5. Local controls: both players move and attack independently, double jumps reset on landing; no extra aerial jumps.
+6. Combat: light/heavy strikes only hit targets in range and facing direction; guard reduces damage and knockback, dodge grants brief immunity; no repeated hits per attack.
+7. Knockback increases with damage. Falling or crossing bounds loses one stock; respawn resets percent and grants temporary invulnerability.
+8. CPU approaches, attacks, guards, attempts recovery, can lose stocks and finish a match.
+9. Pause freezes physics/timer; resume, rematch and main menu work without duplicate fighters/UI.
+10. Timeout and final stock end match; correct winner/tie; rematch resets all state.
+11. Export Windows build with templates, launch EXE independently of Godot editor, verify JSON resources and playable match.
+
+Run tests/check_assets.py and tests/smoke_test.gd before final manual testing. Release only after fixes and user approval.

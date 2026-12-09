@@ -1,0 +1,246 @@
+extends CharacterBody2D
+## Physics and animation state machine. Origin is at the fighter's feet.
+signal strike(attacker, heavy: bool)
+var fighter_name := "Fighter"
+var player := 1
+var cpu := false
+var opponent
+var spawn := Vector2.ZERO
+var floor_y := 0.0
+var damage := 0.0
+var stocks := 3
+var facing := 1
+var active := true
+var guard := false
+var invuln := 0.0
+var stun := 0.0
+var dodge_left := 0.0
+var attack_left := 0.0
+var attack_elapsed := 0.0
+var attack_heavy := false
+var attack_fired := false
+var attack_cd := 0.0
+var dodge_cd := 0.0
+var drop_left := 0.0
+var jumps := 2
+var bot_tick := 0.0
+var bot_jump := false
+var bot_light := false
+var bot_heavy := false
+var bot_guard := false
+var move_speed := 310.0
+var weight := 1.0
+var art: AnimatedSprite2D
+var shield: Polygon2D
+
+func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float) -> void:
+	fighter_name = data["name"]
+	player = number
+	cpu = is_cpu
+	spawn = point
+	floor_y = ground
+	facing = 1 if player == 1 else -1
+	if data["id"] in ["titan","aegis"]:
+		weight = 1.25
+		move_speed = 270.0
+	elif data["id"] in ["nyx","shade"]:
+		weight = 0.88
+		move_speed = 350.0
+	collision_layer = 2
+	collision_mask = 5
+	floor_snap_length = 3.0
+	var collision := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(36,92)
+	collision.shape = rect
+	collision.position.y = -46
+	add_child(collision)
+	art = AnimatedSprite2D.new()
+	art.sprite_frames = frames
+	art.offset = Vector2(0,-48)
+	art.scale = Vector2(1.35,1.35)
+	art.flip_h = facing < 0
+	add_child(art)
+	art.play(&"idle")
+	shield = Polygon2D.new()
+	var points := PackedVector2Array()
+	for i in range(32):
+		points.append(Vector2(cos(TAU*i/32.0)*43,sin(TAU*i/32.0)*58-50))
+	shield.polygon = points
+	shield.color = Color(0.3,0.75,1.0,0.27)
+	shield.hide()
+	add_child(shield)
+	var marker := Label.new()
+	marker.text = "CPU" if cpu else "P%d" % player
+	marker.position = Vector2(-30,-128)
+	marker.size = Vector2(60,24)
+	marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	marker.add_theme_color_override("font_color",Color("82dfff") if player == 1 else Color("ffab84"))
+	marker.add_theme_color_override("font_outline_color",Color("101624"))
+	marker.add_theme_constant_override("outline_size",6)
+	add_child(marker)
+	position = spawn
+
+func clip(name: StringName) -> void:
+	if art.animation != name:
+		art.play(name)
+
+func action(name: String, held: bool = false) -> bool:
+	var key := "p%d_%s" % [player,name]
+	return Input.is_action_pressed(key) if held else Input.is_action_just_pressed(key)
+
+func bot_controls() -> float:
+	bot_jump = false
+	bot_light = false
+	bot_heavy = false
+	bot_guard = false
+	if not is_instance_valid(opponent) or not opponent.active:
+		return 0.0
+	var dx: float = opponent.position.x-position.x
+	var dy: float = opponent.position.y-position.y
+	if position.x < 115 or position.x > 1165 or position.y > floor_y+45:
+		if jumps > 0 and velocity.y > -80 and bot_tick <= 0:
+			bot_jump = true
+			bot_tick = 0.25
+		return signf(640-position.x)
+	if bot_tick <= 0:
+		bot_tick = 0.18+randf()*0.18
+		if absf(dx) < 100 and absf(dy) < 65:
+			facing = 1 if dx >= 0 else -1
+			bot_heavy = randf() < 0.35
+			bot_light = not bot_heavy
+		elif dy < -70 and jumps > 0:
+			bot_jump = true
+	bot_guard = opponent.attack_left > 0 and absf(dx) < 100 and not (bot_light or bot_heavy)
+	return signf(dx) if absf(dx) > 54 else 0.0
+
+func _physics_process(delta: float) -> void:
+	if not active:
+		return
+	invuln = maxf(0,invuln-delta)
+	stun = maxf(0,stun-delta)
+	attack_cd = maxf(0,attack_cd-delta)
+	dodge_cd = maxf(0,dodge_cd-delta)
+	drop_left = maxf(0,drop_left-delta)
+	bot_tick = maxf(0,bot_tick-delta)
+	set_collision_mask_value(3,drop_left <= 0)
+	if is_on_floor() and velocity.y >= 0:
+		jumps = 2
+	else:
+		velocity.y = minf(velocity.y+1500*delta,1150)
+	var axis := 0.0
+	var jump_now := false
+	var light_now := false
+	var heavy_now := false
+	var dodge_now := false
+	var guard_now := false
+	var down_now := false
+	if cpu:
+		axis = bot_controls()
+		jump_now = bot_jump
+		light_now = bot_light
+		heavy_now = bot_heavy
+		guard_now = bot_guard
+	else:
+		axis = Input.get_axis("p%d_left" % player,"p%d_right" % player)
+		jump_now = action("jump")
+		light_now = action("light")
+		heavy_now = action("heavy")
+		dodge_now = action("dodge")
+		guard_now = action("block",true)
+		down_now = action("down",true)
+	guard = false
+	if stun > 0:
+		velocity.x = move_toward(velocity.x,0,180*delta)
+		clip(&"hit")
+	elif dodge_left > 0:
+		dodge_left = maxf(0,dodge_left-delta)
+		velocity.x = facing*460
+		clip(&"dodge")
+	elif attack_left > 0:
+		attack_left = maxf(0,attack_left-delta)
+		attack_elapsed += delta
+		velocity.x = move_toward(velocity.x,0,900*delta)
+		if not attack_fired and attack_elapsed >= (0.19 if attack_heavy else 0.10):
+			attack_fired = true
+			strike.emit(self,attack_heavy)
+		clip(&"heavy_attack" if attack_heavy else &"light_attack")
+	else:
+		if absf(axis) > 0.1:
+			facing = 1 if axis > 0 else -1
+		guard = guard_now and is_on_floor()
+		if dodge_now and dodge_cd <= 0:
+			guard = false
+			dodge_left = 0.22
+			dodge_cd = 0.75
+			invuln = maxf(invuln,0.22)
+			velocity.x = facing*460
+			art.play(&"dodge")
+		elif guard:
+			velocity.x = move_toward(velocity.x,0,2200*delta)
+			clip(&"block")
+		elif (light_now or heavy_now) and attack_cd <= 0:
+			attack_heavy = heavy_now
+			attack_left = 0.46 if heavy_now else 0.30
+			attack_cd = attack_left+0.11
+			attack_elapsed = 0
+			attack_fired = false
+			art.play(&"heavy_attack" if heavy_now else &"light_attack")
+		else:
+			velocity.x = move_toward(velocity.x,axis*move_speed,2200*delta)
+			if jump_now and down_now and is_on_floor() and position.y < floor_y-35:
+				drop_left = 0.24
+				set_collision_mask_value(3,false)
+				position.y += 5
+				velocity.y = 150
+			elif jump_now and jumps > 0:
+				jumps -= 1
+				velocity.y = -780
+			if not is_on_floor() or velocity.y < 0:
+				clip(&"jump" if velocity.y < 0 else &"fall")
+			elif absf(velocity.x) > 30:
+				clip(&"run")
+			else:
+				clip(&"idle")
+	art.flip_h = facing < 0
+	shield.visible = guard
+	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
+	move_and_slide()
+
+func receive_hit(amount: float, direction: int, heavy: bool) -> bool:
+	if not active or invuln > 0:
+		return false
+	var blocked := guard and facing == -direction
+	damage += amount*(0.25 if blocked else 1.0)
+	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
+	if blocked:
+		power *= 0.30
+	velocity = Vector2(direction*power,-power*0.47)
+	stun = 0.13 if blocked else clampf(0.21+damage*0.0015,0.21,0.65)
+	attack_left = 0
+	dodge_left = 0
+	guard = false
+	invuln = 0.11
+	art.play(&"hit")
+	return true
+
+func lose_stock() -> void:
+	stocks -= 1
+	if stocks <= 0:
+		active = false
+		hide()
+		set_physics_process(false)
+		return
+	position = spawn+Vector2(0,-100)
+	velocity = Vector2.ZERO
+	damage = 0
+	jumps = 2
+	stun = 0
+	attack_left = 0
+	attack_cd = 0
+	dodge_left = 0
+	dodge_cd = 0
+	drop_left = 0
+	guard = false
+	invuln = 1.8
+	art.play(&"fall")

@@ -1,0 +1,383 @@
+extends Node2D
+## Main menu, stage setup, match loop, combat resolution and HUD.
+const Catalog = preload("res://scripts/catalog.gd")
+const Fighter = preload("res://scripts/fighter.gd")
+const VIEW := Vector2(1280,720)
+const ACCENT := Color("78e2ff")
+var catalog = Catalog.new()
+var stage_root: Node2D
+var ui: CanvasLayer
+var menu: Control
+var hud: Control
+var overlay: Control
+var debug_lines: Node2D
+var fighters: Array = []
+var stats: Array[Label] = []
+var clock_label: Label
+var mode: OptionButton
+var pick1: OptionButton
+var pick2: OptionButton
+var pickmap: OptionButton
+var portrait1: TextureRect
+var portrait2: TextureRect
+var stage_preview: TextureRect
+var selection := [0,0,1,0]
+var time_left := 180.0
+var running := false
+var paused := false
+var ended := false
+var stage_debug := false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	install_inputs()
+	ui = CanvasLayer.new()
+	add_child(ui)
+	if catalog.initialize():
+		show_menu()
+	else:
+		menu = screen()
+		var box := VBoxContainer.new()
+		box.position = Vector2(40,40)
+		menu.add_child(box)
+		box.add_child(make_label("ASSET CHECK FAILED",32))
+		for problem in catalog.problems:
+			box.add_child(make_label(problem,18))
+
+func bind_key(action: String, key: Key) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	if not InputMap.action_has_event(action,event):
+		InputMap.action_add_event(action,event)
+
+func install_inputs() -> void:
+	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_G,"block":KEY_H,"dodge":KEY_R}
+	var p2 := {"left":KEY_LEFT,"right":KEY_RIGHT,"jump":KEY_UP,"down":KEY_DOWN,"light":KEY_J,"heavy":KEY_K,"block":KEY_L,"dodge":KEY_U}
+	for action in p1:
+		bind_key("p1_"+action,p1[action])
+	for action in p2:
+		bind_key("p2_"+action,p2[action])
+	bind_key("match_pause",KEY_ESCAPE)
+	bind_key("debug_platforms",KEY_F3)
+
+func screen() -> Control:
+	var node := Control.new()
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(node)
+	node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return node
+
+func make_label(value: String, font_size: int = 20) -> Label:
+	var node := Label.new()
+	node.text = value
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.add_theme_font_size_override("font_size",font_size)
+	node.add_theme_color_override("font_color",Color("f4f7fc"))
+	node.add_theme_color_override("font_outline_color",Color("121622"))
+	node.add_theme_constant_override("outline_size",4)
+	return node
+
+func panel(parent: Control, rect: Rect2, color: Color = Color("172435")) -> Panel:
+	var node := Panel.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color(0.5,0.8,1.0,0.25)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(14)
+	node.add_theme_stylebox_override("panel",style)
+	node.position = rect.position
+	node.size = rect.size
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(node)
+	return node
+
+func text_at(parent: Control, value: String, point: Vector2, font_size: int = 20) -> Label:
+	var node := make_label(value,font_size)
+	node.position = point
+	parent.add_child(node)
+	return node
+
+func button_at(parent: Control, value: String, rect: Rect2, callback: Callable) -> Button:
+	var node := Button.new()
+	node.text = value
+	node.position = rect.position
+	node.size = rect.size
+	node.add_theme_font_size_override("font_size",22)
+	node.pressed.connect(callback)
+	parent.add_child(node)
+	return node
+
+func option_at(parent: Control, rect: Rect2, entries: Array, selected: int) -> OptionButton:
+	var node := OptionButton.new()
+	node.add_theme_font_size_override("font_size",19)
+	for entry in entries:
+		node.add_item(str(entry))
+	node.select(clampi(selected,0,entries.size()-1))
+	node.position = rect.position
+	node.size = rect.size
+	parent.add_child(node)
+	return node
+
+func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> TextureRect:
+	var node := TextureRect.new()
+	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.texture = texture
+	node.position = rect.position
+	node.size = rect.size
+	parent.add_child(node)
+	return node
+
+func clear_match() -> void:
+	get_tree().paused = false
+	running = false
+	paused = false
+	ended = false
+	if is_instance_valid(stage_root):
+		stage_root.hide()
+		stage_root.process_mode = Node.PROCESS_MODE_DISABLED
+		stage_root.queue_free()
+		stage_root = null
+	for control in [hud,overlay,menu]:
+		if is_instance_valid(control):
+			control.hide()
+			control.queue_free()
+	hud = null
+	overlay = null
+	menu = null
+	fighters.clear()
+	stats.clear()
+
+func show_menu() -> void:
+	clear_match()
+	menu = screen()
+	var bg := texture_at(menu,Rect2(Vector2.ZERO,VIEW),load(Catalog.MAP_ROOT+"sunset_neon_rooftop_arena.png"))
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.modulate = Color(0.34,0.4,0.48)
+	var shell := panel(menu,Rect2(48,36,1184,648),Color(0.035,0.06,0.11,0.95))
+	var title := text_at(shell,"SMASHFRNDS",Vector2(28,12),46)
+	title.add_theme_color_override("font_color",ACCENT)
+	text_at(shell,"CORE PROTOTYPE  /  V0.1.0",Vector2(32,72),17)
+	text_at(shell,"MATCH MODE",Vector2(32,115),17)
+	mode = option_at(shell,Rect2(32,143,330,42),["Player vs CPU","Local 1 vs 1"],selection[0])
+	var names: Array = []
+	for fighter in catalog.roster:
+		names.append(str(fighter["name"])+" / "+str(fighter["role"]))
+	text_at(shell,"PLAYER 1",Vector2(32,201),18)
+	text_at(shell,"OPPONENT",Vector2(395,201),18)
+	pick1 = option_at(shell,Rect2(32,232,330,42),names,selection[1])
+	pick2 = option_at(shell,Rect2(395,232,330,42),names,selection[2])
+	panel(shell,Rect2(32,285,330,270),Color("111d30"))
+	panel(shell,Rect2(395,285,330,270),Color("111d30"))
+	portrait1 = texture_at(shell,Rect2(57,290,280,260))
+	portrait2 = texture_at(shell,Rect2(420,290,280,260))
+	text_at(shell,"BATTLE ARENA",Vector2(758,115),18)
+	var map_names: Array = []
+	for stage in Catalog.MAPS:
+		map_names.append(stage["name"])
+	pickmap = option_at(shell,Rect2(758,143,394,42),map_names,selection[3])
+	stage_preview = texture_at(shell,Rect2(758,201,394,222))
+	text_at(shell,"3 STOCKS / 3 MINUTES",Vector2(758,435),20)
+	text_at(shell,"P1: A D / W S / F G H R\nP2: Arrows / J K L U\nEsc: Pause  |  F3: Platform debug",Vector2(758,474),17)
+	pick1.item_selected.connect(refresh_previews)
+	pick2.item_selected.connect(refresh_previews)
+	pickmap.item_selected.connect(refresh_previews)
+	refresh_previews(0)
+	button_at(shell,"START MATCH",Rect2(32,574,693,48),start_selected)
+	button_at(shell,"EXIT",Rect2(758,574,394,48),func(): get_tree().quit())
+
+func refresh_previews(_index: int) -> void:
+	portrait1.texture = load(Catalog.ROOT+str(catalog.roster[pick1.selected]["sprite"]))
+	portrait2.texture = load(Catalog.ROOT+str(catalog.roster[pick2.selected]["sprite"]))
+	stage_preview.texture = load(Catalog.MAP_ROOT+str(Catalog.MAPS[pickmap.selected]["file"]))
+
+func start_selected() -> void:
+	selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
+	start_match()
+
+func start_match() -> void:
+	clear_match()
+	var stage: Dictionary = Catalog.MAPS[selection[3]]
+	stage_root = Node2D.new()
+	stage_root.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(stage_root)
+	var background := Sprite2D.new()
+	background.texture = load(Catalog.MAP_ROOT+str(stage["file"]))
+	background.centered = false
+	background.scale = VIEW/background.texture.get_size()
+	background.z_index = -10
+	stage_root.add_child(background)
+	debug_lines = Node2D.new()
+	debug_lines.z_index = 10
+	stage_root.add_child(debug_lines)
+	create_platform(stage["floor"],false)
+	for ledge in stage["ledges"]:
+		create_platform(ledge,true)
+	debug_lines.visible = stage_debug
+	var floor_line: Vector3 = stage["floor"]
+	for i in range(2):
+		var data: Dictionary = catalog.roster[selection[i+1]]
+		var fighter = Fighter.new()
+		fighter.setup(data,catalog.frames_for(data["id"]),i+1,i==1 and selection[0]==0,Vector2(365 if i==0 else 915,floor_line.z-8),floor_line.z)
+		fighter.strike.connect(resolve_strike)
+		stage_root.add_child(fighter)
+		fighters.append(fighter)
+	fighters[0].opponent = fighters[1]
+	fighters[1].opponent = fighters[0]
+	create_hud(stage["name"])
+	time_left = 180
+	running = true
+	update_hud()
+
+func create_platform(line: Vector3, ledge: bool) -> void:
+	var body := StaticBody2D.new()
+	body.collision_layer = 4 if ledge else 1
+	body.collision_mask = 0
+	body.position = Vector2((line.x+line.y)*0.5,line.z+6)
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(line.y-line.x,12)
+	shape.shape = rect
+	shape.one_way_collision = ledge
+	shape.one_way_collision_margin = 3.0
+	body.add_child(shape)
+	stage_root.add_child(body)
+	var marker := Line2D.new()
+	marker.points = PackedVector2Array([Vector2(line.x,line.z),Vector2(line.y,line.z)])
+	marker.width = 3
+	marker.default_color = Color("00ffb7")
+	debug_lines.add_child(marker)
+
+func create_hud(stage_name: String) -> void:
+	hud = screen()
+	for i in range(2):
+		var x := 22 if i==0 else 930
+		var card := panel(hud,Rect2(x,16,328,104),Color(0.025,0.045,0.075,0.90))
+		var data: Dictionary = catalog.roster[selection[i+1]]
+		texture_at(card,Rect2(8,6,78,90),load(Catalog.ROOT+str(data["sprite"])))
+		stats.append(text_at(card,"",Vector2(94,7),24))
+	var center := panel(hud,Rect2(500,16,280,83),Color(0.025,0.045,0.075,0.90))
+	clock_label = text_at(center,"03:00",Vector2(0,4),34)
+	clock_label.size.x = 280
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var name_label := text_at(center,stage_name,Vector2(0,48),18)
+	name_label.size.x = 280
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text_at(hud,"ESC  Pause   /   F3  Collision overlay",Vector2(20,682),16)
+
+func update_hud() -> void:
+	if not is_instance_valid(clock_label) or fighters.size()!=2:
+		return
+	var secs := ceili(maxf(0,time_left))
+	clock_label.text = "%02d:%02d" % [floori(secs/60.0),secs%60]
+	for i in range(2):
+		var f = fighters[i]
+		stats[i].text = "%s  %s\n%d%%  |  %d stocks" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,roundi(f.damage),f.stocks]
+		stats[i].add_theme_color_override("font_color",Color("ff987d") if f.damage>=100 else Color("f4f7fc"))
+
+func resolve_strike(attacker, heavy: bool) -> void:
+	if not running or paused or ended or not attacker.active:
+		return
+	var target = attacker.opponent
+	if not is_instance_valid(target) or not target.active:
+		return
+	var dx: float = target.position.x-attacker.position.x
+	var dy: float = target.position.y-attacker.position.y
+	var reach := 128.0 if heavy else 91.0
+	if dx*attacker.facing>=-12 and absf(dx)<=reach and absf(dy)<=80:
+		if target.receive_hit(16.0 if heavy else 8.0,attacker.facing,heavy):
+			impact(target.position+Vector2(0,-50),heavy)
+
+func impact(point: Vector2, heavy: bool) -> void:
+	var flash := Polygon2D.new()
+	var vertices := PackedVector2Array()
+	for i in range(16):
+		var radius := (32.0 if heavy else 20.0) if i%2==0 else 7.0
+		vertices.append(Vector2.from_angle(i*TAU/16.0)*radius)
+	flash.polygon = vertices
+	flash.position = point
+	flash.color = Color("ffdb76") if heavy else Color("e5faff")
+	flash.z_index = 20
+	stage_root.add_child(flash)
+	var tween := flash.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(flash,"scale",Vector2(1.8,1.8),0.16)
+	tween.tween_property(flash,"modulate:a",0.0,0.16)
+	tween.chain().tween_callback(flash.queue_free)
+
+func _process(delta: float) -> void:
+	if not running or ended:
+		return
+	if Input.is_action_just_pressed("match_pause"):
+		toggle_pause()
+	if Input.is_action_just_pressed("debug_platforms"):
+		stage_debug = not stage_debug
+		debug_lines.visible = stage_debug
+	if paused:
+		return
+	time_left = maxf(0,time_left-delta)
+	for f in fighters:
+		if f.active and (f.position.x < -120 or f.position.x > 1400 or f.position.y > 845 or f.position.y < -290):
+			show_ko_pose(f)
+			f.lose_stock()
+	update_hud()
+	if fighters[0].stocks<=0 or fighters[1].stocks<=0 or time_left<=0:
+		finish_match()
+
+func show_ko_pose(fighter) -> void:
+	var pose := AnimatedSprite2D.new()
+	pose.sprite_frames = fighter.art.sprite_frames
+	pose.flip_h = fighter.art.flip_h
+	pose.offset = Vector2(0,-48)
+	pose.scale = Vector2(1.35,1.35)
+	pose.position = Vector2(clampf(fighter.position.x,55,1225),clampf(fighter.position.y,170,665))
+	stage_root.add_child(pose)
+	pose.play(&"knockout")
+	var tween := pose.create_tween()
+	tween.tween_property(pose,"modulate:a",0.0,0.65)
+	tween.tween_callback(pose.queue_free)
+
+func toggle_pause() -> void:
+	if ended:
+		return
+	paused = not paused
+	get_tree().paused = paused
+	if paused:
+		overlay = screen()
+		var p := panel(overlay,Rect2(420,206,440,300),Color(0.035,0.06,0.11,0.98))
+		text_at(p,"MATCH PAUSED",Vector2(50,28),34)
+		button_at(p,"RESUME",Rect2(36,98,368,48),toggle_pause)
+		button_at(p,"RESTART",Rect2(36,156,368,48),start_match)
+		button_at(p,"MAIN MENU",Rect2(36,214,368,48),show_menu)
+	elif is_instance_valid(overlay):
+		overlay.hide()
+		overlay.queue_free()
+		overlay = null
+
+func finish_match() -> void:
+	ended = true
+	running = false
+	var winner := -1
+	var a = fighters[0]
+	var b = fighters[1]
+	if a.stocks != b.stocks:
+		winner = 0 if a.stocks>b.stocks else 1
+	elif not is_equal_approx(a.damage,b.damage):
+		winner = 0 if a.damage<b.damage else 1
+	for f in fighters:
+		f.active = false
+		f.set_physics_process(false)
+		if f.stocks>0:
+			f.clip(&"idle")
+	overlay = screen()
+	var p := panel(overlay,Rect2(350,150,580,410),Color(0.035,0.06,0.11,0.98))
+	text_at(p,"MATCH COMPLETE",Vector2(35,24),30)
+	var result: String = "DRAW" if winner<0 else ("CPU" if fighters[winner].cpu else "PLAYER %d" % (winner+1))+" WINS"
+	var title := text_at(p,result,Vector2(35,87),42)
+	title.add_theme_color_override("font_color",ACCENT)
+	text_at(p,"%s: %d stocks / %d%%\n%s: %d stocks / %d%%" % [a.fighter_name,a.stocks,roundi(a.damage),b.fighter_name,b.stocks,roundi(b.damage)],Vector2(35,161),24)
+	button_at(p,"REMATCH",Rect2(35,272,510,48),start_match)
+	button_at(p,"MAIN MENU",Rect2(35,332,510,48),show_menu)
