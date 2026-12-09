@@ -67,13 +67,13 @@ func bind_key(action: String, key: Key) -> void:
 		InputMap.action_add_event(action,event)
 
 func install_inputs() -> void:
-	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_T,"block":KEY_H,"dodge":KEY_R}
+	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_G,"block":KEY_H,"dodge":KEY_R}
 	var p2 := {"left":KEY_LEFT,"right":KEY_RIGHT,"jump":KEY_UP,"down":KEY_DOWN,"light":KEY_J,"heavy":KEY_K,"block":KEY_L,"dodge":KEY_U}
 	for action in p1:
 		bind_key("p1_"+action,p1[action])
 	for action in p2:
 		bind_key("p2_"+action,p2[action])
-	bind_key("match_guide",KEY_G)
+	bind_key("match_guide",KEY_P)
 	bind_key("match_pause",KEY_ESCAPE)
 	bind_key("debug_platforms",KEY_F3)
 
@@ -200,7 +200,7 @@ func show_menu() -> void:
 	pickmap = option_at(shell,Rect2(758,143,394,42),map_names,selection[3])
 	stage_preview = texture_at(shell,Rect2(758,201,394,222))
 	text_at(shell,"3 STOCKS / 3 MINUTES",Vector2(758,435),20)
-	text_at(shell,"P1: A D / W S / F T H R\nP2: Arrows / J K L U\nG: Guide  |  Esc: Pause",Vector2(758,474),17)
+	text_at(shell,"P1: A D / W S / F G H R\nP2: Arrows / J K L U\nP: Guide  |  Esc: Pause",Vector2(758,474),17)
 	pick1.item_selected.connect(refresh_previews)
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
@@ -278,50 +278,52 @@ func create_hud(stage_name: String) -> void:
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		texture_at(card,Rect2(8,6,78,90),load(Catalog.ROOT+str(data["sprite"])))
 		stats.append(text_at(card,"",Vector2(94,7),24))
-	var center := panel(hud,Rect2(500,16,280,83),Color(0.025,0.045,0.075,0.90))
-	clock_label = text_at(center,"03:00",Vector2(0,4),34)
-	clock_label.size.x = 280
+	var center := panel(hud,Rect2(558,16,164,104),Color(0.025,0.045,0.075,0.90))
+	clock_label = text_at(center,"03:00",Vector2(0,3),31)
+	clock_label.size.x = 164
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var name_label := text_at(center,stage_name,Vector2(0,48),18)
-	name_label.size.x = 280
+	var name_label := text_at(center,stage_name,Vector2(0,43),15)
+	name_label.size.x = 164
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text_at(hud,"G  Guide   /   ESC  Pause   /   F3  Collision overlay",Vector2(20,682),16)
-	create_guide()
+	text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay",Vector2(20,682),16)
+	create_guide(center)
 
-func create_guide() -> void:
-	guide_button = button_at(hud,"[G]  CONTROLS",Rect2(542,108,196,40),toggle_guide)
+func create_guide(center: Panel) -> void:
+	# All controls stay within y=16..120, between the two player cards.
+	guide_button = button_at(center,"[P] GUIDE",Rect2(16,73,132,24),toggle_guide)
 	guide_button.focus_mode = Control.FOCUS_NONE
-	guide_button.add_theme_font_size_override("font_size",17)
+	guide_button.add_theme_font_size_override("font_size",13)
 	guide_button.tooltip_text = "Show or hide both players' controls"
 	guide_button.add_theme_color_override("font_color",ACCENT)
-	guide_left = make_guide_panel(Rect2(22,132,328,278),"PLAYER 1",Color("82dfff"),["A / D","W","S + W","F","T","H","R"])
-	guide_right = make_guide_panel(Rect2(930,132,328,278),"PLAYER 2",Color("ffab84"),["LEFT / RIGHT","UP","DOWN + UP","J","K","L","U"])
-	if selection[0]==0:
-		text_at(guide_right,"CPU active in this mode",Vector2(18,248),15).add_theme_color_override("font_color",Color("aebed0"))
-	else:
-		text_at(guide_right,"Local keyboard controls",Vector2(18,248),15).add_theme_color_override("font_color",Color("aebed0"))
-	text_at(guide_left,"Press G again to hide",Vector2(18,248),15).add_theme_color_override("font_color",Color("aebed0"))
+	guide_left = make_guide_panel(Rect2(358,16,192,104),"P1 CONTROLS",Color("82dfff"),[
+		["Move  A/D","Jump  W"],
+		["Drop  S+W","Light  F"],
+		["Heavy  G","Block  H"],
+		["Dodge  R",""]])
+	var right_title := "P2 CONTROLS" if selection[0]==1 else "P2 / CPU MODE"
+	guide_right = make_guide_panel(Rect2(730,16,192,104),right_title,Color("ffab84"),[
+		["Move  ←/→","Jump  ↑"],
+		["Drop  ↓+↑","Light  J"],
+		["Heavy  K","Block  L"],
+		["Dodge  U",""]])
 	set_guide(false)
 
-func make_guide_panel(rect: Rect2, heading: String, tint: Color, keys: Array) -> Panel:
-	var card := panel(hud,rect,Color(0.025,0.045,0.075,0.94))
-	var title := text_at(card,heading+" CONTROLS",Vector2(18,10),21)
+func make_guide_panel(rect: Rect2, heading: String, tint: Color, rows: Array) -> Panel:
+	var card := panel(hud,rect,Color(0.025,0.045,0.075,0.86))
+	var title := text_at(card,heading,Vector2(9,5),14)
 	title.add_theme_color_override("font_color",tint)
 	var line := ColorRect.new()
-	line.color = Color(tint.r,tint.g,tint.b,0.4)
-	line.position = Vector2(18,42)
-	line.size = Vector2(292,1)
+	line.color = Color(tint.r,tint.g,tint.b,0.35)
+	line.position = Vector2(9,24)
+	line.size = Vector2(174,1)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(line)
-	var actions := ["Move","Jump / double jump","Drop through","Light attack","Heavy attack","Block (hold)","Dodge"]
-	for i in range(actions.size()):
-		var y := 51+i*27
-		var keycap := panel(card,Rect2(18,y,116,24),Color(0.14,0.20,0.29,1.0))
-		var key_label := text_at(keycap,str(keys[i]),Vector2(0,2),15)
-		key_label.size.x = 116
-		key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		key_label.add_theme_color_override("font_color",tint)
-		text_at(card,actions[i],Vector2(146,y+1),16)
+	for i in range(rows.size()):
+		var y := 28+i*17
+		var left := text_at(card,str(rows[i][0]),Vector2(9,y),13)
+		left.add_theme_constant_override("outline_size",2)
+		var right := text_at(card,str(rows[i][1]),Vector2(100,y),13)
+		right.add_theme_constant_override("outline_size",2)
 	return card
 
 func set_guide(open: bool) -> void:
@@ -331,7 +333,7 @@ func set_guide(open: bool) -> void:
 	if is_instance_valid(guide_right):
 		guide_right.visible = open
 	if is_instance_valid(guide_button):
-		guide_button.text = "[G]  HIDE GUIDE" if open else "[G]  CONTROLS"
+		guide_button.text = "[P] HIDE" if open else "[P] GUIDE"
 
 func toggle_guide() -> void:
 	if running and not paused and not ended and is_instance_valid(guide_button):

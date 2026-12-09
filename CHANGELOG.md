@@ -23,3 +23,9 @@
 - Added a floating [G] CONTROLS button below the match timer and two color-coded control panels. Click or press G to toggle both without pausing the match.
 - Reserved G for the shared guide; moved P1 heavy attack to T. Updated menu and README. Guide resets on rematch, pause and results.
 - Added runtime probe checks for key binding, mouse button signal, keyboard input, guide visibility and cleanup. New CI result pending; user confirmed the preceding build runs locally.
+
+### V0.1.0 — compact timer-row controls guide
+- User tested the first guide locally and requested less map obstruction and restoration of the original G attack.
+- Reduced each guide from 328x278 to 192x104 reference pixels. Moved both into the top HUD row, beside a compact timer with an integrated [P] GUIDE button. Nothing extends below the existing player cards.
+- P now toggles the guide; restored G for P1 heavy attack. Updated menu, HUD, README, agent instructions and test plan.
+- Added geometry and revised key-binding smoke checks; scheduled refreshed graphical captures through the existing screenshot workflow. Previous build 2 passed Windows CI; this revision's tests are pending.

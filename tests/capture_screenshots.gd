@@ -84,6 +84,7 @@ func run() -> void:
 	await frames(2)
 	Input.action_release("p1_light")
 	await frames(7)
+	game.set_guide(true)
 	await capture("03-local-multiplayer")
 	game.queue_free()
 	await frames(2)

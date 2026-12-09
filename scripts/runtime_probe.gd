@@ -23,10 +23,10 @@ func run(game) -> int:
 	check(game.catalog.roster.size()==10,"ten roster entries")
 	var g_key := InputEventKey.new()
 	g_key.physical_keycode = KEY_G
-	var t_key := InputEventKey.new()
-	t_key.physical_keycode = KEY_T
-	check(InputMap.event_is_action(g_key,"match_guide") and not InputMap.event_is_action(g_key,"p1_heavy"),"G assigned only to guide")
-	check(InputMap.event_is_action(t_key,"p1_heavy"),"T assigned to P1 heavy")
+	var p_key := InputEventKey.new()
+	p_key.physical_keycode = KEY_P
+	check(InputMap.event_is_action(p_key,"match_guide") and not InputMap.event_is_action(p_key,"p1_heavy"),"P assigned only to guide")
+	check(InputMap.event_is_action(g_key,"p1_heavy") and not InputMap.event_is_action(g_key,"match_guide"),"G restored to P1 heavy")
 	for c in game.catalog.roster:
 		var frames: SpriteFrames = game.catalog.frames_for(c["id"])
 		check(frames.get_animation_names().size()==10,str(c["id"])+" animation clips")
@@ -39,18 +39,23 @@ func run(game) -> int:
 		check(game.guide_button.visible and not game.guide_open and not game.guide_left.visible and not game.guide_right.visible,"guide starts closed")
 		game.guide_button.pressed.emit()
 		check(game.guide_open and game.guide_left.visible and game.guide_right.visible and not game.get_tree().paused,"button opens both guides without pausing")
+		var left_rect: Rect2 = game.guide_left.get_global_rect()
+		var right_rect: Rect2 = game.guide_right.get_global_rect()
+		var timer_rect: Rect2 = game.guide_button.get_parent().get_global_rect()
+		check(left_rect.size.x<=192 and right_rect.size.x<=192 and left_rect.end.y<=120 and right_rect.end.y<=120,"compact panels confined to top HUD")
+		check(not left_rect.intersects(timer_rect) and not right_rect.intersects(timer_rect) and not left_rect.intersects(right_rect),"guide panels do not overlap timer")
 		game.guide_button.pressed.emit()
 		check(not game.guide_open and not game.guide_left.visible and not game.guide_right.visible,"button closes both guides")
 		if i==0:
 			var guide_press := InputEventKey.new()
-			guide_press.physical_keycode = KEY_G
+			guide_press.physical_keycode = KEY_P
 			guide_press.pressed = true
 			Input.parse_input_event(guide_press)
 			Input.flush_buffered_events()
 			await game.get_tree().process_frame
-			check(game.guide_open,"G key opens guide")
+			check(game.guide_open,"P key opens guide")
 			var guide_release := InputEventKey.new()
-			guide_release.physical_keycode = KEY_G
+			guide_release.physical_keycode = KEY_P
 			guide_release.pressed = false
 			Input.parse_input_event(guide_release)
 			Input.flush_buffered_events()
@@ -58,7 +63,7 @@ func run(game) -> int:
 			Input.parse_input_event(guide_press)
 			Input.flush_buffered_events()
 			await game.get_tree().process_frame
-			check(not game.guide_open,"G key closes guide")
+			check(not game.guide_open,"P key closes guide")
 			Input.parse_input_event(guide_release)
 			Input.flush_buffered_events()
 		var a = game.fighters[0]

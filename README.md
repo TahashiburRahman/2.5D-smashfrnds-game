@@ -3,7 +3,7 @@
 Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster artwork. Development branch: develop/v0.1.0-core-game. Asset baseline: 9014fddb20df78e4bfde35830367ecd6160d4d9d. An unsigned Windows development prerelease is available; human gameplay and visual acceptance are still pending.
 
 ## Windows download
-[SmashFrnds V0.1.0 development build 1](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.1) — automated Windows runtime and exported EXE checks passed.
+[Windows development releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases) — choose the newest successful development build. Build 2 passed automated runtime and exported EXE checks; the compact guide update is tested separately by CI.
 
 <!-- screenshot-gallery:start -->
 ## In-game screenshots
@@ -39,14 +39,14 @@ Actual 1280 × 720 Godot viewport captures from an automated graphical game sess
 | Jump / double jump | W | Up |
 | Drop through upper platform | S+W | Down+Up |
 | Light attack | F | J |
-| Heavy attack | T | K |
-| Show / hide control guide | G | G |
+| Heavy attack | G | K |
+| Show / hide control guide | P | P |
 | Block (hold) | H | L |
 | Dodge | R | U |
 | Pause | Esc | Esc |
 | Platform debug | F3 | F3 |
 
-During a match, click the floating [G] CONTROLS button below the timer or press G to show both guides. Player 1 is on the left, Player 2 on the right (CPU mode is labelled). Click or press G again to hide. The match continues while the guide is visible. Player 1 heavy attack moved from G to T. The original build 1 and older gallery screenshots predate this update.
+During a match, click the small [P] GUIDE button inside the timer or press P. The compact P1 and P2 panels appear beside the timer in the existing top HUD row, leaving the arena clear. Click or press P again to hide them. The match continues while the guide is visible. P1 heavy attack is restored to G. The Windows development build 2 used the older guide layout; see [Releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases) for newer tested builds.
 
 ## Source structure
 scripts/catalog.gd loads assets and stage geometry; scripts/fighter.gd owns physics and combat states; scripts/main.gd owns UI, match flow and combat resolution. scenes/main.tscn is the entry point. Do not modify the existing assets casually.

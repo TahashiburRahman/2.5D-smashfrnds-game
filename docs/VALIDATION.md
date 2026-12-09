@@ -14,3 +14,6 @@ GitHub Actions run [48233855219](https://github.com/TahashiburRahman/2.5D-smashf
 
 ## Controls guide update
 The user confirmed the preceding game runs locally. The new guide is a scoped HUD/input change; smoke-probe checks were added but the updated build has not been run locally in the authoring environment. Consult the new Windows CI run for results. Existing art and screenshot gallery are unchanged.
+
+## Compact guide revision
+Previous guide build [48242167536](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48242167536) succeeded and [development build 2](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.2) was published. User screenshot confirmed the prior guide was too large. New layout confines both panels to the original HUD height and reserves P for guide, G for heavy attack. Revised input and geometry checks are included; new CI/visual results pending. Existing fighter and map artwork is unchanged.
