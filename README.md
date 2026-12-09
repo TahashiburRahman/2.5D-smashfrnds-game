@@ -16,8 +16,8 @@ Actual 1280 × 720 Godot viewport captures from an automated graphical game sess
 ### Player vs CPU — Forest Ruins
 ![SmashFrnds player versus CPU gameplay](docs/screenshots/02-player-vs-cpu.png)
 
-### Local multiplayer — Golden Bazaar
-![SmashFrnds local two-player gameplay](docs/screenshots/03-local-multiplayer.png)
+### Local multiplayer — Golden Bazaar (compact controls guide)
+![SmashFrnds local two-player gameplay with compact controls guide](docs/screenshots/03-local-multiplayer.png)
 <!-- screenshot-gallery:end -->
 
 ## Run
