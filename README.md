@@ -5,6 +5,21 @@ Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster
 ## Windows download
 [SmashFrnds V0.1.0 development build 1](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.1) — automated Windows runtime and exported EXE checks passed.
 
+<!-- screenshot-gallery:start -->
+## In-game screenshots
+
+Actual 1280 × 720 Godot viewport captures from an automated graphical game session using the current assets and scripted player input.
+
+### Character selection
+![SmashFrnds character and arena selection](docs/screenshots/01-character-selection.png)
+
+### Player vs CPU — Forest Ruins
+![SmashFrnds player versus CPU gameplay](docs/screenshots/02-player-vs-cpu.png)
+
+### Local multiplayer — Golden Bazaar
+![SmashFrnds local two-player gameplay](docs/screenshots/03-local-multiplayer.png)
+<!-- screenshot-gallery:end -->
+
 ## Run
 1. Clone or pull this branch.
 2. Import project.godot in Godot 4.3 or newer and wait for assets to import.
