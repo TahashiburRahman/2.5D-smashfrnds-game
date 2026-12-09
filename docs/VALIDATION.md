@@ -17,3 +17,6 @@ The user confirmed the preceding game runs locally. The new guide is a scoped HU
 
 ## Compact guide revision
 Previous guide build [48242167536](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48242167536) succeeded and [development build 2](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.2) was published. User screenshot confirmed the prior guide was too large. New layout confines both panels to the original HUD height and reserves P for guide, G for heavy attack. Revised input and geometry checks are included; new CI/visual results pending. Existing fighter and map artwork is unchanged.
+
+## Marked HUD gaps / HP / FINISH revision
+Previous compact guide Windows CI [48252306707](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48252306707) and screenshot capture [48252306651](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48252306651) completed successfully. This revision aligns the guides to the supplied screenshot, adds a visual HP meter and introduces the finish transition. Existing stock and damage mechanics are unchanged. Runtime probe was extended; new Windows CI and graphical capture are pending. No local Godot execution of this revision.

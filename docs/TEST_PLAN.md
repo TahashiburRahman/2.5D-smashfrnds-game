@@ -21,3 +21,6 @@ Run python tests/check_assets.py, import Godot 4.3, run the source smoke probe a
 
 ## Control guide
 In both modes, verify the small [P] GUIDE button within the timer opens/closes compact left P1 and right P2 panels. P does the same without triggering a strike; G performs P1 heavy attack. Match continues with guide open. Check held P does not flicker, no keyboard focus steals controls, and pause/results/rematch/menu clear the guide. At 1280x720, both panels must remain above y=120, not overlap the timer or obscure the arena, and have readable text. CPU mode labels the right panel.
+
+## HUD gaps, HP and FINISH
+Verify the wide timer stays at x=500..780, left guide inside x=356..484 and right guide inside x=792..922 (both y=20..116). Check both health bars are full on start, decrease with damage, change green/yellow/red, clamp at zero without ending the stock, and refill on respawn. Final stock must empty the bar. On timeout or final stock loss, fighters stop immediately, guide closes, FINISH appears before results for 0.9 seconds, and rematch/menu clear all transient UI. Repeat in both modes and verify at the user's display size.

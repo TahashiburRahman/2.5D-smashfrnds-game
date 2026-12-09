@@ -32,4 +32,7 @@ The shared runtime probe lives in scripts/runtime_probe.gd and runs in both sour
 Use tests/capture_screenshots.gd in a graphical Godot session (not headless) to refresh the three README images. Never replace real captures with mockups. Keep all gallery files in docs/screenshots/.
 
 ## In-match controls
-P is reserved for the shared guide; P1 heavy attack is G. The button sits inside the timer; the two compact guide panels must remain within the top HUD row (y=16..120 in the 1280x720 reference viewport). Keep the menu, both HUD guide panels, README and runtime probe consistent when changing bindings. The guide is nonmodal and closes on pause, match end and rematch.
+P is reserved for the shared guide; P1 heavy attack is G. The button sits inside the timer; the two compact guide panels must fit the marked gaps (left x=356..484, right x=792..922, y=20..116 at 1280x720). Keep the menu, both HUD guide panels, README and runtime probe consistent when changing bindings. The guide is nonmodal and closes on pause, match end and rematch.
+
+## Health and match ending
+HP bars visualize clamp(100 - damage, 0, 100) and reset on respawn. Do not add HP-based elimination without explicit approval; the core game retains stock/ring-out rules. Freeze fighters immediately at match end, show FINISH for 0.9 seconds, then reveal results. Guard the delayed transition against stale match UI.

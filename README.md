@@ -3,7 +3,7 @@
 Original Godot 4.3+ platform fighting game with 2D physics and 2.5D-style raster artwork. Development branch: develop/v0.1.0-core-game. Asset baseline: 9014fddb20df78e4bfde35830367ecd6160d4d9d. An unsigned Windows development prerelease is available; human gameplay and visual acceptance are still pending.
 
 ## Windows download
-[Windows development releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases) — choose the newest successful development build. Build 2 passed automated runtime and exported EXE checks; the compact guide update is tested separately by CI.
+[Windows development releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases) — choose the newest successful development build. Build 3 passed automated runtime and exported EXE checks; the HUD health/FINISH revision is tested separately by CI.
 
 <!-- screenshot-gallery:start -->
 ## In-game screenshots
@@ -46,7 +46,7 @@ Actual 1280 × 720 Godot viewport captures from an automated graphical game sess
 | Pause | Esc | Esc |
 | Platform debug | F3 | F3 |
 
-During a match, click the small [P] GUIDE button inside the timer or press P. The compact P1 and P2 panels appear beside the timer in the existing top HUD row, leaving the arena clear. Click or press P again to hide them. The match continues while the guide is visible. P1 heavy attack is restored to G. The Windows development build 2 used the older guide layout; see [Releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases) for newer tested builds.
+During a match, click the small [P] GUIDE button inside the timer or press P. The P1 and P2 panels fit the two narrow gaps beside the original wide timer, leaving the arena clear. Click or press P again to hide them. The match continues while the guide is visible. P1 heavy attack remains G. Both players have a color-changing HP indicator (100 minus damage, clamped to 0–100; refills on respawn). It is a visual meter, not a new HP-based KO rule: existing stock and ring-out mechanics are unchanged. A gold FINISH! banner freezes combat and appears for 0.9 seconds before results on time-out or final stock loss. See [Releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases) for newer tested builds.
 
 ## Source structure
 scripts/catalog.gd loads assets and stage geometry; scripts/fighter.gd owns physics and combat states; scripts/main.gd owns UI, match flow and combat resolution. scenes/main.tscn is the entry point. Do not modify the existing assets casually.

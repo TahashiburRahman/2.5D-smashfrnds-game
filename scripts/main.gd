@@ -14,6 +14,9 @@ var overlay: Control
 var debug_lines: Node2D
 var fighters: Array = []
 var stats: Array[Label] = []
+var health_bars: Array[ProgressBar] = []
+var finish_banner: Label
+const FINISH_DURATION := 0.9
 var clock_label: Label
 var mode: OptionButton
 var pick1: OptionButton
@@ -165,6 +168,8 @@ func clear_match() -> void:
 	menu = null
 	fighters.clear()
 	stats.clear()
+	health_bars.clear()
+	finish_banner = null
 	guide_open = false
 	guide_button = null
 	guide_left = null
@@ -277,53 +282,77 @@ func create_hud(stage_name: String) -> void:
 		var card := panel(hud,Rect2(x,16,328,104),Color(0.025,0.045,0.075,0.90))
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		texture_at(card,Rect2(8,6,78,90),load(Catalog.ROOT+str(data["sprite"])))
-		stats.append(text_at(card,"",Vector2(94,7),24))
-	var center := panel(hud,Rect2(558,16,164,104),Color(0.025,0.045,0.075,0.90))
-	clock_label = text_at(center,"03:00",Vector2(0,3),31)
-	clock_label.size.x = 164
+		stats.append(text_at(card,"",Vector2(94,5),23))
+		var hp_label := text_at(card,"HP",Vector2(94,76),13)
+		hp_label.add_theme_color_override("font_color",Color("b8c7d8"))
+		health_bars.append(make_health_bar(card,Rect2(122,78,186,13)))
+	var center := panel(hud,Rect2(500,16,280,104),Color(0.025,0.045,0.075,0.90))
+	clock_label = text_at(center,"03:00",Vector2(0,3),34)
+	clock_label.size.x = 280
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var name_label := text_at(center,stage_name,Vector2(0,43),15)
-	name_label.size.x = 164
+	var name_label := text_at(center,stage_name,Vector2(0,43),18)
+	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay",Vector2(20,682),16)
 	create_guide(center)
 
+func make_health_bar(parent: Control, rect: Rect2) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.min_value = 0
+	bar.max_value = 100
+	bar.step = 0.01
+	bar.value = 100
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("263244")
+	track.set_corner_radius_all(6)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("58d46b")
+	fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("background",track)
+	bar.add_theme_stylebox_override("fill",fill)
+	parent.add_child(bar)
+	bar.position = rect.position
+	bar.size = rect.size
+	return bar
+
 func create_guide(center: Panel) -> void:
-	# All controls stay within y=16..120, between the two player cards.
-	guide_button = button_at(center,"[P] GUIDE",Rect2(16,73,132,24),toggle_guide)
+	# Keep the original wide timer and place each guide in the marked side gap.
+	guide_button = button_at(center,"[P] GUIDE",Rect2(74,73,132,24),toggle_guide)
 	guide_button.focus_mode = Control.FOCUS_NONE
 	guide_button.add_theme_font_size_override("font_size",13)
 	guide_button.tooltip_text = "Show or hide both players' controls"
 	guide_button.add_theme_color_override("font_color",ACCENT)
-	guide_left = make_guide_panel(Rect2(358,16,192,104),"P1 CONTROLS",Color("82dfff"),[
-		["Move  A/D","Jump  W"],
-		["Drop  S+W","Light  F"],
-		["Heavy  G","Block  H"],
-		["Dodge  R",""]])
-	var right_title := "P2 CONTROLS" if selection[0]==1 else "P2 / CPU MODE"
-	guide_right = make_guide_panel(Rect2(730,16,192,104),right_title,Color("ffab84"),[
-		["Move  ←/→","Jump  ↑"],
-		["Drop  ↓+↑","Light  J"],
-		["Heavy  K","Block  L"],
-		["Dodge  U",""]])
+	guide_left = make_guide_panel(Rect2(356,20,128,96),"P1 CONTROLS",Color("82dfff"),[
+		["A/D Move","W Jump"],
+		["S+W Drop","F Light"],
+		["G Heavy","H Block"],
+		["R Dodge",""]])
+	var right_title := "P2 CONTROLS" if selection[0]==1 else "P2 / CPU"
+	guide_right = make_guide_panel(Rect2(792,20,130,96),right_title,Color("ffab84"),[
+		["←/→ Move","↑ Jump"],
+		["↓+↑ Drop","J Light"],
+		["K Heavy","L Block"],
+		["U Dodge",""]])
 	set_guide(false)
 
 func make_guide_panel(rect: Rect2, heading: String, tint: Color, rows: Array) -> Panel:
-	var card := panel(hud,rect,Color(0.025,0.045,0.075,0.86))
-	var title := text_at(card,heading,Vector2(9,5),14)
+	var card := panel(hud,rect,Color(0.025,0.045,0.075,0.88))
+	var title := text_at(card,heading,Vector2(7,5),12)
 	title.add_theme_color_override("font_color",tint)
 	var line := ColorRect.new()
 	line.color = Color(tint.r,tint.g,tint.b,0.35)
-	line.position = Vector2(9,24)
-	line.size = Vector2(174,1)
+	line.position = Vector2(7,23)
+	line.size = Vector2(rect.size.x-14,1)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(line)
 	for i in range(rows.size()):
-		var y := 28+i*17
-		var left := text_at(card,str(rows[i][0]),Vector2(9,y),13)
-		left.add_theme_constant_override("outline_size",2)
-		var right := text_at(card,str(rows[i][1]),Vector2(100,y),13)
-		right.add_theme_constant_override("outline_size",2)
+		var y := 27+i*15
+		var left := text_at(card,str(rows[i][0]),Vector2(7,y),11)
+		left.add_theme_constant_override("outline_size",1)
+		var right := text_at(card,str(rows[i][1]),Vector2(69,y),11)
+		right.add_theme_constant_override("outline_size",1)
 	return card
 
 func set_guide(open: bool) -> void:
@@ -353,6 +382,11 @@ func update_hud() -> void:
 		var f = fighters[i]
 		stats[i].text = "%s  %s\n%d%%  |  %d stocks" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,roundi(f.damage),f.stocks]
 		stats[i].add_theme_color_override("font_color",Color("ff987d") if f.damage>=100 else Color("f4f7fc"))
+		# A visual health meter only: stocks and percentage knockback remain unchanged.
+		var hp := clampf(100.0-float(f.damage),0.0,100.0) if f.stocks>0 else 0.0
+		health_bars[i].value = hp
+		var fill := health_bars[i].get_theme_stylebox("fill") as StyleBoxFlat
+		fill.bg_color = Color("58d46b") if hp>60 else (Color("f0c34f") if hp>30 else Color("eb5d5d"))
 
 func resolve_strike(attacker, heavy: bool) -> void:
 	if not running or paused or ended or not attacker.active:
@@ -449,7 +483,28 @@ func toggle_pause() -> void:
 		overlay.queue_free()
 		overlay = null
 
+func show_finish_banner() -> Label:
+	var banner := make_label("FINISH!",78)
+	banner.add_theme_color_override("font_color",Color("ffd369"))
+	banner.add_theme_color_override("font_outline_color",Color("361a0e"))
+	banner.add_theme_constant_override("outline_size",10)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.z_index = 30
+	hud.add_child(banner)
+	banner.position = Vector2(0,270)
+	banner.size = Vector2(1280,112)
+	banner.pivot_offset = banner.size*0.5
+	banner.scale = Vector2(0.78,0.78)
+	banner.modulate.a = 0.0
+	var tween := banner.create_tween().set_parallel(true)
+	tween.tween_property(banner,"scale",Vector2.ONE,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(banner,"modulate:a",1.0,0.12)
+	return banner
+
 func finish_match() -> void:
+	if ended or not running:
+		return
 	ended = true
 	running = false
 	set_guide(false)
@@ -469,6 +524,16 @@ func finish_match() -> void:
 		f.art.modulate.a = 1.0
 		if f.stocks>0:
 			f.clip(&"idle")
+	# Freeze both fighters immediately, then show FINISH before results.
+	update_hud()
+	var banner := show_finish_banner()
+	finish_banner = banner
+	await get_tree().create_timer(FINISH_DURATION).timeout
+	if not is_instance_valid(banner) or finish_banner!=banner:
+		return
+	banner.hide()
+	banner.queue_free()
+	finish_banner = null
 	overlay = screen()
 	var p := panel(overlay,Rect2(350,150,580,410),Color(0.035,0.06,0.11,0.98))
 	text_at(p,"MATCH COMPLETE",Vector2(35,24),30)

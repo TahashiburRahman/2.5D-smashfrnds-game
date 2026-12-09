@@ -29,3 +29,9 @@
 - Reduced each guide from 328x278 to 192x104 reference pixels. Moved both into the top HUD row, beside a compact timer with an integrated [P] GUIDE button. Nothing extends below the existing player cards.
 - P now toggles the guide; restored G for P1 heavy attack. Updated menu, HUD, README, agent instructions and test plan.
 - Added geometry and revised key-binding smoke checks; scheduled refreshed graphical captures through the existing screenshot workflow. Previous build 2 passed Windows CI; this revision's tests are pending.
+
+### V0.1.0 — marked HUD gaps, health bars and FINISH
+- Restored the original wide timer (280 px) and resized guide panels to 128/130 x 96 px inside the user's two marked gaps. P toggles both; G remains P1 heavy.
+- Added color-changing HP indicators to both existing player cards, derived from damage without changing stock or ring-out rules; replenish on respawn.
+- Added animated FINISH! banner for 0.9 seconds before results, freezing fighters immediately on timeout or final stock loss.
+- Updated runtime checks for exact guide bounds, health values, respawn and FINISH transition. Previous compact guide CI and screenshot run succeeded. New CI and visual capture pending.

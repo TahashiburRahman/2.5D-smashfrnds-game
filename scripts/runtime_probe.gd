@@ -36,13 +36,14 @@ func run(game) -> int:
 		game.start_match()
 		await ticks(game,25)
 		check(game.fighters.size()==2,"two fighters on stage %d" % i)
+		check(game.health_bars.size()==2 and game.health_bars[0].value==100.0 and game.health_bars[1].value==100.0,"both HP bars start full")
 		check(game.guide_button.visible and not game.guide_open and not game.guide_left.visible and not game.guide_right.visible,"guide starts closed")
 		game.guide_button.pressed.emit()
 		check(game.guide_open and game.guide_left.visible and game.guide_right.visible and not game.get_tree().paused,"button opens both guides without pausing")
 		var left_rect: Rect2 = game.guide_left.get_global_rect()
 		var right_rect: Rect2 = game.guide_right.get_global_rect()
 		var timer_rect: Rect2 = game.guide_button.get_parent().get_global_rect()
-		check(left_rect.size.x<=192 and right_rect.size.x<=192 and left_rect.end.y<=120 and right_rect.end.y<=120,"compact panels confined to top HUD")
+		check(left_rect.position.x>=356 and left_rect.end.x<=484 and right_rect.position.x>=792 and right_rect.end.x<=922 and left_rect.position.y>=20 and right_rect.position.y>=20 and left_rect.end.y<=116 and right_rect.end.y<=116,"guide panels fit marked HUD gaps")
 		check(not left_rect.intersects(timer_rect) and not right_rect.intersects(timer_rect) and not left_rect.intersects(right_rect),"guide panels do not overlap timer")
 		game.guide_button.pressed.emit()
 		check(not game.guide_open and not game.guide_left.visible and not game.guide_right.visible,"button closes both guides")
@@ -93,12 +94,16 @@ func run(game) -> int:
 		a.facing = 1
 		game.resolve_strike(a,false)
 		check(is_equal_approx(b.damage,8.0),"light attack damage")
+		game.update_hud()
+		check(is_equal_approx(game.health_bars[1].value,92.0) and game.health_bars[0].value==100.0,"damage reduces only target HP indicator")
 		var low_power: float = b.velocity.x
 		check(low_power>0,"knockback away")
 		b.invuln = 0
 		b.damage = 100.0
 		game.resolve_strike(a,false)
 		check(b.velocity.x>low_power,"percent increases knockback")
+		game.update_hud()
+		check(game.health_bars[1].value==0.0 and b.stocks==3 and b.active,"HP display clamps to zero without changing stock rules")
 		b.invuln = 0
 		b.damage = 0
 		b.guard = true
@@ -110,6 +115,8 @@ func run(game) -> int:
 		check(is_equal_approx(b.damage,4.0),"invulnerability ignores hits")
 		b.lose_stock()
 		check(b.stocks==2 and b.damage==0.0 and b.invuln>0,"stock reset and protection")
+		game.update_hud()
+		check(game.health_bars[1].value==100.0,"respawn refills HP indicator")
 		game.guide_button.pressed.emit()
 		game.toggle_pause()
 		check(not game.guide_open and not game.guide_button.visible,"pause closes and hides guide")
@@ -125,6 +132,10 @@ func run(game) -> int:
 		await game.get_tree().process_frame
 		check(game.ended,"timeout ends match")
 		check(not game.guide_open and not game.guide_button.visible,"results hide guide")
+		check(is_instance_valid(game.finish_banner) and game.finish_banner.text=="FINISH!" and game.overlay==null,"FINISH shown before results")
+		check(not a.is_physics_processing() and not b.is_physics_processing(),"fighters freeze during FINISH")
+		await ticks(game,65)
+		check(game.finish_banner==null and is_instance_valid(game.overlay),"FINISH transitions to results")
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -136,9 +147,18 @@ func run(game) -> int:
 	cpu.bot_tick = 0
 	await ticks(game,50)
 	check(player.damage>0,"CPU lands an attack")
+	player.stocks = 1
+	player.position.y = 900
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+	check(game.ended and player.stocks==0 and is_instance_valid(game.finish_banner),"final-stock KO shows FINISH")
+	check(game.health_bars[0].value==0.0,"eliminated fighter HP is empty")
+	await ticks(game,65)
+	check(is_instance_valid(game.overlay),"KO results shown")
 	game.show_menu()
 	await game.get_tree().process_frame
 	check(game.fighters.is_empty() and not game.running,"menu clears match")
 	check(game.guide_button==null and game.guide_left==null and game.guide_right==null,"menu clears guide references")
+	check(game.health_bars.is_empty() and game.finish_banner==null,"menu clears health and finish references")
 	print("SMASHFRNDS_SMOKE_RESULT checks=%d failures=%d" % [checks,failures])
 	return 0 if failures==0 else 1
