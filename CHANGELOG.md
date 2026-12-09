@@ -18,3 +18,8 @@
 ### V0.1.0 development build 1 and screenshot capture
 - Windows CI run 48233855219 succeeded; v0.1.0-dev.1 is published with EXE ZIP, SHA256 and runtime logs.
 - Added a reproducible graphical screenshot capture test and automated README gallery publication. Gallery images are captured from the running Godot game, not composited artwork.
+
+### V0.1.0 — in-match controls guide
+- Added a floating [G] CONTROLS button below the match timer and two color-coded control panels. Click or press G to toggle both without pausing the match.
+- Reserved G for the shared guide; moved P1 heavy attack to T. Updated menu and README. Guide resets on rematch, pause and results.
+- Added runtime probe checks for key binding, mouse button signal, keyboard input, guide visibility and cleanup. New CI result pending; user confirmed the preceding build runs locally.

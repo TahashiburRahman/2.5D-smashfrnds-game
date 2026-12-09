@@ -39,11 +39,14 @@ Actual 1280 × 720 Godot viewport captures from an automated graphical game sess
 | Jump / double jump | W | Up |
 | Drop through upper platform | S+W | Down+Up |
 | Light attack | F | J |
-| Heavy attack | G | K |
+| Heavy attack | T | K |
+| Show / hide control guide | G | G |
 | Block (hold) | H | L |
 | Dodge | R | U |
 | Pause | Esc | Esc |
 | Platform debug | F3 | F3 |
+
+During a match, click the floating [G] CONTROLS button below the timer or press G to show both guides. Player 1 is on the left, Player 2 on the right (CPU mode is labelled). Click or press G again to hide. The match continues while the guide is visible. Player 1 heavy attack moved from G to T. The original build 1 and older gallery screenshots predate this update.
 
 ## Source structure
 scripts/catalog.gd loads assets and stage geometry; scripts/fighter.gd owns physics and combat states; scripts/main.gd owns UI, match flow and combat resolution. scenes/main.tscn is the entry point. Do not modify the existing assets casually.

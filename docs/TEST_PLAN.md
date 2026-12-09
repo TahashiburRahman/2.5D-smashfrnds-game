@@ -18,3 +18,6 @@ Run tests/check_assets.py and tests/smoke_test.gd before final manual testing. R
 
 ## Automated candidate gate
 Run python tests/check_assets.py, import Godot 4.3, run the source smoke probe and launch the exported Windows EXE with --headless -- --smashfrnds-smoke. Require exit code zero, a SMASHFRNDS_SMOKE_RESULT with failures=0, and no engine script errors. This covers basic logic, not visual fidelity or human control feel. A CI prerelease is not a stable release.
+
+## Control guide
+In both modes, verify the centered [G] CONTROLS button opens/closes left P1 and right P2 panels; G does the same without triggering a strike; T performs P1 heavy attack. Match continues with guide open. Check held G does not flicker, no keyboard focus steals controls, and pause/results/rematch/menu clear the guide. Inspect readability at 1280x720. CPU mode labels the right panel.

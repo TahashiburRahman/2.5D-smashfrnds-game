@@ -11,3 +11,6 @@ Local prior asset checker passed all 23 PNGs and the JSON contract. All 26 asset
 
 ## Verified CI result
 GitHub Actions run [48233855219](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48233855219) completed successfully at 650cdea85b6243f4c4ef22e6515ba12a706e51e5. [v0.1.0-dev.1](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v0.1.0-dev.1) was published with the Windows ZIP, SHA256 and both runtime logs. The screenshot workflow is a separate graphical smoke run, not human playtesting.
+
+## Controls guide update
+The user confirmed the preceding game runs locally. The new guide is a scoped HUD/input change; smoke-probe checks were added but the updated build has not been run locally in the authoring environment. Consult the new Windows CI run for results. Existing art and screenshot gallery are unchanged.

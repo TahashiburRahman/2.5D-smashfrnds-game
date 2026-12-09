@@ -28,6 +28,10 @@ var running := false
 var paused := false
 var ended := false
 var stage_debug := false
+var guide_button: Button
+var guide_left: Panel
+var guide_right: Panel
+var guide_open := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -63,12 +67,13 @@ func bind_key(action: String, key: Key) -> void:
 		InputMap.action_add_event(action,event)
 
 func install_inputs() -> void:
-	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_G,"block":KEY_H,"dodge":KEY_R}
+	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_T,"block":KEY_H,"dodge":KEY_R}
 	var p2 := {"left":KEY_LEFT,"right":KEY_RIGHT,"jump":KEY_UP,"down":KEY_DOWN,"light":KEY_J,"heavy":KEY_K,"block":KEY_L,"dodge":KEY_U}
 	for action in p1:
 		bind_key("p1_"+action,p1[action])
 	for action in p2:
 		bind_key("p2_"+action,p2[action])
+	bind_key("match_guide",KEY_G)
 	bind_key("match_pause",KEY_ESCAPE)
 	bind_key("debug_platforms",KEY_F3)
 
@@ -160,6 +165,10 @@ func clear_match() -> void:
 	menu = null
 	fighters.clear()
 	stats.clear()
+	guide_open = false
+	guide_button = null
+	guide_left = null
+	guide_right = null
 
 func show_menu() -> void:
 	clear_match()
@@ -191,7 +200,7 @@ func show_menu() -> void:
 	pickmap = option_at(shell,Rect2(758,143,394,42),map_names,selection[3])
 	stage_preview = texture_at(shell,Rect2(758,201,394,222))
 	text_at(shell,"3 STOCKS / 3 MINUTES",Vector2(758,435),20)
-	text_at(shell,"P1: A D / W S / F G H R\nP2: Arrows / J K L U\nEsc: Pause  |  F3: Platform debug",Vector2(758,474),17)
+	text_at(shell,"P1: A D / W S / F T H R\nP2: Arrows / J K L U\nG: Guide  |  Esc: Pause",Vector2(758,474),17)
 	pick1.item_selected.connect(refresh_previews)
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
@@ -276,7 +285,62 @@ func create_hud(stage_name: String) -> void:
 	var name_label := text_at(center,stage_name,Vector2(0,48),18)
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text_at(hud,"ESC  Pause   /   F3  Collision overlay",Vector2(20,682),16)
+	text_at(hud,"G  Guide   /   ESC  Pause   /   F3  Collision overlay",Vector2(20,682),16)
+	create_guide()
+
+func create_guide() -> void:
+	guide_button = button_at(hud,"[G]  CONTROLS",Rect2(542,108,196,40),toggle_guide)
+	guide_button.focus_mode = Control.FOCUS_NONE
+	guide_button.add_theme_font_size_override("font_size",17)
+	guide_button.tooltip_text = "Show or hide both players' controls"
+	guide_button.add_theme_color_override("font_color",ACCENT)
+	guide_left = make_guide_panel(Rect2(22,132,328,278),"PLAYER 1",Color("82dfff"),["A / D","W","S + W","F","T","H","R"])
+	guide_right = make_guide_panel(Rect2(930,132,328,278),"PLAYER 2",Color("ffab84"),["LEFT / RIGHT","UP","DOWN + UP","J","K","L","U"])
+	if selection[0]==0:
+		text_at(guide_right,"CPU active in this mode",Vector2(18,248),15).add_theme_color_override("font_color",Color("aebed0"))
+	else:
+		text_at(guide_right,"Local keyboard controls",Vector2(18,248),15).add_theme_color_override("font_color",Color("aebed0"))
+	text_at(guide_left,"Press G again to hide",Vector2(18,248),15).add_theme_color_override("font_color",Color("aebed0"))
+	set_guide(false)
+
+func make_guide_panel(rect: Rect2, heading: String, tint: Color, keys: Array) -> Panel:
+	var card := panel(hud,rect,Color(0.025,0.045,0.075,0.94))
+	var title := text_at(card,heading+" CONTROLS",Vector2(18,10),21)
+	title.add_theme_color_override("font_color",tint)
+	var line := ColorRect.new()
+	line.color = Color(tint.r,tint.g,tint.b,0.4)
+	line.position = Vector2(18,42)
+	line.size = Vector2(292,1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(line)
+	var actions := ["Move","Jump / double jump","Drop through","Light attack","Heavy attack","Block (hold)","Dodge"]
+	for i in range(actions.size()):
+		var y := 51+i*27
+		var keycap := panel(card,Rect2(18,y,116,24),Color(0.14,0.20,0.29,1.0))
+		var key_label := text_at(keycap,str(keys[i]),Vector2(0,2),15)
+		key_label.size.x = 116
+		key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		key_label.add_theme_color_override("font_color",tint)
+		text_at(card,actions[i],Vector2(146,y+1),16)
+	return card
+
+func set_guide(open: bool) -> void:
+	guide_open = open
+	if is_instance_valid(guide_left):
+		guide_left.visible = open
+	if is_instance_valid(guide_right):
+		guide_right.visible = open
+	if is_instance_valid(guide_button):
+		guide_button.text = "[G]  HIDE GUIDE" if open else "[G]  CONTROLS"
+
+func toggle_guide() -> void:
+	if running and not paused and not ended and is_instance_valid(guide_button):
+		set_guide(not guide_open)
+
+func _input(event: InputEvent) -> void:
+	if running and not paused and not ended and event.is_action_pressed("match_guide"):
+		toggle_guide()
+		get_viewport().set_input_as_handled()
 
 func update_hud() -> void:
 	if not is_instance_valid(clock_label) or fighters.size()!=2:
@@ -367,6 +431,9 @@ func toggle_pause() -> void:
 	if ended:
 		return
 	paused = not paused
+	set_guide(false)
+	if is_instance_valid(guide_button):
+		guide_button.visible = not paused
 	get_tree().paused = paused
 	if paused:
 		overlay = screen()
@@ -383,6 +450,9 @@ func toggle_pause() -> void:
 func finish_match() -> void:
 	ended = true
 	running = false
+	set_guide(false)
+	if is_instance_valid(guide_button):
+		guide_button.hide()
 	var winner := -1
 	var a = fighters[0]
 	var b = fighters[1]

@@ -21,6 +21,12 @@ func run(game) -> int:
 	if not game.catalog.problems.is_empty():
 		return 1
 	check(game.catalog.roster.size()==10,"ten roster entries")
+	var g_key := InputEventKey.new()
+	g_key.physical_keycode = KEY_G
+	var t_key := InputEventKey.new()
+	t_key.physical_keycode = KEY_T
+	check(InputMap.event_is_action(g_key,"match_guide") and not InputMap.event_is_action(g_key,"p1_heavy"),"G assigned only to guide")
+	check(InputMap.event_is_action(t_key,"p1_heavy"),"T assigned to P1 heavy")
 	for c in game.catalog.roster:
 		var frames: SpriteFrames = game.catalog.frames_for(c["id"])
 		check(frames.get_animation_names().size()==10,str(c["id"])+" animation clips")
@@ -30,6 +36,31 @@ func run(game) -> int:
 		game.start_match()
 		await ticks(game,25)
 		check(game.fighters.size()==2,"two fighters on stage %d" % i)
+		check(game.guide_button.visible and not game.guide_open and not game.guide_left.visible and not game.guide_right.visible,"guide starts closed")
+		game.guide_button.pressed.emit()
+		check(game.guide_open and game.guide_left.visible and game.guide_right.visible and not game.get_tree().paused,"button opens both guides without pausing")
+		game.guide_button.pressed.emit()
+		check(not game.guide_open and not game.guide_left.visible and not game.guide_right.visible,"button closes both guides")
+		if i==0:
+			var guide_press := InputEventKey.new()
+			guide_press.physical_keycode = KEY_G
+			guide_press.pressed = true
+			Input.parse_input_event(guide_press)
+			Input.flush_buffered_events()
+			await game.get_tree().process_frame
+			check(game.guide_open,"G key opens guide")
+			var guide_release := InputEventKey.new()
+			guide_release.physical_keycode = KEY_G
+			guide_release.pressed = false
+			Input.parse_input_event(guide_release)
+			Input.flush_buffered_events()
+			await game.get_tree().process_frame
+			Input.parse_input_event(guide_press)
+			Input.flush_buffered_events()
+			await game.get_tree().process_frame
+			check(not game.guide_open,"G key closes guide")
+			Input.parse_input_event(guide_release)
+			Input.flush_buffered_events()
 		var a = game.fighters[0]
 		var b = game.fighters[1]
 		check(a.is_on_floor() and b.is_on_floor(),"stable floor contact stage %d" % i)
@@ -74,17 +105,21 @@ func run(game) -> int:
 		check(is_equal_approx(b.damage,4.0),"invulnerability ignores hits")
 		b.lose_stock()
 		check(b.stocks==2 and b.damage==0.0 and b.invuln>0,"stock reset and protection")
+		game.guide_button.pressed.emit()
 		game.toggle_pause()
+		check(not game.guide_open and not game.guide_button.visible,"pause closes and hides guide")
 		var time_at_pause: float = game.time_left
 		var pos_at_pause: Vector2 = a.position
 		for frame in range(4):
 			await game.get_tree().process_frame
 		check(is_equal_approx(game.time_left,time_at_pause) and a.position==pos_at_pause,"pause freezes timer and movement")
 		game.toggle_pause()
+		check(game.guide_button.visible and not game.guide_open,"resume restores guide button")
 		game.time_left = 0
 		await game.get_tree().process_frame
 		await game.get_tree().process_frame
 		check(game.ended,"timeout ends match")
+		check(not game.guide_open and not game.guide_button.visible,"results hide guide")
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -99,5 +134,6 @@ func run(game) -> int:
 	game.show_menu()
 	await game.get_tree().process_frame
 	check(game.fighters.is_empty() and not game.running,"menu clears match")
+	check(game.guide_button==null and game.guide_left==null and game.guide_right==null,"menu clears guide references")
 	print("SMASHFRNDS_SMOKE_RESULT checks=%d failures=%d" % [checks,failures])
 	return 0 if failures==0 else 1
