@@ -5,7 +5,7 @@ description: Resume and maintain the SmashFrnds Godot 4 fighting game. Use for c
 
 # SmashFrnds project skill
 
-Read [current checkpoint](../../../docs/ANDROID_CHECKPOINT.md) first. It supersedes dated status sections in AGENTS.md, README and HANDOVER.md. Repository and exact CI logs are authoritative. Do not replay the old chat or regenerate accepted assets.
+Read [current checkpoint](../../../docs/ANDROID_CHECKPOINT.md) first. For the three-platform bundle and source promotion use the [health release skill](../smashfrnds-health-release/SKILL.md). It supersedes dated status sections in AGENTS.md, README and HANDOVER.md. Repository and exact CI logs are authoritative. Do not replay the old chat or regenerate accepted assets.
 
 ## Working loop (minimal context)
 1. Inspect active development HEAD, main, relevant diff and CI. Retrieve only the files needed for the task. Read existing code before editing.

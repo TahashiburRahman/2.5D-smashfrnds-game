@@ -1,18 +1,34 @@
-# Development checkpoint — 2026-12-10
-Branch develop/android-multiplayer only. Main stays stable; no public release, merging, paid hosting or removal of existing downloads without owner approval.
-## Current owner-approved combat rules
-Owner requested a single health-bar battle system across Windows, macOS and Android after a physical phone match (Frost vs Volt, CPU 171% damage and empty bar but 3 stocks). This supersedes stock/percentage gameplay rules in older skills, README, and historical docs on this development branch. Preserve original art, 1.25x scale, shared collision and signature mechanics.
-- 100 HP per fighter; zero HP ends battle, no stocks and no percent display. Damage remains a bounded internal variable to retain original knockback scaling. Timer winner is higher HP, equal HP is a draw. Fall costs 25 HP and respawns only with remaining HP (initial tuning decision); lethal fall finishes. Damage-over-time and direct hits can KO. Rematch starts with full HP.
-- Core commits: abf675e fighter health, 6d3f04a HUD/result/KO, 28293e7 runtime tests, 1fc9e72/50c523f health-based balance scoring. 8dcd5bc adds Windows EXE and Mac Universal smoke workflow, artifacts only. Verify new CI logs before claiming pass; old stable downloads are still original stock rules.
-## Android evidence
-- Run 48574769762: 593 gameplay + 21 touch checks and signed ARM64/x86_64 debug APK. Run 48582498876: emulator installed and launched menu/fight, screenshots captured. Owner installed and played on a physical phone.
-- Owner reported black side bars, tiny touch buttons, hitbox-looking Frost freeze effect. Commits a5dda5c,5c9b132,afbef2e,488197e,312076e added expanded viewport, size/opacity/mirror settings, ice crystals and 20:9 emulator. Run 48589699471 completed APK and emulator jobs successfully. Owner re-test still required.
-- LAN transport foundation is not integrated with gameplay/UI. No working two-phone LAN or online 1v1 yet. Pause network development until health rules and cross-platform regression pass. Next: host/join, authority/state sync, two-device test, then free-first online signaling. No paid infrastructure.
-- Test all 10 fighters and 3 arenas, long matches, lethal status effects, falls, timer, rematch, UI and device performance. Emulator software rendering does not prove physical GPU performance. Existing signing: debug APK, unsigned Windows, ad-hoc Mac; no notarization.
-- Use existing build watch and exact run logs; no duplicate notifications. Do not repeat old chat context. User wants token-efficient incremental work.
+# Current development checkpoint — health-only candidate
 
-## Projectile regression repair
-Android 48596343580 and Windows 48596202990 each executed 558 checks, 21 failures, with additional checks interrupted by obsolete projectile stock property reads. Mac job was cancelled; logs unavailable. New health KO, lethal fall and DOT tests passed in both source jobs. Repair uses respawn epochs for source and target, refreshes ownership on reflection, invalidates shots at zero HP, adds tests for ordinary damage, both respawns and lethal projectiles. Existing balance audit now runs on the Android development branch (540 short + 90 full CPU matches); no release actions. Verify exact new CI before claiming success.
+This is the status source for the next coding agent. Start here, then use [AGENTS.md](../AGENTS.md) and the [skill index](../SKILLS.md). Treat live Git and CI status as authoritative.
 
-## Health-only build gate
-Candidate runtime commit: `ac7cfaf11aa413555f0d3c7e628797f499bb89ab`. [Android workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48614090509): 609 gameplay, 38 mobile-input and 13 LAN-transport probe checks passed; signed dev APK installed and reached a match on API 34 emulator. This does not indicate working multiplayer. [Desktop workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48614090491): Windows source and exported EXE each passed 609 gameplay checks; headless exit logged an ObjectDB warning. Check Mac build and both native jobs live before promoting. [Balance audit](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48614090292): all nine jobs passed; all 90 full simulations finished. Human Windows, Mac and current phone playtesting are not established here. See [handoff skill](../.agents/skills/smashfrnds-health-release/SKILL.md).
+## Branches and constraints
+
+- Runtime candidate: `ac7cfaf11aa413555f0d3c7e628797f499bb89ab` on `develop/android-multiplayer`. Verify branch heads before acting; `release/health-only-handoff` stages documentation and packaging separately.
+- Public [v1.5.0](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) and its historical screenshots use stocks. The health-only candidate is not published. Keep existing downloads intact; do not substitute their binaries into the candidate ZIP.
+- Keep the approved artwork, 1.25× scale, movement, shared collision, and signature abilities. No new assets, paid infrastructure, multiplayer integration, or UI polish for this gate. LAN transport tests do not mean Wi-Fi or online play is available.
+
+## What changed
+
+Fighters start with 100 HP and are knocked out at zero. Falling subtracts 25 HP; fighters respawn only if still alive. Higher HP wins at timeout, equal HP is a draw, and rematches restore full HP. The internal damage value still drives knockback. Direct hits, projectiles, and damage-over-time can cause KOs.
+
+The prior build failed because projectiles still read the removed stock counters. The candidate snapshots each fighter's respawn generation, refreshes ownership on reflection, and retires projectiles after respawn or zero HP. Ordinary HP loss does not invalidate shots. Android builds include wide-screen layout and adjustable touch controls; the freeze effect was changed to look less like a debug hitbox. The owner tested a pre-health APK, not this candidate.
+
+## Exact candidate verification
+
+| Gate | Evidence on the runtime candidate |
+| --- | --- |
+| Linux source | Godot headless gameplay: 609 checks, zero failures. |
+| [Windows](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48614090491) | Source and exported Windows EXE each passed 609 checks. The headless tests emitted an existing Godot ObjectDB warning at exit; graphical/human play was not verified. |
+| [Android](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48614090509) | Source passed 609 gameplay, 38 mobile-input and 13 LAN-transport checks. The signed debug APK installed, launched and reached a match on an API 34 emulator at 20:9. Physical-device verification is separate. |
+| [macOS](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48614090491) | Build job 149394039131 was cancelled before steps. Same-SHA retry was pending at this checkpoint. Recheck export and both Apple Silicon and Intel native tests; no candidate Mac result or three-platform ZIP is verified here. |
+| [Balance simulations](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48614090292) | All nine CI jobs passed, including 90 finished full simulations. Balance review and tuning are a separate pending task, not proof of human play quality. |
+
+An isolated readability cleanup reused the epoch snapshot and split the projectile validity check without changing order. Godot 4.3 Linux passed 609/609 before and after. Do not treat that separate check as cross-platform executable coverage.
+
+## Resume in this order
+
+1. Check the Mac retry and confirm the universal ad-hoc signed app passes both native exported smoke jobs. If still queued, keep the independent Windows/Android results and record the blocker instead of mixing commits.
+2. Use the [health release skill and pack helper](../.agents/skills/smashfrnds-health-release/SKILL.md) to make one checksum-verified EXE/APP/APK ZIP from artifacts of the same runtime SHA. The helper was exercised with actual Windows/Android artifacts and a synthetic Mac fixture; the fixture is not shippable. Windows is unsigned, Mac is not notarized, and Android is debug-signed.
+3. Promote source only after the three-platform gate and verified bundle; do not replace the existing public release. On real devices, start with Frost/Volt KO and rematch, then Nyx/Frost freeze visibility and Android controls. Record observed results separately from CI.
+4. After this gate, split improvements into small tested changes: balance review, code readability, then multiplayer and UI work under the next owner priorities. Never regenerate approved art to fix a code issue.

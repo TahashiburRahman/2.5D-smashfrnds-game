@@ -8,6 +8,10 @@
 
 An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three arenas, local two-player combat and a single-player CPU opponent. Fight with signature abilities in local offline matches. The current source uses health-only combat.
 
+## Pick up development here
+
+Start with the [current checkpoint](docs/ANDROID_CHECKPOINT.md), then read [AGENTS.md](AGENTS.md), the [skill index](SKILLS.md), and the [changelog](CHANGELOG.md#unreleased--health-only-candidate). The health-only candidate is not a public release. The checkpoint lists the current platform tests and next packaging step. Defer gameplay balance changes, multiplayer, and UI polish until that gate. No new artwork is needed.
+
 ## Source and downloads
 
 Current source uses 100 HP, a knockout at zero HP, and a 25 HP fall penalty. At timeout the higher HP wins; equal HP is a draw. Local play and CPU matches are available; Wi-Fi and online play are not ready. The historical v1.5.0 downloads and screenshots below still use the original stock rules. For current test builds see the [development checkpoint](docs/ANDROID_CHECKPOINT.md).
@@ -64,7 +68,7 @@ Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c28
 
 ## Development and validation
 
-Open `project.godot` with Godot 4.3 or later (Compatibility renderer). The custom Blaze and Meilin logo is configured for the project window and both desktop export presets. When exporting Windows with Godot 4.3, configure the [rcedit](https://github.com/electron/rcedit/releases) executable under Editor Settings → Export → Windows before building; the older Windows CI recipes may need this setup as well. Run `python tests/check_assets.py` and `python tests/check_release_ready.py`. Run the Godot headless smoke probe and graphical tests before changing gameplay or artwork. See [current checkpoint](docs/CURRENT_STATE.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
+Open `project.godot` with Godot 4.3 or later (Compatibility renderer). The custom Blaze and Meilin logo is configured for the project window and both desktop export presets. When exporting Windows with Godot 4.3, configure the [rcedit](https://github.com/electron/rcedit/releases) executable under Editor Settings → Export → Windows before building; the older Windows CI recipes may need this setup as well. Run `python tests/check_assets.py` and `python tests/check_release_ready.py`. Run the Godot headless smoke probe and graphical tests before changing gameplay or artwork. See [current checkpoint](docs/ANDROID_CHECKPOINT.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
 
 Active development is tracked in [the current checkpoint](docs/ANDROID_CHECKPOINT.md). A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
 

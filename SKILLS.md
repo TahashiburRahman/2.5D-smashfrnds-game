@@ -1,6 +1,6 @@
 # SmashFrnds — AI development skills
 
-Read [AGENTS.md](AGENTS.md) for the working contract, [the project skill](.agents/skills/smashfrnds/SKILL.md) for targeted workflow, and [current state](docs/CURRENT_STATE.md) for exact verified commits and remaining tasks.
+Read [AGENTS.md](AGENTS.md) for the working contract, [the project skill](.agents/skills/smashfrnds/SKILL.md) for targeted workflow, and [current checkpoint](docs/ANDROID_CHECKPOINT.md) for exact verified commits and remaining tasks.
 
 | Skill | Where to work | Evidence required |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # SmashFrnds — developer and AI handoff
 
-Start with [SKILLS.md](SKILLS.md), [.agents/skills/smashfrnds/SKILL.md](.agents/skills/smashfrnds/SKILL.md) and [docs/ANDROID_CHECKPOINT.md](docs/ANDROID_CHECKPOINT.md). These files and current Git/CI evidence supersede historical conversation summaries. Retrieve only the relevant source and tests to conserve context.
+Start with [SKILLS.md](SKILLS.md), [.agents/skills/smashfrnds/SKILL.md](.agents/skills/smashfrnds/SKILL.md) and [docs/ANDROID_CHECKPOINT.md](docs/ANDROID_CHECKPOINT.md). These files and current Git/CI evidence supersede historical conversation summaries. Retrieve only the relevant source and tests to conserve context. For the current EXE/APP/APK gate use the [health release skill](.agents/skills/smashfrnds-health-release/SKILL.md); historical v1.5.0 reports are not coverage for the candidate.
 
 ## Contract
 - Godot 4, GDScript, 1280×720 logical coordinates, Compatibility rendering. Ten fighters and three arenas. Preserve the accepted 1.25× scale, foot anchors, 100 HP, zero-HP KO, 25 HP fall penalty and health-based timeout, player controls and distinct signature abilities.
@@ -13,4 +13,4 @@ Start with [SKILLS.md](SKILLS.md), [.agents/skills/smashfrnds/SKILL.md](.agents/
 ## Release workflow
 Active development branch: `develop/android-multiplayer`. Stable release: `v1.5.0`. The first stable release is published and immutable. Read docs/FINAL_RELEASE.md for its verified SHA and artifacts. For a future release, choose a new version, update version/export settings and release workflow accordingly, test the integrated commit, and obtain owner approval before publishing. Do not reuse the v1.5.0-specific workflow to publish another build. Main is available for owner-directed work; normally use development for changes that need testing. Use develop/android-multiplayer for active work; preserve main unless separately authorized. Historical commits and releases are not active development targets.
 
-Read [README.md](README.md) for the game and controls, [CHANGELOG.md](CHANGELOG.md) for changes, [docs/FINAL_RELEASE.md](docs/FINAL_RELEASE.md) for gates. Update the current checkpoint after meaningful changes.
+Read [README.md](README.md) for the game and controls, [CHANGELOG.md](CHANGELOG.md) for changes, [docs/FINAL_RELEASE.md](docs/FINAL_RELEASE.md) for gates. Update [the current checkpoint](docs/ANDROID_CHECKPOINT.md) after meaningful changes: full Git SHA, exact run/job, package identity and distinction between native/headless, emulator and human playtesting. Link rather than duplicating transient status in other files.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — health-only candidate
+
+- Replaced displayed percentages and stocks with 100 HP, zero-HP KOs, a 25 HP fall penalty, HP-based timeout results, and full-health rematches.
+- Repaired projectile ownership on reflection and invalidation on fighter respawn or KO. Added regression checks for normal HP loss, lethal projectiles and lingering shots.
+- Added Android developer export, wide-screen support, touch controls, and emulator checks, plus offline desktop validation. LAN transport is groundwork, not playable multiplayer.
+- Added a same-commit Windows, macOS, and Android test-bundle procedure. See the [current checkpoint](docs/ANDROID_CHECKPOINT.md) for verified and pending platform results. This candidate is not the v1.5.0 public download.
+
 ## v1.5.0
 
 - Ten distinct signature fighters and three arenas with revised HD artwork.
