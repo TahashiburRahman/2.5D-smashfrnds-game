@@ -1,0 +1,106 @@
+name: Android development APK
+on:
+  push:
+    branches: ['develop/android-multiplayer']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/develop/android-multiplayer'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK and matching Godot editor and templates
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?Android SDK not found}"
+          sdkmanager --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          dir="$RUNNER_TEMP/godot43"
+          mkdir -p "$dir"
+          curl -fL --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o "$dir/editor.zip"
+          unzip -q "$dir/editor.zip" -d "$dir"
+          godot="$dir/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$godot"
+          "$godot" --version
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+          curl -fL --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$dir/templates.zip"
+          unzip -q "$dir/templates.zip" 'templates/android_debug.apk' 'templates/android_release.apk' -d "$dir"
+          dest="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$dest" "$HOME/.config/godot"
+          cp "$dir/templates/"*.apk "$dest/"
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$sdk"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          key="$RUNNER_TEMP/debug.keystore"
+          keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Validate assets, source and mobile controls
+        run: |
+          set -euo pipefail
+          python3 tests/check_assets.py
+          "$GODOT" --headless --path . --editor --import --log-file "$RUNNER_TEMP/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+          "$GODOT" --headless --path . --fixed-fps 60 --script tests/smoke_test.gd --log-file "$RUNNER_TEMP/source-smoke.log"
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/source-smoke.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/source-smoke.log"; then exit 1; fi
+          "$GODOT" --headless --path . --script tests/mobile_input_probe.gd --log-file "$RUNNER_TEMP/mobile-input.log"
+          grep -E 'SMASHFRNDS_MOBILE_INPUT_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mobile-input.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mobile-input.log"; then exit 1; fi
+      - name: Export APK and verify package and signature
+        run: |
+          set -euo pipefail
+          mkdir -p builds test-artifact
+          apk=builds/SmashFrnds-Android-dev.apk
+          "$GODOT" --headless --path . --export-debug Android "$apk" --log-file "$RUNNER_TEMP/android-export.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/android-export.log"; then exit 1; fi
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.log"
+          grep -F "package: name='io.github.tahashiburrahman.smashfrnds.dev'" "$RUNNER_TEMP/apk-badging.log"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = z.namelist()
+              for abi in ("arm64-v8a", "x86_64"):
+                  assert any(n.startswith("lib/"+abi+"/") and n.endswith(".so") for n in names), abi
+              assert "AndroidManifest.xml" in names
+              assert any(n.startswith("assets/") for n in names)
+          PY
+          cp "$apk" test-artifact/
+          cp LICENSE LICENSING.md test-artifact/
+          cp -R licenses test-artifact/
+          printf 'Source: https://github.com/%s/tree/%s\nDebug-signed test APK, offline only. Uninstall older dev builds if signatures differ.\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" > test-artifact/TEST-README.txt
+          (cd test-artifact && sha256sum SmashFrnds-Android-dev.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-build-logs
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmashFrnds-Android-dev
+          path: test-artifact/
+          if-no-files-found: error
+          retention-days: 14
