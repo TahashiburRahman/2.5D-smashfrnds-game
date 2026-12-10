@@ -42,11 +42,11 @@ func run_audit() -> void:
 				await process_frame
 				var a = game.fighters[0]
 				var b = game.fighters[1]
-				if not is_finite(float(a.damage)) or not is_finite(float(b.damage)) or a.stocks<0 or b.stocks<0:
+				if not is_finite(float(a.damage)) or not is_finite(float(b.damage)) or a.health()<0 or b.health()<0:
 					push_error("Invalid match state")
 					quit(1)
 					return
-				var margin: int = a.stocks-b.stocks
+				var margin: float = a.health()-b.health()
 				var damage_margin: float = b.damage-a.damage
 				var winner := 0
 				if margin>0 or (margin==0 and damage_margin>0.01):
@@ -56,7 +56,7 @@ func run_audit() -> void:
 				matches += 1
 				if game.ended:
 					finished += 1
-				print("AUDIT_MATCH ",JSON.stringify({"arena":arena,"trial":trial,"seed":match_seed,"left":a.fighter_id,"right":b.fighter_id,"winner":winner,"stocks":[a.stocks,b.stocks],"damage":[snappedf(a.damage,0.1),snappedf(b.damage,0.1)],"finished":game.ended}))
+				print("AUDIT_MATCH ",JSON.stringify({"arena":arena,"trial":trial,"seed":match_seed,"left":a.fighter_id,"right":b.fighter_id,"winner":winner,"health":[a.health(),b.health()],"damage":[snappedf(a.damage,0.1),snappedf(b.damage,0.1)],"finished":game.ended}))
 				game.show_menu()
 				await process_frame
 	print("AUDIT_RESULT ",JSON.stringify({"arena":arena,"trial":trial,"matches":matches,"finished":finished,"mode":"full" if full_round else "short"}))
