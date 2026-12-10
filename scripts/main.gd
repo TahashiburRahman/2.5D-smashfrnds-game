@@ -29,6 +29,14 @@ var menu: Control
 var hud: Control
 var mobile_controls: MobileControls
 var mobile_pause: Button
+var mobile_backdrop: TextureRect
+var mobile_size_button: Button
+var mobile_opacity_button: Button
+var mobile_hand_button: Button
+var mobile_size_index := 1
+var mobile_opacity_index := 1
+var mobile_mirrored := false
+const MOBILE_SETTINGS_PATH := "user://mobile_controls.cfg"
 var overlay: Control
 var debug_lines: Node2D
 var fighters: Array = []
@@ -67,6 +75,22 @@ func _ready() -> void:
 	load_graphics_settings()
 	ui = CanvasLayer.new()
 	add_child(ui)
+	if OS.has_feature("android"):
+		get_tree().debug_collisions_hint = false
+		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		var backdrop_layer := CanvasLayer.new()
+		backdrop_layer.layer = -1
+		add_child(backdrop_layer)
+		mobile_backdrop = TextureRect.new()
+		mobile_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mobile_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		mobile_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		mobile_backdrop.modulate = Color(0.32,0.36,0.44)
+		backdrop_layer.add_child(mobile_backdrop)
+		mobile_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		load_mobile_settings()
+		get_viewport().size_changed.connect(update_mobile_layout)
+		update_mobile_layout()
 	fps_label = make_label("FPS --",16)
 	fps_label.position = Vector2(1040,684)
 	fps_label.size = Vector2(220,24)
@@ -90,6 +114,46 @@ func _ready() -> void:
 			box.add_child(make_label(problem,18))
 		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
 			get_tree().quit(1)
+
+func update_mobile_layout() -> void:
+	if not OS.has_feature("android"):
+		return
+	var visible_size := get_viewport().get_visible_rect().size
+	var offset := (visible_size-VIEW)*0.5
+	get_viewport().canvas_transform = Transform2D(0.0,offset)
+	ui.offset = offset
+	if is_instance_valid(mobile_backdrop):
+		mobile_backdrop.size = visible_size
+	if is_instance_valid(mobile_controls):
+		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored)
+
+func load_mobile_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(MOBILE_SETTINGS_PATH) == OK:
+		mobile_size_index = clampi(int(cfg.get_value("touch","size",1)),0,2)
+		mobile_opacity_index = clampi(int(cfg.get_value("touch","opacity",1)),0,2)
+		mobile_mirrored = bool(cfg.get_value("touch","mirrored",false))
+
+func change_mobile_setting(kind: String) -> void:
+	match kind:
+		"size": mobile_size_index = (mobile_size_index+1)%3
+		"opacity": mobile_opacity_index = (mobile_opacity_index+1)%3
+		"hand": mobile_mirrored = not mobile_mirrored
+	var cfg := ConfigFile.new()
+	cfg.set_value("touch","size",mobile_size_index)
+	cfg.set_value("touch","opacity",mobile_opacity_index)
+	cfg.set_value("touch","mirrored",mobile_mirrored)
+	cfg.save(MOBILE_SETTINGS_PATH)
+	update_mobile_setting_labels()
+	update_mobile_layout()
+
+func update_mobile_setting_labels() -> void:
+	if is_instance_valid(mobile_size_button):
+		mobile_size_button.text = "BUTTON SIZE: "+MobileControls.SIZE_NAMES[mobile_size_index]
+	if is_instance_valid(mobile_opacity_button):
+		mobile_opacity_button.text = "OPACITY: "+MobileControls.OPACITY_NAMES[mobile_opacity_index]
+	if is_instance_valid(mobile_hand_button):
+		mobile_hand_button.text = "LAYOUT: "+("LEFT-HANDED" if mobile_mirrored else "RIGHT-HANDED")
 
 func run_export_probe() -> void:
 	var probe = RuntimeProbe.new()
@@ -285,6 +349,8 @@ func show_menu() -> void:
 	menu = screen()
 	var bg := texture_at(menu,Rect2(Vector2.ZERO,VIEW),load(Catalog.MAP_ROOT+"sunset_neon_rooftop_arena.png"))
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	if is_instance_valid(mobile_backdrop):
+		mobile_backdrop.texture = bg.texture
 	bg.modulate = Color(0.25,0.27,0.29)
 	rule(menu,Rect2(0,0,1280,720),Color(0.035,0.055,0.078,0.62))
 	var shell := panel(menu,Rect2(30,24,1220,672),Color(0.045,0.065,0.085,0.95))
@@ -348,7 +414,7 @@ func show_menu() -> void:
 	button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
 	rule(shell,Rect2(24,629,1172,1),Color("414a50"))
 	if OS.has_feature("android"):
-		muted_at(shell,"Move + jump + attack together. Online and LAN are not available in this build.",Vector2(24,640),13)
+		muted_at(shell,"Pause to customize controls. Wi-Fi / online 1v1 are in development.",Vector2(24,640),13)
 	else:
 		muted_at(shell,"P  Controls       ESC  Pause       F3  Collision       F4  FPS",Vector2(24,640),13)
 
@@ -439,6 +505,8 @@ func start_match() -> void:
 	add_child(stage_root)
 	var background := Sprite2D.new()
 	background.texture = load(Catalog.MAP_ROOT+str(stage["file"]))
+	if is_instance_valid(mobile_backdrop):
+		mobile_backdrop.texture = background.texture
 	background.centered = false
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	background.scale = VIEW/background.texture.get_size()
@@ -516,6 +584,7 @@ func create_hud(stage_name: String) -> void:
 	if OS.has_feature("android"):
 		mobile_controls = MobileControls.new()
 		hud.add_child(mobile_controls)
+		update_mobile_layout()
 		mobile_controls.set_active(true)
 		mobile_pause = button_at(center,"PAUSE",Rect2(74,73,132,32),toggle_pause)
 		mobile_pause.focus_mode = Control.FOCUS_NONE
@@ -837,7 +906,7 @@ func _process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("match_pause"):
 		toggle_pause()
-	if Input.is_action_just_pressed("debug_platforms"):
+	if not OS.has_feature("android") and Input.is_action_just_pressed("debug_platforms"):
 		stage_debug = not stage_debug
 		debug_lines.visible = stage_debug
 	if paused:
@@ -879,11 +948,17 @@ func toggle_pause() -> void:
 	get_tree().paused = paused
 	if paused:
 		overlay = screen()
-		var p := panel(overlay,Rect2(420,206,440,300),Color(0.035,0.06,0.11,0.98))
+		var pause_rect := Rect2(420,140,440,440) if OS.has_feature("android") else Rect2(420,206,440,300)
+		var p := panel(overlay,pause_rect,Color(0.035,0.06,0.11,0.98))
 		text_at(p,"MATCH PAUSED",Vector2(50,28),34)
 		button_at(p,"RESUME",Rect2(36,98,368,48),toggle_pause)
 		button_at(p,"RESTART",Rect2(36,156,368,48),request_match)
 		button_at(p,"MAIN MENU",Rect2(36,214,368,48),show_menu)
+		if OS.has_feature("android"):
+			mobile_size_button = button_at(p,"",Rect2(36,272,368,44),change_mobile_setting.bind("size"))
+			mobile_opacity_button = button_at(p,"",Rect2(36,324,368,44),change_mobile_setting.bind("opacity"))
+			mobile_hand_button = button_at(p,"",Rect2(36,376,368,44),change_mobile_setting.bind("hand"))
+			update_mobile_setting_labels()
 	elif is_instance_valid(overlay):
 		overlay.hide()
 		overlay.queue_free()
