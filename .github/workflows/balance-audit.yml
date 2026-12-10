@@ -3,13 +3,18 @@ on:
   push:
     branches:
       - develop/v0.1.1-hd-visuals
+      - develop/android-multiplayer
     paths:
       - 'tests/balance_audit.gd'
+      - 'scripts/**'
       - 'assets/characters/combat_profiles.json'
       - '.github/workflows/balance-audit.yml'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: balance-audit-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tournament:
     name: ${{ matrix.mode }} / arena ${{ matrix.arena }} / seed ${{ matrix.trial }}

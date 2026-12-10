@@ -42,16 +42,15 @@ func run_audit() -> void:
 				await process_frame
 				var a = game.fighters[0]
 				var b = game.fighters[1]
-				if not is_finite(float(a.damage)) or not is_finite(float(b.damage)) or a.health()<0 or b.health()<0:
+				if not is_finite(float(a.damage)) or not is_finite(float(b.damage)) or a.damage<0.0 or a.damage>100.0 or b.damage<0.0 or b.damage>100.0:
 					push_error("Invalid match state")
 					quit(1)
 					return
 				var margin: float = a.health()-b.health()
-				var damage_margin: float = b.damage-a.damage
 				var winner := 0
-				if margin>0 or (margin==0 and damage_margin>0.01):
+				if margin>0.01:
 					winner = 1
-				elif margin<0 or (margin==0 and damage_margin< -0.01):
+				elif margin< -0.01:
 					winner = -1
 				matches += 1
 				if game.ended:

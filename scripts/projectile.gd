@@ -4,8 +4,8 @@ const Geometry = preload("res://scripts/combat_geometry.gd")
 const Graphics = preload("res://scripts/graphics_quality.gd")
 var source
 var target
-var source_stock := 0
-var target_stock := 0
+var source_epoch := 0
+var target_epoch := 0
 var direction := 1
 var heavy := false
 var move: Dictionary = {}
@@ -27,8 +27,8 @@ var redraw_elapsed := 0.0
 func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callable) -> void:
 	source = attacker
 	target = victim
-	source_stock = attacker.stocks
-	target_stock = victim.stocks
+	source_epoch = attacker.respawn_epoch
+	target_epoch = victim.respawn_epoch
 	direction = attacker.facing
 	heavy = is_heavy
 	strength = 2 if heavy else 1
@@ -48,7 +48,7 @@ func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callabl
 	add_to_group("match_projectile")
 
 func valid_shot() -> bool:
-	return live and not is_queued_for_deletion() and is_instance_valid(source) and is_instance_valid(target) and source.active and target.active and source.stocks==source_stock and target.stocks==target_stock
+	return live and not is_queued_for_deletion() and is_instance_valid(source) and is_instance_valid(target) and source.active and target.active and source.health()>0.0 and target.health()>0.0 and source.respawn_epoch==source_epoch and target.respawn_epoch==target_epoch
 
 func retire() -> void:
 	live = false
@@ -60,8 +60,8 @@ func reflect_at(point: Vector2,damage_factor: float = -1.0) -> void:
 	var reflector = target
 	target = source
 	source = reflector
-	source_stock = source.stocks
-	target_stock = target.stocks
+	source_epoch = source.respawn_epoch
+	target_epoch = target.respawn_epoch
 	direction = -direction
 	if wind_visual:
 		build_wind_curve()

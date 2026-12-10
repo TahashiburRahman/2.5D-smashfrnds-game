@@ -212,6 +212,20 @@ func run(game) -> int:
 	poisoned.apply_status("poison",1.0,20.0)
 	await ticks(game,5)
 	check(game.ended and poisoned.health()==0.0,"damage over time causes knockout")
+	# A real travelling ice shard must finish a low-HP opponent.
+	game.start_match()
+	await ticks(game,25)
+	frost = game.fighters[0]
+	volt = game.fighters[1]
+	frost.position.x = 400
+	volt.position.x = 620
+	frost.facing = 1
+	volt.damage = 95.0
+	game.resolve_strike(frost,false)
+	check(volt.health()==5.0,"lethal projectile is not instant damage")
+	await ticks(game,45)
+	check(game.ended and volt.health()==0.0 and not volt.active,"lethal ice shard triggers health KO")
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"KO retires projectiles")
 	game.show_menu()
 	await game.get_tree().process_frame
 	check(game.fighters.is_empty() and not game.running,"menu clears match")
@@ -266,9 +280,29 @@ func test_signature_combat(game) -> void:
 	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"missed projectile expires")
 	a.facing = 1
 	game.resolve_strike(a,false)
-	b.reset_after_fall()
+	var shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(shots.size()==1 and shots[0].valid_shot(),"projectile valid before target fall")
+	if shots.size()==1:
+		b.damage = 5.0
+		check(shots[0].valid_shot(),"ordinary health loss does not invalidate projectile")
+		var old_epoch: int = b.respawn_epoch
+		b.fall_out()
+		check(b.respawn_epoch==old_epoch+1 and b.health()==70.0,"nonlethal fall increments generation and retains damage")
+		check(not shots[0].valid_shot(),"target respawn invalidates stale projectile")
 	await ticks(game,2)
 	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"respawn cancels stale projectile")
+	# Source fall must also retire the old shot; a fresh shot uses the new epoch.
+	a.position.x = 420
+	b.position.x = 720
+	a.facing = 1
+	game.resolve_strike(a,false)
+	shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(shots.size()==1 and shots[0].valid_shot(),"fresh projectile after target fall")
+	a.fall_out()
+	if shots.size()==1:
+		check(not shots[0].valid_shot(),"source respawn invalidates stale projectile")
+	await ticks(game,2)
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"source fall retires old shot")
 	# Real move effects, block behavior and nonstacking hard crowd control.
 	game.selection = [1,roster_index(game,"frost"),roster_index(game,"meilin"),0]
 	game.start_match()

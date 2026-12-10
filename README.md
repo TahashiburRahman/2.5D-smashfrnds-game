@@ -8,6 +8,10 @@
 
 An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three arenas, local two-player combat and a single-player CPU opponent. Fight with signature abilities, build damage percentage and knock opponents out of the arena.
 
+## Development branch notice
+
+This branch is testing health-only combat (100 HP, zero-HP knockout, 25 HP fall penalty), Android controls and future multiplayer. The published v1.5.0 downloads and historical screenshots below still use the original rules. Do not distribute development artifacts as stable releases. See [current checkpoint](docs/ANDROID_CHECKPOINT.md).
+
 ## Download SmashFrnds
 
 <!-- downloads:start -->

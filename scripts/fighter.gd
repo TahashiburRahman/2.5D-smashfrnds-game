@@ -10,6 +10,8 @@ var spawn := Vector2.ZERO
 var floor_y := 0.0
 var stage_floor := Vector3(45,1235,470)
 var damage := 0.0
+# Invalidates in-flight attacks after a fall without using lives or stocks.
+var respawn_epoch := 0
 const MAX_HP := 100.0
 const FALL_DAMAGE := 25.0
 
@@ -509,6 +511,8 @@ func consume_charge() -> void:
 	# The one-shot armor does not grant a second immunity window.
 
 func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
+	if not active or health() <= 0.0:
+		return false
 	var resist: Dictionary = profile.get("status_resist",{})
 	var applied: bool = statuses.apply(kind,duration*float(resist.get(kind,1.0)),dot)
 	if applied and kind=="root" and is_on_floor():
@@ -552,12 +556,15 @@ func clear_shadow_echo() -> void:
 		shadow_echo.clear()
 
 func fall_out() -> void:
+	if not active or health() <= 0.0:
+		return
 	damage = minf(MAX_HP,damage+FALL_DAMAGE)
 	if health() <= 0.0:
 		return
 	reset_after_fall()
 
 func reset_after_fall() -> void:
+	respawn_epoch += 1
 	clear_shadow_echo()
 	reflect_left = 0.0
 	reflect_cd = 0.0
