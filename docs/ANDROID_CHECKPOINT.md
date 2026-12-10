@@ -40,3 +40,9 @@ On a separate candidate branch, Aegis and Dune were toned down, and Frost, Thorn
 ## V2 UI candidate
 
 The pause menu can open a movable touch layout editor with reset, safe screen bounds, saved normalized controls, and no combat input during editing. HUD cards use one numeric HP label and a wider health bar without recoloring the fighter name. Combined source (balance, cleanup, touch layout and HUD) passed Godot 4.3 Linux with 609 gameplay, 54 touch, 13 transport and 31 HUD checks. Run `godot --headless --path . --script tests/health_hud_probe.gd` for HUD geometry and cleanup. On a physical Android phone verify drag, multi-touch, persistence across restart and behavior near the screen edges. On Windows/macOS verify actual HUD readability. Multiplayer protocol, match wiring and cross-device proof remain separate; this candidate is not a release.
+
+## V2 second balance pass and collision sweep
+
+Aegis recovery +20 ms, Blaze heavy −1 HP, Frost and Volt recovery −20 ms, and Shade drain +0.5 HP. Compared with the first tuning pass, 1,080 full AI matches (two fresh seeds per version, all stages and both starting sides) reduced overall win-rate spread from 38.9 to 34.3 points. Worst seed×arena gap improved from 61.1 to 50.0, but Forest Ruins was slightly worse and Aegis remains an outlier. This is a candidate, not proof of competitive parity.
+
+Frost's freeze cue now uses the same ice crystals on every platform, rather than the desktop rectangle resembling a hitbox. Godot 4.3 Linux combined source passed 609 gameplay, 54 touch, 13 transport, and 31 HUD checks. The new `tests/ramp_collision_probe.gd` also passed 270 checks across all ten fighters and three arenas: upper landing, jump-through, intentional drop, ledge walk-off, and the lower floor's 25 HP fall penalty. Headless tests establish behavior, not artwork alignment. No geometry or assets were changed.

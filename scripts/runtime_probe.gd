@@ -126,14 +126,16 @@ func run(game) -> int:
 		b.guard = true
 		b.facing = -1
 		game.resolve_strike(a,true)
-		check(is_equal_approx(b.damage,4.0),"front block reduces heavy damage")
+		var heavy_damage := float(a.profile["heavy"]["damage"])*float(b.profile["damage_taken"])
+		var guarded_damage := heavy_damage*float(b.profile["guard"])
+		check(guarded_damage>0.0 and guarded_damage<heavy_damage and is_equal_approx(float(b.damage),guarded_damage),"front block reduces heavy damage")
 		b.invuln = 0.2
 		game.resolve_strike(a,true)
-		check(is_equal_approx(b.damage,4.0),"invulnerability ignores hits")
+		check(is_equal_approx(float(b.damage),guarded_damage),"invulnerability ignores hits")
 		b.fall_out()
-		check(b.damage==29.0 and b.invuln>0,"fall costs 25 HP and grants respawn protection")
+		check(is_equal_approx(float(b.damage),guarded_damage+25.0) and b.invuln>0,"fall costs 25 HP and grants respawn protection")
 		game.update_hud()
-		check(game.health_bars[1].value==71.0,"fall does not refill health")
+		check(is_equal_approx(float(game.health_bars[1].value),100.0-guarded_damage-25.0),"fall does not refill health")
 		game.guide_button.pressed.emit()
 		game.toggle_pause()
 		check(not game.guide_open and not game.guide_button.visible,"pause closes and hides guide")

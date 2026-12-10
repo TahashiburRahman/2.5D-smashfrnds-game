@@ -1,6 +1,6 @@
 {
-  "version": 9,
-  "notes": "Health-mode balance candidate from matched CPU audits. Preserve signature mechanics and scale. Damage is HP; ranges are logical pixels.",
+  "version": 10,
+  "notes": "Health-mode balance follow-up from all-arena matched CPU audits. Keep signature mechanics and scale. Damage is HP; ranges are logical pixels.",
   "fighters": {
     "aegis": {
       "speed": 270,
@@ -12,7 +12,7 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.18,
+      "recovery": 0.2,
       "preferred_range": 0,
       "light": {
         "name": "Radiant Fist",
@@ -58,7 +58,7 @@
       "heavy": {
         "name": "Inferno Punch",
         "kind": "melee",
-        "damage": 16,
+        "damage": 15,
         "reach": 128,
         "vertical": 80,
         "knockback": 1,
@@ -124,7 +124,7 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.095,
+      "recovery": 0.075,
       "preferred_range": 165,
       "light": {
         "name": "Ice Shard",
@@ -245,7 +245,7 @@
       "ground_resist": 1,
       "recovery": 0.095,
       "preferred_range": 155,
-      "drain": 1.5,
+      "drain": 2,
       "light": {
         "name": "Cursed Orb",
         "kind": "projectile",
@@ -344,7 +344,7 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.09,
+      "recovery": 0.07,
       "preferred_range": 112,
       "light": {
         "name": "Arc Shot",
