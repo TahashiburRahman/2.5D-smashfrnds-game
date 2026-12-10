@@ -23,11 +23,20 @@ guest_log="$evidence/guest.log"
 host_pid=""
 launch_attempted=0
 wm_set=0
+immersive_changed=0
+immersive_original=""
 cleanup() {
     if [[ "$launch_attempted" == 1 ]]; then
         adb logcat -d > "$guest_log" || true
         adb exec-out screencap -p > "$evidence/final.png" || true
         adb shell am force-stop "$package" || true
+    fi
+    if [[ "$immersive_changed" == 1 ]]; then
+        if [[ "$immersive_original" == null || -z "$immersive_original" ]]; then
+            adb shell settings delete secure immersive_mode_confirmations >/dev/null || true
+        else
+            adb shell settings put secure immersive_mode_confirmations "$immersive_original" || true
+        fi
     fi
     if [[ "$wm_set" == 1 ]]; then
         adb shell wm size reset >/dev/null || true
@@ -70,6 +79,11 @@ fi
 adb install -r "$apk"
 # Use a fresh CI emulator; clear preview package data for default controls.
 adb shell pm clear "$package" | grep -Fx Success
+# Android’s onboarding tip overlays the IP field on a fresh emulator.
+immersive_original="$(adb shell settings get secure immersive_mode_confirmations | tr -d '\r')"
+adb shell settings put secure immersive_mode_confirmations confirmed
+immersive_changed=1
+[[ "$(adb shell settings get secure immersive_mode_confirmations | tr -d '\r')" == confirmed ]]
 wm_set=1
 adb shell wm size 720x1280
 adb shell wm density 160
