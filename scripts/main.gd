@@ -27,7 +27,7 @@ var projectile_platforms: Array = []
 var ui: CanvasLayer
 var menu: Control
 var hud: Control
-var mobile_controls: Node2D
+var mobile_controls: MobileControls
 var mobile_pause: Button
 var overlay: Control
 var debug_lines: Node2D
