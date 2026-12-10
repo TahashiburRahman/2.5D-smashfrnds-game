@@ -4,19 +4,17 @@
 
 An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three arenas, local two-player combat and a single-player CPU opponent. Fight with signature abilities, build damage percentage and knock opponents out of the arena.
 
-## Windows download
+## Download SmashFrnds
 
-- [Download SmashFrnds-v1.5.0.exe](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0.exe) — standalone Windows x64 executable (107.85 MB).
-- [Download ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0-windows-x64.zip) — smaller download (54.67 MB); extract and run the same EXE.
-- [SHA-256 checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SHA256SUMS.txt) and [release history](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases).
+<!-- downloads:start -->
+| Download | Platform | Availability |
+| --- | --- | --- |
+| [SmashFrnds-v1.5.0.exe](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0.exe) | Windows x64 | Standalone EXE (unsigned) |
+| SmashFrnds.app (Mac ZIP) | Intel & Apple Silicon | Pending notarized release |
+| SmashFrnds Windows + Mac ZIP | Both platforms | Pending notarized Mac build |
+<!-- downloads:end -->
 
-The supported game version is v1.5.0. Double-click the EXE; no Godot installation is needed. The executable is unsigned. Both download links are active. No installer or additional assets are required.
-
-## macOS download
-
-<!-- macos-download:start -->
-The Universal 2 macOS app is in build validation. Public download is pending Apple Developer ID signing and notarization. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml).
-<!-- macos-download:end -->
+The Mac app is a directory bundle and is delivered in a ZIP preserving its executable permissions. The combined ZIP will contain the actual standalone Windows EXE and the Mac .app, not nested platform ZIPs. No Godot installation is needed. The currently available Windows EXE is unsigned; Windows may show SmartScreen warnings. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml) · [Windows checksums and release history](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases).
 
 ## In-game screenshots
 

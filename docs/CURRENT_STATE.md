@@ -30,3 +30,6 @@ Owner reports SignPath application submitted; approval and certificate not yet a
 
 ## macOS port — 2026-12-10
 Owner requests Universal 2 Mac app and direct README download, with Gatekeeper acceptance. Added macOS preset and artifact-only default workflow on main, with optional manually authorized Apple Developer ID signing/notarization, native smoke checks on both Intel and Apple Silicon runners, and publish/update README only after verification. Apple credentials and notarization are not available yet. Existing Windows tag/EXE unaffected. See docs/MACOS_DISTRIBUTION.md. Verify exact CI before claiming a Mac build exists; do not publish ad-hoc signed test as a warning-free release.
+
+## Three-download layout and macOS export fix — 2026-12-10
+Owner requests Windows standalone EXE, Mac .app and one combined ZIP containing both. README now uses a three-row availability table; public Mac and combined links gated on notarization and successful tests, while old Windows EXE remains unsigned. Initial Mac run 48534650264 passed source smoke 593/593 but failed export because ETC2/ASTC import was disabled. Enabled Godot texture import setting for Universal export and added combined archive job with original Windows EXE hash and re-extracted Mac signature validation. Verify new CI before claiming binary availability. No stable release overwrite.

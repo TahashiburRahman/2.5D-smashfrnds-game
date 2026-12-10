@@ -59,10 +59,10 @@ jobs:
         run: |
           set -euo pipefail
           "$GODOT" --headless --path . --editor --import --log-file "$RUNNER_TEMP/import.log"
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
           "$GODOT" --headless --path . --fixed-fps 60 --script tests/smoke_test.gd --log-file "$RUNNER_TEMP/source-smoke.log"
           grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/source-smoke.log"
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/source-smoke.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/source-smoke.log"; then exit 1; fi
       - name: Import Developer ID certificate for authorized release
         if: env.PUBLISH == 'true'
         env:
@@ -99,7 +99,7 @@ jobs:
           set -euo pipefail
           mkdir -p builds
           "$GODOT" --headless --path . --export-release macOS builds/SmashFrnds.app --log-file "$RUNNER_TEMP/export.log"
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/export.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           app=builds/SmashFrnds.app
           binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
           test -x "$app/Contents/MacOS/$binary"
@@ -190,7 +190,7 @@ jobs:
           fi
           "$app/Contents/MacOS/$binary" --headless --fixed-fps 60 --log-file "$RUNNER_TEMP/mac-smoke.log" -- --smashfrnds-smoke
           grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mac-smoke.log"
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-smoke.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-smoke.log"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -198,8 +198,54 @@ jobs:
           path: ${{ runner.temp }}/mac-smoke.log
           if-no-files-found: ignore
 
-  publish:
+  combined-package:
     needs: [build, test]
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-macOS-Universal
+          path: release
+      - name: Package existing verified Windows EXE and tested Mac app together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_notarized }}
+        run: |
+          set -euo pipefail
+          (cd release && shasum -a 256 -c SHA256SUMS-macos.txt)
+          mkdir -p combined verify combined-release
+          ditto -x -k release/SmashFrnds-v1.5.0-macos-universal.zip combined
+          gh release download v1.5.0 --repo "$GITHUB_REPOSITORY" --pattern 'SmashFrnds-v1.5.0.exe' --dir combined
+          expected=90fa1cdaac90cf3f5d8db1efe856aa499783f21e1e3d8919cdfe822c32a3d35c
+          actual=$(shasum -a 256 combined/SmashFrnds-v1.5.0.exe | cut -d' ' -f1)
+          test "$actual" = "$expected"
+          test -d combined/SmashFrnds.app
+          codesign --verify --deep --strict combined/SmashFrnds.app
+          printf 'Windows: run SmashFrnds-v1.5.0.exe (unsigned; SmartScreen may warn). Mac: open SmashFrnds.app. Windows source: https://github.com/%s/tree/560036a6d48c3e8d60f57877c2843d095c9c78cc\n' "$GITHUB_REPOSITORY" > combined/PLAY.txt
+          if [[ "$PUBLISH" == true ]]; then
+            xcrun stapler validate combined/SmashFrnds.app
+            spctl --assess --type execute --verbose=4 combined/SmashFrnds.app
+          else
+            printf 'Mac test build: ad-hoc signed, not notarized; Gatekeeper may block downloaded copies.\n' >> combined/PLAY.txt
+          fi
+          ditto -c -k --sequesterRsrc combined combined-release/SmashFrnds-v1.5.0-windows-macos.zip
+          ditto -x -k combined-release/SmashFrnds-v1.5.0-windows-macos.zip verify
+          test "$(shasum -a 256 verify/SmashFrnds-v1.5.0.exe | cut -d' ' -f1)" = "$expected"
+          codesign --verify --deep --strict verify/SmashFrnds.app
+          if [[ "$PUBLISH" == true ]]; then
+            xcrun stapler validate verify/SmashFrnds.app
+            spctl --assess --type execute --verbose=4 verify/SmashFrnds.app
+          fi
+          (cd combined-release && shasum -a 256 SmashFrnds-v1.5.0-windows-macos.zip > SHA256SUMS-combined.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmashFrnds-Windows-and-macOS
+          path: combined-release/
+          if-no-files-found: error
+
+  publish:
+    needs: [build, test, combined-package]
     if: github.event_name == 'workflow_dispatch' && inputs.publish_notarized && github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     permissions:
@@ -210,27 +256,41 @@ jobs:
         with:
           name: SmashFrnds-macOS-Universal
           path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-Windows-and-macOS
+          path: release
       - name: Publish only verified notarized Mac build and update README
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag=v1.5.0-macos.1
-          (cd release && sha256sum -c SHA256SUMS-macos.txt)
+          (cd release && sha256sum -c SHA256SUMS-macos.txt && sha256sum -c SHA256SUMS-combined.txt)
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'Release already exists; refusing to overwrite'
             exit 1
           fi
-          gh release create "$tag" release/SmashFrnds-v1.5.0-macos-universal.zip release/SHA256SUMS-macos.txt --target "$GITHUB_SHA" --latest=false --title 'SmashFrnds v1.5.0 — macOS Universal' --notes 'Apple Developer ID signed and notarized Universal 2 app, with native smoke checks on Intel and Apple Silicon. Extract the ZIP and move SmashFrnds.app to Applications. Existing Windows release is unchanged.'
+          gh release create "$tag" release/SmashFrnds-v1.5.0-macos-universal.zip release/SHA256SUMS-macos.txt release/SmashFrnds-v1.5.0-windows-macos.zip release/SHA256SUMS-combined.txt --target "$GITHUB_SHA" --latest=false --title 'SmashFrnds v1.5.0 — macOS Universal' --notes 'Apple Developer ID signed and notarized Universal 2 app, with native smoke checks on Intel and Apple Silicon. Extract the ZIP and move SmashFrnds.app to Applications. Combined ZIP also includes the original unsigned Windows standalone EXE; SmartScreen may warn. Existing Windows release is unchanged.'
           python3 - <<'PY'
           from pathlib import Path
           p = Path("README.md")
           s = p.read_text()
-          old = "<!-- macos-download:start -->\nThe Universal 2 macOS app is in build validation. Public download is pending Apple Developer ID signing and notarization. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml).\n<!-- macos-download:end -->"
-          new = "<!-- macos-download:start -->\n- [Download SmashFrnds for Mac (Universal ZIP)](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0-macos.1/SmashFrnds-v1.5.0-macos-universal.zip) — Apple Developer ID signed and notarized, Intel and Apple Silicon. Extract and move SmashFrnds.app to Applications.\n- [SHA-256 checksum](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0-macos.1/SHA256SUMS-macos.txt)\n<!-- macos-download:end -->"
-          assert old in s
-          p.write_text(s.replace(old,new))
+          start = "<!-- downloads:start -->"
+          end = "<!-- downloads:end -->"
+          assert s.count(start) == s.count(end) == 1
+          url = "https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/"
+          new = "\n".join([start,
+              "| Download | Platform | Availability |",
+              "| --- | --- | --- |",
+              "| [SmashFrnds-v1.5.0.exe](" + url + "v1.5.0/SmashFrnds-v1.5.0.exe) | Windows x64 | Standalone EXE (unsigned) |",
+              "| [SmashFrnds.app (Mac ZIP)](" + url + "v1.5.0-macos.1/SmashFrnds-v1.5.0-macos-universal.zip) | Intel & Apple Silicon | Developer ID signed and notarized |",
+              "| [SmashFrnds Windows + Mac ZIP](" + url + "v1.5.0-macos.1/SmashFrnds-v1.5.0-windows-macos.zip) | Both platforms | Standalone EXE and .app together |",
+              end])
+          before, rest = s.split(start, 1)
+          _, after = rest.split(end, 1)
+          p.write_text((before + new + after).replace("The combined ZIP will contain", "The combined ZIP contains"))
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
