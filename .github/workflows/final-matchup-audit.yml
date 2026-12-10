@@ -1,0 +1,57 @@
+name: Final 45-pair graphical and collision audit
+on:
+  push:
+    branches:
+      - develop/v0.1.1-hd-visuals
+    paths:
+      - 'scripts/**'
+      - 'assets/**'
+      - 'tests/final_matchup_render.gd'
+      - '.github/workflows/final-matchup-audit.yml'
+      - 'project.godot'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crossmatch:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arena: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install graphical runner and Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import game assets
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --editor --import --path . 2>&1 | tee "$RUNNER_TEMP/screenshot-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/screenshot-import.log"; then exit 1; fi
+      - name: Render and exercise 15 distinct matchups
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          FINAL_ARENA: ${{ matrix.arena }}
+          FINAL_CAPTURE_DIR: ${{ runner.temp }}/final-captures
+        run: |
+          set -euo pipefail
+          timeout 720 xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --script tests/final_matchup_render.gd 2>&1 | tee "$RUNNER_TEMP/final-matchups.log"
+          grep -Eq 'FINAL_MATCHUP_RESULT matches=15 rendered=15 checks=[0-9]+ failures=0' "$RUNNER_TEMP/final-matchups.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/final-matchups.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-matchup-arena-${{ matrix.arena }}
+          path: |
+            ${{ runner.temp }}/final-matchups.log
+            ${{ runner.temp }}/final-captures/*.png
+          if-no-files-found: ignore

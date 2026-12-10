@@ -21,6 +21,7 @@ var attack_left := 0.0
 var attack_elapsed := 0.0
 var attack_heavy := false
 var attack_fired := false
+var strike_active_tick := false
 var attack_cd := 0.0
 var dodge_cd := 0.0
 var drop_left := 0.0
@@ -230,7 +231,8 @@ func _physics_process(delta: float) -> void:
 	reflect_cd = maxf(0.0,reflect_cd-delta)
 	deflect_cd = maxf(0.0,deflect_cd-delta)
 	var was_guarding := guard
-	status_label.text = statuses.label_text()
+	strike_active_tick = false
+	var status_text: String = statuses.label_text()
 	invuln = maxf(0,invuln-delta)
 	stun = maxf(0,stun-delta)
 	attack_cd = maxf(0,attack_cd-delta)
@@ -298,6 +300,7 @@ func _physics_process(delta: float) -> void:
 		update_attack_pose()
 		if not attack_fired and art.frame>=attack_strike_frame(attack_heavy):
 			attack_fired = true
+			strike_active_tick = true
 			if is_instance_valid(shadow_echo):
 				if attack_heavy:
 					shadow_echo.clear()
@@ -364,18 +367,21 @@ func _physics_process(delta: float) -> void:
 		reflect_left = 0.0
 	if profile.has("reflect_window"):
 		shield.color = Color(0.82,0.94,1.0,0.65) if reflect_left>0 else Color(0.47,0.79,1.0,0.27)
-		if status_label.text.is_empty():
+		if status_text.is_empty():
 			if guard and reflect_left>0:
-				status_label.text = "REFLECT"
+				status_text = "REFLECT"
 			elif guard:
-				status_label.text = "GUARD"
+				status_text = "GUARD"
 			elif reflect_cd<=0:
-				status_label.text = "PARRY READY"
-	if status_label.text.is_empty():
+				status_text = "PARRY READY"
+	if status_text.is_empty():
 		if profile.has("deflect_range") and deflect_cd<=0:
-			status_label.text = "GALE READY"
+			status_text = "GALE READY"
 		elif charge_ready and dodge_left>0:
-			status_label.text = "STONE CHARGE"
+			status_text = "STONE CHARGE"
+	# Avoid clearing/reassigning readiness text every physics tick.
+	if status_label.text!=status_text:
+		status_label.text = status_text
 	art.flip_h = facing < 0
 	shield.visible = guard
 	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
@@ -484,6 +490,7 @@ func can_deflect(direction: int,at_strike: bool = false) -> bool:
 func consume_deflect() -> void:
 	deflect_cd = float(profile["deflect_cooldown"])
 	attack_fired = true
+	strike_active_tick = true
 	if attack_left>0 and not attack_heavy and art.animation==&"light_attack" and art.frame<attack_strike_frame(false):
 		art.set_frame_and_progress(attack_strike_frame(false),0.0)
 	attack_cd = maxf(attack_cd,0.48)
@@ -520,6 +527,7 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	velocity = Vector2(direction*power,-power*0.47)
 	stun = 0.13 if blocked else clampf(0.21+damage*0.0015,0.21,0.65)
 	attack_left = 0
+	strike_active_tick = false
 	dodge_left = 0
 	charge_ready = false
 	rush_ready = false
@@ -559,6 +567,7 @@ func lose_stock() -> void:
 	coyote = 0
 	attack_elapsed = 0
 	attack_fired = false
+	strike_active_tick = false
 	bot_tick = 0
 	shield.hide()
 	damage = 0

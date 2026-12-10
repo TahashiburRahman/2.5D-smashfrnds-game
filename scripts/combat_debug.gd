@@ -20,7 +20,7 @@ func _draw() -> void:
 		if fighter.attack_left<=0:
 			continue
 		var move: Dictionary = fighter.profile["heavy" if fighter.attack_heavy else "light"]
-		var tint := Color("ffcc53") if fighter.art.frame==fighter.attack_strike_frame(fighter.attack_heavy) else Color(0.95,0.55,0.26,0.6)
+		var tint := Color("ffcc53") if fighter.strike_active_tick else Color(0.95,0.55,0.26,0.6)
 		match str(move["kind"]):
 			"melee":
 				draw_rect(Geometry.melee_box(fighter.position,fighter.facing,move),tint,false,2.0)

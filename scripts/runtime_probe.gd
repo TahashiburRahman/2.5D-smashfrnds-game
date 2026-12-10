@@ -166,6 +166,7 @@ func run(game) -> int:
 	await test_balance_v8(game)
 	await test_animation_recovery(game)
 	await test_graphics_quality(game)
+	await test_final_debug_state(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -977,3 +978,27 @@ func test_graphics_quality(game) -> void:
 		await ticks(game,2)
 	game.set_graphics_quality(original)
 	check(quality.preset==original,"quality restored after test")
+
+func test_final_debug_state(game) -> void:
+	game.selection = [1,roster_index(game,"meilin"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position = Vector2(500,470)
+	b.position = Vector2(950,470)
+	b.set_physics_process(false)
+	var released: Array = []
+	a.strike.connect(func(who,heavy: bool): released.append(who.strike_active_tick and who.art.frame==who.attack_strike_frame(heavy)))
+	check(a.status_label.text=="GALE READY","Gale readiness visible")
+	Input.action_press("p1_light")
+	await ticks(game,2)
+	Input.action_release("p1_light")
+	await ticks(game,18)
+	check(released.size()==1 and released[0],"debug active indicator matches actual release tick")
+	await ticks(game,2)
+	check(not a.strike_active_tick,"debug indicator does not imply lingering hitbox")
+	await ticks(game,30)
+	check(a.status_label.text=="GALE READY" and a.art.animation==&"idle","readiness and animation restored")
+	game.show_menu()
+	await ticks(game,2)

@@ -69,3 +69,6 @@ Controls: P1 A/D W S+W F G H R; P2 arrows J K L U. P guide, Esc pause, F3 collis
 
 ## Start a fresh chat
 "Continue SmashFrnds in TahashiburRahman/2.5D-smashfrnds-game on develop/v0.1.1-hd-visuals. Read .agents/skills/smashfrnds/SKILL.md and docs/CURRENT_STATE.md, verify current HEAD and CI, then continue the next open task. Preserve all owner-approved features and main."
+
+## Final v1.5.0 promotion request (2026-12-10)
+Owner explicitly requested stable v1.5.0, final graphical crossmatch and collision/skill validation, and main promotion when ready. New final audit exercises all 45 distinct pairs, 15 per arena, both fighters' light/heavy/dodge and status checks, one rendered capture per pair, CPU exchange and cleanup. Reduced readiness label churn; F3 highlights actual strike release rather than a whole pose. Final gate requires ten verified HD atlas hashes, anchors, final version/export name. Recovered original prepared HD integration archive from conversation attachments; new local installer required to transfer bytes into owner checkout without overwriting current code. No claim of remote HD upload, final release, or main merge until actual verified results. Previous 589/57 checks at 91c0ad0 remain valid for that commit only.
