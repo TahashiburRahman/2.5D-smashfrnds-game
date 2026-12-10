@@ -1,4 +1,5 @@
 extends RefCounted
+const Geometry = preload("res://scripts/combat_geometry.gd")
 ## Resolve all shots from the same physics snapshot. Earlier contacts win;
 ## at the same time terrain precedes clashes, which precede fighter hits.
 static func entry_time(x: float,dx: float,lo: float,hi: float) -> float:
@@ -22,9 +23,25 @@ static func active_fraction(distance: float,full_travel: float) -> float:
 static func path_clear(start: Vector2,end: Vector2,radius: float,platforms: Array) -> bool:
 	# Used by Gale Palm: do not redirect through a solid ledge.
 	for line in platforms:
-		if start.y<line.z-radius or start.y>line.z+12+radius:
+		var rect := Rect2(Vector2(line.x,line.z),Vector2(line.y-line.x,12)).grow(radius)
+		if segment_hits_rect(start,end,rect):
+			return false
+	return true
+
+static func segment_hits_rect(start: Vector2,end: Vector2,rect: Rect2) -> bool:
+	var direction := end-start
+	var lo := 0.0
+	var hi := 1.0
+	for axis in range(2):
+		if absf(direction[axis])<0.00001:
+			if start[axis]<rect.position[axis] or start[axis]>rect.end[axis]:
+				return false
 			continue
-		if entry_time(start.x,end.x-start.x,line.x-radius,line.y+radius)<=1.0:
+		var a := (rect.position[axis]-start[axis])/direction[axis]
+		var b := (rect.end[axis]-start[axis])/direction[axis]
+		lo = maxf(lo,minf(a,b))
+		hi = minf(hi,maxf(a,b))
+		if lo>hi:
 			return false
 	return true
 
@@ -52,11 +69,11 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 			var t := entry_time(a.position.x,travel[i],line.x-a.radius,line.y+a.radius)
 			if t<=lifetime[i]:
 				events.append({"t":t,"kind":0,"i":i,"j":-1})
-		var center: Vector2 = a.target.position+Vector2(0,-46)
-		if absf(center.y-a.position.y)>52 or absf(center.x-a.position.x)>24:
+		var bounds := Geometry.projectile_box(a.target.position,float(a.radius))
+		if not bounds.has_point(a.position):
 			a.bypassing_target = false
-		if not a.bypassing_target and absf(center.y-a.position.y)<=52:
-			var t := entry_time(a.position.x,travel[i],center.x-24,center.x+24)
+		if not a.bypassing_target and a.position.y>=bounds.position.y and a.position.y<=bounds.end.y:
+			var t := entry_time(a.position.x,travel[i],bounds.position.x,bounds.end.x)
 			if t<=lifetime[i]:
 				events.append({"t":t,"kind":2,"i":i,"j":-1})
 		for j in range(i+1,shots.size()):

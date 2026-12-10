@@ -46,7 +46,7 @@ func run(game) -> int:
 	var hd: Dictionary = game.catalog.visual_settings("__hd_probe")
 	var hd_scale: Vector2 = hd["scale"]
 	var hd_offset: Vector2 = hd["offset"]
-	check(is_equal_approx(hd_scale.y*512.0,172.8) and hd_offset==Vector2(0,-192),"HD cell retains world size and foot anchor")
+	check(is_equal_approx(hd_scale.y*512.0,216.0) and hd_offset==Vector2(0,-192),"HD cell retains world size and foot anchor")
 	game.catalog.fighter_visuals.erase("__hd_probe")
 	for i in range(3):
 		game.selection = [1,0,1,i]
@@ -159,6 +159,7 @@ func run(game) -> int:
 	await test_signature_polish(game)
 	await test_nyx_echo(game)
 	await test_regression_edges(game)
+	await test_scaled_combat(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -676,3 +677,48 @@ func test_roster_sweep(game) -> void:
 			game.show_menu()
 			await ticks(game,2)
 			check(game.fighters.is_empty() and game.get_tree().get_nodes_in_group("match_projectile").is_empty(),tag+" clean menu teardown")
+
+func test_scaled_combat(game) -> void:
+	var geometry = preload("res://scripts/combat_geometry.gd")
+	var system = preload("res://scripts/projectile_system.gd")
+	check(is_equal_approx(geometry.FIGHTER_SCALE,1.25),"fighter art scale is 125 percent")
+	check(geometry.BODY_SIZE==Vector2(45,115),"physics and hurtbox dimensions scale together")
+	check(not system.path_clear(Vector2(250,260),Vector2(250,350),0.0,[Vector3(220,462,294)]),"vertical strike path cannot cross solid ledge")
+	check(system.path_clear(Vector2(200,260),Vector2(200,350),0.0,[Vector3(220,462,294)]),"vertical strike path clear outside ledge")
+	for id in ["aegis","blaze","dune","frost","meilin","nyx","shade","thorn","titan","volt"]:
+		game.selection = [1,roster_index(game,id),roster_index(game,"dune"),0]
+		game.start_match()
+		await ticks(game,25)
+		var a = game.fighters[0]
+		var b = game.fighters[1]
+		a.position.x = 400
+		b.position.x = 465
+		a.facing = 1
+		var collider := a.get_child(0) as CollisionShape2D
+		check(collider!=null and collider.shape.size==geometry.BODY_SIZE and collider.position==geometry.BODY_CENTER,id+" scaled body at foot anchor")
+		var events: Array = []
+		a.strike.connect(func(who,heavy: bool): events.append([heavy,who.art.frame,who.attack_strike_frame(heavy)]))
+		for heavy in [false,true]:
+			# Disable opponent movement and invulnerability only for frame inspection.
+			b.set_physics_process(false)
+			b.invuln = 0.0
+			b.position.x = 465
+			a.position.x = 400
+			a.facing = 1
+			var action := "p1_heavy" if heavy else "p1_light"
+			Input.action_press(action)
+			await ticks(game,2)
+			Input.action_release(action)
+			check(a.art.frame==0,id+" attack starts at preparation")
+			await ticks(game,40)
+			check(events.size()==(2 if heavy else 1),id+" exactly one strike event per attack")
+			if not events.is_empty():
+				var last: Array = events.back()
+				check(last[0]==heavy and last[1]==last[2],id+" damage released on actual strike frame")
+		game.show_menu()
+		await ticks(game,2)
+	var sample := {"reach":100,"vertical":80}
+	check(geometry.melee_hits(Vector2(400,470),1,Vector2(514,470),sample),"scaled melee hits at front edge")
+	check(not geometry.melee_hits(Vector2(400,470),1,Vector2(516,470),sample),"scaled melee misses beyond edge")
+	check(not geometry.melee_hits(Vector2(400,470),1,Vector2(360,470),sample),"scaled melee rejects rear contact")
+	check(not geometry.melee_hits(Vector2(400,470),1,Vector2(430,350),sample),"scaled melee rejects vertical miss")

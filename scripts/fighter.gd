@@ -38,6 +38,7 @@ var weight := 1.0
 var art: AnimatedSprite2D
 var shield: Polygon2D
 const StatusEffects = preload("res://scripts/status_effects.gd")
+const Geometry = preload("res://scripts/combat_geometry.gd")
 var profile: Dictionary = {}
 var fighter_id := ""
 var statuses = StatusEffects.new()
@@ -66,15 +67,16 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	floor_snap_length = 3.0
 	var collision := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(36,92)
+	rect.size = Geometry.BODY_SIZE
 	collision.shape = rect
-	collision.position.y = -46
+	collision.position = Geometry.BODY_CENTER
 	add_child(collision)
 	shadow = Polygon2D.new()
 	var shadow_points := PackedVector2Array()
 	for i in range(32):
 		shadow_points.append(Vector2(cos(TAU*i/32.0)*29,sin(TAU*i/32.0)*7))
 	shadow.polygon = shadow_points
+	shadow.scale = Vector2.ONE*Geometry.FIGHTER_SCALE
 	shadow.color = Color(0.02,0.03,0.06,0.36)
 	shadow.position.y = -1
 	shadow.z_index = -1
@@ -92,13 +94,14 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	for i in range(32):
 		points.append(Vector2(cos(TAU*i/32.0)*43,sin(TAU*i/32.0)*58-50))
 	shield.polygon = points
+	shield.scale = Vector2.ONE*Geometry.FIGHTER_SCALE
 	var tint := Color(str(profile["tint"]))
 	shield.color = Color(tint.r,tint.g,tint.b,0.27)
 	shield.hide()
 	add_child(shield)
 	var marker := Label.new()
 	marker.text = "CPU" if cpu else "P%d" % player
-	marker.position = Vector2(-30,-128)
+	marker.position = Vector2(-30,-128*Geometry.FIGHTER_SCALE)
 	marker.size = Vector2(60,24)
 	marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	marker.add_theme_color_override("font_color",Color("82dfff") if player == 1 else Color("ffab84"))
@@ -106,7 +109,7 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	marker.add_theme_constant_override("outline_size",6)
 	add_child(marker)
 	status_label = Label.new()
-	status_label.position = Vector2(-100,-151)
+	status_label.position = Vector2(-100,-151*Geometry.FIGHTER_SCALE)
 	status_label.size = Vector2(200,20)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.add_theme_font_size_override("font_size",12)
@@ -115,6 +118,7 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	status_label.add_theme_constant_override("outline_size",5)
 	add_child(status_label)
 	status_fx = preload("res://scripts/status_visual.gd").new()
+	status_fx.scale = Vector2.ONE*Geometry.FIGHTER_SCALE
 	add_child(status_fx)
 	if profile.has("shadow_echo"):
 		shadow_echo = preload("res://scripts/shadow_echo.gd").new()
@@ -153,8 +157,8 @@ func bot_controls() -> float:
 	if bot_tick <= 0:
 		bot_tick = 0.18+randf()*0.18
 		if absf(dy)<65:
-			var can_light := absf(dx)<float(light["reach"])*0.88
-			var can_heavy := absf(dx)<float(heavy["reach"])*0.85
+			var can_light := absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
+			var can_heavy := absf(dx)<float(heavy["reach"])*0.85*(Geometry.MELEE_REACH_SCALE if heavy["kind"]=="melee" else 1.0)
 			bot_heavy = can_heavy and (not can_light or randf()<0.35)
 			bot_light = can_light and not bot_heavy
 		elif dy < -70 and jumps > 0:
@@ -172,7 +176,7 @@ func bot_controls() -> float:
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self or shot.reflected:
 				continue
 			var gap: float = (position.x-shot.position.x)*shot.direction
-			if gap>=0 and gap<=float(shot.speed)*0.15+24 and absf(shot.position.y-(position.y-46))<=52:
+			if gap>=0 and gap<=float(shot.speed)*0.15+24 and absf(shot.position.y-(position.y+Geometry.BODY_CENTER.y))<=Geometry.BODY_SIZE.y*0.5+shot.radius:
 				facing = -shot.direction
 				bot_guard = true
 				bot_light = false
@@ -183,7 +187,7 @@ func bot_controls() -> float:
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self:
 				continue
 			var gap: float = (position.x-shot.position.x)*shot.direction
-			if gap<0 or absf(shot.position.y-(position.y-46))>52:
+			if gap<0 or absf(shot.position.y-(position.y+Geometry.BODY_CENTER.y))>Geometry.BODY_SIZE.y*0.5+shot.radius:
 				continue
 			if profile.has("deflect_range") and not shot.reflected and deflect_cd<=0 and attack_cd<=0 and gap<=minf(float(profile["deflect_range"]),float(shot.speed)*0.10+24):
 				facing = -shot.direction
@@ -277,7 +281,8 @@ func _physics_process(delta: float) -> void:
 		attack_left = maxf(0,attack_left-delta)
 		attack_elapsed += delta
 		velocity.x = move_toward(velocity.x,0,900*delta)
-		if not attack_fired and attack_elapsed >= (0.19 if attack_heavy else 0.10):
+		update_attack_pose()
+		if not attack_fired and art.frame>=attack_strike_frame(attack_heavy):
 			attack_fired = true
 			if is_instance_valid(shadow_echo):
 				if attack_heavy:
@@ -285,7 +290,6 @@ func _physics_process(delta: float) -> void:
 				else:
 					shadow_echo.light_strike(art,facing)
 			strike.emit(self,attack_heavy)
-		clip(&"heavy_attack" if attack_heavy else &"light_attack")
 	else:
 		if absf(axis) > 0.1:
 			facing = 1 if axis > 0 else -1
@@ -308,11 +312,12 @@ func _physics_process(delta: float) -> void:
 		elif (light_now or heavy_now) and attack_cd <= 0:
 			# bot_controls already chooses facing, including projectile responses.
 			attack_heavy = heavy_now
-			attack_left = 0.46 if heavy_now else 0.30
+			attack_left = attack_duration(heavy_now)
 			attack_cd = attack_left+float(profile["recovery"])
 			attack_elapsed = 0
 			attack_fired = false
 			art.play(&"heavy_attack" if heavy_now else &"light_attack")
+			art.pause()
 			art.set_frame_and_progress(0,0.0)
 		else:
 			velocity.x = move_toward(velocity.x,axis*move_speed*statuses.speed_factor(),2200*delta)
@@ -360,13 +365,47 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	shadow.visible = is_on_floor()
 
+# Physics is the authoritative attack clock. Frame index 1 is the strike pose
+# in the existing three-pose clips (prep, strike, recovery); one-frame clips
+# safely fire on their only pose. Weighted frame durations are honored.
+func attack_clip(heavy: bool) -> StringName:
+	return &"heavy_attack" if heavy else &"light_attack"
+
+func attack_strike_frame(heavy: bool) -> int:
+	return mini(1,art.sprite_frames.get_frame_count(attack_clip(heavy))-1)
+
+func attack_duration(heavy: bool) -> float:
+	var key := attack_clip(heavy)
+	var frames := art.sprite_frames
+	var total := 0.0
+	for i in range(frames.get_frame_count(key)):
+		total += frames.get_frame_duration(key,i)
+	return maxf(0.46 if heavy else 0.30,total/maxf(0.01,frames.get_animation_speed(key)))
+
+func update_attack_pose() -> void:
+	var key := attack_clip(attack_heavy)
+	var frames := art.sprite_frames
+	var count := frames.get_frame_count(key)
+	var total := 0.0
+	for i in range(count):
+		total += frames.get_frame_duration(key,i)
+	var cursor := minf(attack_elapsed/attack_duration(attack_heavy),0.999999)*total
+	# Tiny epsilon avoids a one-tick delay at the exact 0.10s frame boundary.
+	cursor += 0.00001
+	for i in range(count):
+		var weight_of_frame := frames.get_frame_duration(key,i)
+		if cursor<weight_of_frame or i==count-1:
+			art.set_frame_and_progress(i,clampf(cursor/maxf(weight_of_frame,0.00001),0.0,1.0))
+			return
+		cursor -= weight_of_frame
+
 # Blink instantaneously; only the endpoint must be clear. It may cross an opponent.
 func shadow_step() -> void:
 	var origin := position
 	var distance := float(profile.get("blink_distance",0.0))
 	var shape := RectangleShape2D.new()
 	# A small inset avoids treating ordinary floor contact as an overlap.
-	shape.size = Vector2(34,90)
+	shape.size = Geometry.BODY_SIZE-Vector2(2,2)
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
 	query.collision_mask = 5
@@ -376,11 +415,11 @@ func shadow_step() -> void:
 		var amount := distance*float(16-i)/16.0
 		var candidate := origin+Vector2(facing*amount,0)
 		# Never move backwards or farther than the blink range to clamp an edge.
-		if candidate.x<stage_floor.x+20 or candidate.x>stage_floor.y-20:
+		if candidate.x<stage_floor.x+Geometry.BODY_SIZE.x*0.5+2 or candidate.x>stage_floor.y-Geometry.BODY_SIZE.x*0.5-2:
 			continue
-		if is_instance_valid(opponent) and opponent.active and absf(candidate.x-opponent.position.x)<38 and absf(candidate.y-opponent.position.y)<92:
+		if is_instance_valid(opponent) and opponent.active and Geometry.hurtbox(candidate).grow(1).intersects(Geometry.hurtbox(opponent.position)):
 			continue
-		query.transform = Transform2D(0.0,global_position+(candidate-origin)+Vector2(0,-46))
+		query.transform = Transform2D(0.0,global_position+(candidate-origin)+Geometry.BODY_CENTER)
 		if not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
 			continue
 		position = candidate
@@ -398,7 +437,7 @@ func shadow_step() -> void:
 	ghost.z_index = 4
 	get_parent().add_child(ghost)
 	var trail := Line2D.new()
-	trail.points = PackedVector2Array([origin+Vector2(0,-44),position+Vector2(0,-44)])
+	trail.points = PackedVector2Array([origin+Geometry.BODY_CENTER,position+Geometry.BODY_CENTER])
 	trail.width = 8
 	trail.default_color = Color(0.79,0.13,0.37,0.62)
 	trail.z_index = 3

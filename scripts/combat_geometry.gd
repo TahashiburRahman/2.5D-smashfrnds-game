@@ -1,0 +1,28 @@
+extends RefCounted
+## Logical stage coordinates; do not scale the CharacterBody2D transform itself.
+const FIGHTER_SCALE := 1.25
+const BODY_SIZE := Vector2(36,92)*FIGHTER_SCALE
+const BODY_CENTER := Vector2(0,-BODY_SIZE.y*0.5)
+const MUZZLE := Vector2(20,-48)*FIGHTER_SCALE
+const MELEE_REACH_SCALE := 1.15
+const REAR_TOLERANCE := 12.0
+
+static func hurtbox(feet: Vector2) -> Rect2:
+	return Rect2(feet+BODY_CENTER-BODY_SIZE*0.5,BODY_SIZE)
+
+static func melee_box(feet: Vector2,facing: int,move: Dictionary) -> Rect2:
+	# Reach values are center-to-center design distances. Subtract half the
+	# target width so its hurtbox overlap preserves that distance contract.
+	var reach := float(move["reach"])*MELEE_REACH_SCALE-BODY_SIZE.x*0.5
+	var half_height := maxf(1.0,float(move["vertical"])*FIGHTER_SCALE-BODY_SIZE.y*0.5)
+	var center := feet+BODY_CENTER
+	var x := center.x-REAR_TOLERANCE if facing>0 else center.x-reach
+	return Rect2(Vector2(x,center.y-half_height),Vector2(reach+REAR_TOLERANCE,half_height*2.0))
+
+static func melee_hits(feet: Vector2,facing: int,target_feet: Vector2,move: Dictionary) -> bool:
+	if (target_feet.x-feet.x)*facing < -REAR_TOLERANCE:
+		return false
+	return melee_box(feet,facing,move).intersects(hurtbox(target_feet),true)
+
+static func projectile_box(feet: Vector2,radius: float) -> Rect2:
+	return hurtbox(feet).grow(radius)

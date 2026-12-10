@@ -16,6 +16,7 @@ var cache: Dictionary = {}
 var sheet_paths: Dictionary = {}
 var fighter_visuals: Dictionary = {}
 var combat_profiles: Dictionary = {}
+const Geometry = preload("res://scripts/combat_geometry.gd")
 const LEGACY_DISPLAY_HEIGHT := 172.8
 const MAX_ATLAS_SIZE := 4096
 
@@ -77,7 +78,7 @@ func visual_settings(id: String) -> Dictionary:
 	var cell := Vector2(float(grid["cell_width"]),float(grid["cell_height"]))
 	var anchor := anchor_for(id)
 	var display_height := float(fighter_visuals.get(id,{}).get("display_cell_height",LEGACY_DISPLAY_HEIGHT))
-	return {"offset":cell*0.5-Vector2(float(anchor[0]),float(anchor[1])), "scale":Vector2.ONE*(display_height/cell.y)}
+	return {"offset":cell*0.5-Vector2(float(anchor[0]),float(anchor[1])), "scale":Vector2.ONE*(display_height/cell.y)*Geometry.FIGHTER_SCALE}
 
 func validate_visual(id: String) -> void:
 	var grid := grid_for(id)

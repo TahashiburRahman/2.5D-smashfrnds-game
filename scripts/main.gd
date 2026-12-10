@@ -4,6 +4,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Fighter = preload("res://scripts/fighter.gd")
 const Projectile = preload("res://scripts/projectile.gd")
 const ProjectileSystem = preload("res://scripts/projectile_system.gd")
+const Geometry = preload("res://scripts/combat_geometry.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("78e2ff")
@@ -245,6 +246,9 @@ func start_match() -> void:
 	debug_lines = Node2D.new()
 	debug_lines.z_index = 10
 	stage_root.add_child(debug_lines)
+	var combat_debug := preload("res://scripts/combat_debug.gd").new()
+	combat_debug.game = self
+	debug_lines.add_child(combat_debug)
 	create_platform(stage["floor"],false)
 	for ledge in stage["ledges"]:
 		create_platform(ledge,true)
@@ -420,8 +424,9 @@ func resolve_strike(attacker, heavy: bool) -> void:
 		area_flash(attacker.position,reach,Color(str(attacker.profile["tint"])))
 		if absf(dx)<=reach and absf(dy)<=float(move["vertical"]):
 			apply_combat_hit(attacker,target,move,heavy,1 if dx>=0 else -1)
-	elif dx*attacker.facing>=-12 and absf(dx)<=reach and absf(dy)<=float(move["vertical"]):
-		apply_combat_hit(attacker,target,move,heavy,attacker.facing)
+	elif Geometry.melee_hits(attacker.position,attacker.facing,target.position,move):
+		if ProjectileSystem.path_clear(attacker.position+Geometry.BODY_CENTER,target.position+Geometry.BODY_CENTER,0.0,projectile_platforms):
+			apply_combat_hit(attacker,target,move,heavy,attacker.facing)
 
 # At the light strike, redirect the nearest incoming shot in the palm's reach instead
 # of spawning a wind projectile. The regular contact sweep handles very late timing.
@@ -434,9 +439,9 @@ func try_gale_deflect(attacker) -> bool:
 		if not attacker.can_deflect(shot.direction,true):
 			continue
 		var gap: float = (shot.position.x-attacker.position.x)*attacker.facing
-		if gap<0 or gap>float(attacker.profile["deflect_range"]) or absf(shot.position.y-(attacker.position.y-46))>52:
+		if gap<0 or gap>float(attacker.profile["deflect_range"]) or absf(shot.position.y-(attacker.position.y+Geometry.BODY_CENTER.y))>Geometry.BODY_SIZE.y*0.5+shot.radius:
 			continue
-		if not ProjectileSystem.path_clear(shot.position,attacker.position+Vector2(0,-46),float(shot.radius),projectile_platforms):
+		if not ProjectileSystem.path_clear(shot.position,attacker.position+Geometry.BODY_CENTER,float(shot.radius),projectile_platforms):
 			continue
 		if gap<best:
 			nearest = shot
@@ -464,10 +469,10 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 		if not effect.is_empty():
 			var applied: bool = target.apply_status(effect,float(move.get("duration",0)),float(move.get("dot",0)))
 			if applied and effect in ["root","stun"]:
-				defense_flash(target.position+Vector2(0,-46),"BOUND!" if effect=="root" else "PARALYZED!")
+				defense_flash(target.position+Geometry.BODY_CENTER,"BOUND!" if effect=="root" else "PARALYZED!")
 		attacker.damage = maxf(0,float(attacker.damage)-float(attacker.profile.get("drain",0)))
-	impact(target.position+Vector2(0,-50),heavy)
-	damage_popup(target.position+Vector2(0,-92),target.damage-before,heavy)
+	impact(target.position+Geometry.BODY_CENTER,heavy)
+	damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,heavy)
 
 func area_flash(point: Vector2,reach: float,tint: Color) -> void:
 	var ring := Line2D.new()

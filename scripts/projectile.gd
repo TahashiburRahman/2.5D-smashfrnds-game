@@ -1,5 +1,6 @@
 extends Node2D
 ## Visual projectile; all swept movement and collisions are resolved together by ProjectileSystem.
+const Geometry = preload("res://scripts/combat_geometry.gd")
 var source
 var target
 var source_stock := 0
@@ -32,7 +33,7 @@ func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callabl
 	tint = Color(str(attacker.profile["tint"]))
 	speed = float(data["speed"])
 	distance_left = float(data["reach"])
-	position = attacker.position + Vector2(direction*20,-48)
+	position = attacker.position + Vector2(direction*Geometry.MUZZLE.x,Geometry.MUZZLE.y)
 	z_index = 18
 	hit_callback = callback
 	add_to_group("match_projectile")
