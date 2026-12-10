@@ -37,8 +37,17 @@ func _draw() -> void:
 				arc.append(Vector2(sin(elapsed*21+i*2.0+j*1.7)*28,-12.0-j*15.0))
 			draw_polyline(arc,Color(0.98,0.87,0.24,0.85),2.5,Graphics.antialias())
 	if fighter.statuses.has("freeze"):
-		draw_rect(Rect2(-25,-91,50,89),Color(0.41,0.81,1.0,0.20))
-		draw_rect(Rect2(-25,-91,50,89),Color(0.62,0.91,1.0,0.75),false,2)
+		if OS.has_feature("android"):
+			# Ice crystals communicate freeze without resembling collision debug geometry.
+			for side in [-1.0,1.0]:
+				for i in range(3):
+					var base := Vector2(side*(21.0+float(i%2)*6.0),-12.0-float(i)*28.0)
+					var shard := PackedVector2Array([base+Vector2(-5,7),base+Vector2(side*9,-3),base+Vector2(0,-17),base+Vector2(-side*6,-2)])
+					draw_colored_polygon(shard,Color(0.48,0.83,1.0,0.57))
+					draw_polyline(PackedVector2Array([shard[0],shard[1],shard[2],shard[3],shard[0]]),Color(0.74,0.95,1.0,0.88),1.5,true)
+		else:
+			draw_rect(Rect2(-25,-91,50,89),Color(0.41,0.81,1.0,0.20))
+			draw_rect(Rect2(-25,-91,50,89),Color(0.62,0.91,1.0,0.75),false,2)
 	if fighter.statuses.has("burn") or fighter.statuses.has("poison"):
 		var tint := Color("ff8736") if fighter.statuses.has("burn") else Color("a2e65b")
 		for i in range(Graphics.detail_count(4)):
