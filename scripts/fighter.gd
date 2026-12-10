@@ -41,6 +41,8 @@ var profile: Dictionary = {}
 var fighter_id := ""
 var statuses = StatusEffects.new()
 var status_label: Label
+var reflect_left := 0.0
+var reflect_cd := 0.0
 
 func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float, visual: Dictionary) -> void:
 	fighter_name = data["name"]
@@ -145,6 +147,17 @@ func bot_controls() -> float:
 		elif dy < -70 and jumps > 0:
 			bot_jump = true
 	bot_guard = opponent.attack_left > 0 and absf(dx) < 100 and not (bot_light or bot_heavy)
+	if profile.has("reflect_window") and reflect_cd<=0 and attack_left<=0 and stun<=0:
+		for shot in get_tree().get_nodes_in_group("match_projectile"):
+			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self or shot.reflected:
+				continue
+			var gap: float = (position.x-shot.position.x)*shot.direction
+			if gap>=0 and gap<=float(shot.speed)*0.15+24 and absf(shot.position.y-(position.y-46))<=52:
+				facing = -shot.direction
+				bot_guard = true
+				bot_light = false
+				bot_heavy = false
+				break
 	if bot_light or bot_heavy or bot_guard:
 		return 0.0
 	if preferred > 0 and absf(dx)<preferred*0.62:
@@ -155,6 +168,9 @@ func _physics_process(delta: float) -> void:
 	if not active:
 		return
 	damage += statuses.tick(delta)
+	reflect_left = maxf(0.0,reflect_left-delta)
+	reflect_cd = maxf(0.0,reflect_cd-delta)
+	var was_guarding := guard
 	status_label.text = statuses.label_text()
 	invuln = maxf(0,invuln-delta)
 	stun = maxf(0,stun-delta)
@@ -266,6 +282,20 @@ func _physics_process(delta: float) -> void:
 				clip(&"run")
 			else:
 				clip(&"idle")
+	if guard and not was_guarding and profile.has("reflect_window") and reflect_cd<=0:
+		reflect_left = float(profile["reflect_window"])
+		reflect_cd = float(profile["reflect_cooldown"])
+	if not guard:
+		reflect_left = 0.0
+	if profile.has("reflect_window"):
+		shield.color = Color(0.82,0.94,1.0,0.65) if reflect_left>0 else Color(0.47,0.79,1.0,0.27)
+		if status_label.text.is_empty():
+			if guard and reflect_left>0:
+				status_label.text = "REFLECT"
+			elif guard:
+				status_label.text = "GUARD"
+			elif reflect_cd<=0:
+				status_label.text = "PARRY READY"
 	art.flip_h = facing < 0
 	shield.visible = guard
 	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
@@ -321,6 +351,16 @@ func shadow_step() -> void:
 	tween.chain().tween_callback(trail.queue_free)
 	tween.tween_callback(ghost.queue_free)
 
+func can_reflect(direction: int) -> bool:
+	return active and guard and facing == -direction and reflect_left>0 and not statuses.locked() and invuln<=0
+
+func consume_reflect() -> void:
+	reflect_left = 0.0
+
+func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
+	var resist: Dictionary = profile.get("status_resist",{})
+	return statuses.apply(kind,duration*float(resist.get(kind,1.0)),dot)
+
 func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
 	if not active or invuln > 0:
 		return false
@@ -332,6 +372,9 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 		power *= float(profile["ground_resist"])
 	if blocked:
 		power *= 0.30
+	elif is_on_floor() and attack_left>0 and attack_heavy and not attack_fired:
+		# Titan's grounded heavy windup reduces knockback, not incoming damage.
+		power *= float(profile.get("heavy_armor",1.0))
 	velocity = Vector2(direction*power,-power*0.47)
 	stun = 0.13 if blocked else clampf(0.21+damage*0.0015,0.21,0.65)
 	attack_left = 0
@@ -339,11 +382,14 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	jump_buffer = 0
 	coyote = 0
 	guard = false
+	reflect_left = 0.0
 	invuln = 0.11
 	art.play(&"hit")
 	return true
 
 func lose_stock() -> void:
+	reflect_left = 0.0
+	reflect_cd = 0.0
 	statuses.clear()
 	status_label.text = ""
 	stocks -= 1

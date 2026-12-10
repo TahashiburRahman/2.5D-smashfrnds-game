@@ -14,7 +14,7 @@ static func entry_time(x: float,dx: float,lo: float,hi: float) -> float:
 		return INF
 	return maxf(0.0,first)
 
-static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable) -> void:
+static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,on_reflect: Callable) -> void:
 	var shots: Array = []
 	var travel: Array[float] = []
 	for shot in stage.get_tree().get_nodes_in_group("match_projectile"):
@@ -56,10 +56,12 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable)
 				return a["i"]<b["i"]
 			return a["kind"]<b["kind"]
 		return a["t"]<b["t"])
+	# A redirected shot gets a new sweep next tick, never stale contacts from this snapshot.
+	var redirected: Dictionary = {}
 	for event in events:
 		var i: int = event["i"]
 		var a = shots[i]
-		if not a.valid_shot():
+		if redirected.has(i) or not a.valid_shot():
 			continue
 		var point: Vector2 = a.position+Vector2(travel[i]*float(event["t"]),0)
 		match int(event["kind"]):
@@ -69,7 +71,7 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable)
 			1:
 				var j: int = event["j"]
 				var b = shots[j]
-				if not b.valid_shot():
+				if redirected.has(j) or not b.valid_shot():
 					continue
 				var other: Vector2 = b.position+Vector2(travel[j]*float(event["t"]),0)
 				on_clash.call((point+other)*0.5,a.tint.lerp(b.tint,0.5),true)
@@ -83,10 +85,18 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable)
 					a.retire()
 					b.weaken()
 			2:
-				a.retire()
-				a.hit_callback.call(a.source,a.target,a.move,a.heavy,a.direction)
+				if not a.reflected and a.target.can_reflect(a.direction):
+					a.target.consume_reflect()
+					a.reflect_at(point)
+					redirected[i] = true
+					on_reflect.call(point)
+				else:
+					a.retire()
+					a.hit_callback.call(a.source,a.target,a.move,a.heavy,a.direction)
 	for i in range(shots.size()):
 		var shot = shots[i]
+		if redirected.has(i):
+			continue
 		if shot.valid_shot():
 			shot.advance(absf(travel[i]),delta)
 		elif shot.live:

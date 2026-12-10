@@ -154,6 +154,7 @@ func run(game) -> int:
 		check(game.finish_banner==null and is_instance_valid(game.overlay),"FINISH transitions to results")
 	await test_signature_combat(game)
 	await test_clashes_and_blink(game)
+	await test_paladin_reflect(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -339,5 +340,74 @@ func test_clashes_and_blink(game) -> void:
 	await ticks(game,2)
 	Input.action_release("p1_dodge")
 	check(a.position.x>400 and absf(a.position.x-b.position.x)>=38,"blink searches for clear landing instead of overlapping opponent")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_paladin_reflect(game) -> void:
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"aegis"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 360
+	b.position.x = 650
+	a.facing = 1
+	b.facing = -1
+	game.resolve_strike(a,false)
+	await ticks(game,17)
+	Input.action_press("p2_block")
+	await ticks(game,8)
+	var shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(b.damage==0.0 and b.reflect_cd>0 and b.reflect_left<=0,"Aegis timed guard reflects without damage")
+	check(shots.size()==1,"reflected projectile survives")
+	if shots.size()==1:
+		check(shots[0].reflected and shots[0].source==b and shots[0].target==a and shots[0].direction==-1,"reflection reverses direction and transfers ownership")
+	await ticks(game,35)
+	check(is_equal_approx(float(a.damage),5.6) and b.damage==0.0,"reflected arrow hits original shooter at 80 percent damage")
+	Input.action_release("p2_block")
+	await ticks(game,2)
+	# Holding guard early is not a permanent reflector.
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 360
+	b.position.x = 650
+	a.facing = 1
+	b.facing = -1
+	Input.action_press("p2_block")
+	await ticks(game,18)
+	check(b.reflect_left<=0 and b.guard,"parry expires while held guard remains")
+	game.resolve_strike(a,false)
+	await ticks(game,38)
+	check(a.damage==0.0 and b.damage>0.0 and b.damage<2.0,"late projectile is normally blocked rather than reflected")
+	Input.action_release("p2_block")
+	await ticks(game,2)
+	# Guard facing away cannot parry a shot.
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 360
+	b.position.x = 650
+	a.facing = 1
+	b.facing = 1
+	game.resolve_strike(a,false)
+	await ticks(game,17)
+	Input.action_press("p2_block")
+	await ticks(game,10)
+	check(b.damage>5.0 and a.damage==0.0,"rear projectile bypasses reflector")
+	Input.action_release("p2_block")
+	await ticks(game,2)
+	b.lose_stock()
+	check(b.reflect_left==0.0 and b.reflect_cd==0.0,"respawn clears parry state")
+	# Distinct defensive affinities shorten matching status effects only.
+	for spec in [["blaze","burn",0.5],["frost","slow",0.6],["nyx","poison",0.5],["thorn","root",0.6],["volt","stun",0.7]]:
+		game.selection = [1,roster_index(game,str(spec[0])),roster_index(game,"dune"),0]
+		game.start_match()
+		await ticks(game,2)
+		a = game.fighters[0]
+		a.apply_status(str(spec[1]),0.8,2.0)
+		check(is_equal_approx(float(a.statuses.effects[spec[1]]["left"]),0.8*float(spec[2])),str(spec[0])+" unique status resistance")
 	game.show_menu()
 	await ticks(game,2)

@@ -1,4 +1,4 @@
-# Signature combat — prototype 2
+# Signature combat — prototype 3
 
 This is an independent source-code upgrade for the HD development branch. It works with both legacy and replacement atlases. No new artwork, version change, release, or main promotion. All ten generated atlases are prepared in the separately supplied beta integration ZIP; GitHub binary installation remains a separate task. Older documentation referring to only six generated sheets is historical. Local uncommitted artwork and docs must be preserved.
 
@@ -27,3 +27,11 @@ New runtime probe checks projectile travel, pause, expiry, respawn, hit/status/b
 
 ## Prototype 2 tests
 Added ranged tests for Meilin, equal-strength clashes, heavy/light survivor damage, ledge blocking, unobstructed shot, actual dodge input for Shade, cooldown, stage edge and opponent landing clearance. Manual feedback still required for timing, visual quality and balancing on the owner's hardware. No atlas or release changes in this commit.
+
+## Prototype 3 — Paladin parry and defensive identities
+
+Aegis's Radiant Reflection uses the existing H/L guard. Raise the shield just before a frontal projectile arrives: a 0.22-second active window, 1.20-second cooldown starting when raised, and one successful reflection per window. Holding guard after the window still blocks normally. Reflected shots reverse direction, change ownership, retain their attack/status type and remaining clash strength, restart their original travel budget, and deal 80% of their current damage. Each shot can reflect only once; no endless ping-pong. A parry consumes its window and does not deal chip damage or grant healing. It does not reflect melee or area attacks, or attacks from behind. Aegis CPU attempts a timed guard for incoming shots. PARRY READY, REFLECT and REFLECT! visual cues use existing procedural effects.
+
+Other defensive distinctions: Blaze burn duration x0.5; Frost slow duration x0.6; Nyx poison duration x0.5; Thorn root duration x0.6; Volt stun duration x0.7. Titan has 35% less incoming knockback during grounded heavy windup, but still takes damage and can be interrupted. Dune remains the long-range archer, Meilin the aerial wind fighter, Shade the blinking life-drain mage. Dune and Frost outgoing attack balance unchanged. These are provisional tuning values, not final balance. No additional images, inputs or asset changes.
+
+Runtime tests cover timed guard reflection, ownership transfer, returned damage, expired guard, rear hits, respawn and matching status resistance. Manual acceptance remains open.

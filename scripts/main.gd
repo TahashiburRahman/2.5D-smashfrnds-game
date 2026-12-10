@@ -431,7 +431,7 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 	if not blocked:
 		var effect := str(move.get("effect",""))
 		if not effect.is_empty():
-			target.statuses.apply(effect,float(move.get("duration",0)),float(move.get("dot",0)))
+			target.apply_status(effect,float(move.get("duration",0)),float(move.get("dot",0)))
 		attacker.damage = maxf(0,float(attacker.damage)-float(attacker.profile.get("drain",0)))
 	impact(target.position+Vector2(0,-50),heavy)
 	damage_popup(target.position+Vector2(0,-92),target.damage-before,heavy)
@@ -484,7 +484,19 @@ func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	if running and not paused and not ended and is_instance_valid(stage_root):
-		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash)
+		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash,reflect_flash)
+
+func reflect_flash(point: Vector2) -> void:
+	projectile_flash(point,Color("d6eeff"),false)
+	var label := make_label("REFLECT!",18)
+	label.add_theme_color_override("font_color",Color("e4f6ff"))
+	label.position = point+Vector2(-43,-47)
+	label.z_index = 23
+	stage_root.add_child(label)
+	var fade := label.create_tween().set_parallel(true)
+	fade.tween_property(label,"position:y",label.position.y-16,0.45)
+	fade.tween_property(label,"modulate:a",0.0,0.45)
+	fade.chain().tween_callback(label.queue_free)
 
 func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
 	var flash := Polygon2D.new()

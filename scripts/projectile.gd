@@ -13,6 +13,7 @@ var speed := 0.0
 var hit_callback: Callable
 var age := 0.0
 var live := true
+var reflected := false
 var strength := 1
 var radius := 9.0
 
@@ -41,6 +42,21 @@ func retire() -> void:
 	live = false
 	hide()
 	queue_free()
+
+# A parry redirects ownership as well as velocity. One reflection per shot.
+func reflect_at(point: Vector2) -> void:
+	var reflector = target
+	target = source
+	source = reflector
+	source_stock = source.stocks
+	target_stock = target.stocks
+	direction = -direction
+	reflected = true
+	move["damage"] = float(move["damage"])*float(source.profile["reflect_damage"])
+	distance_left = float(move["reach"])
+	position = point+Vector2(direction*2,0)
+	tint = tint.lerp(Color("d6eeff"),0.4)
+	queue_redraw()
 
 func weaken() -> void:
 	strength = 1
