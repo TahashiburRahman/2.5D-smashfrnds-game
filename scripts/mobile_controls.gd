@@ -1,5 +1,5 @@
 extends Node2D
-## Android-only action overlay. No combat logic lives here.
+## Shared handheld action overlay. No combat logic lives here.
 const BUTTONS := [
 	{"action":"p1_left","label":"<","center":Vector2(86,512),"radius":64.0},
 	{"action":"p1_right","label":">","center":Vector2(250,512),"radius":64.0},
@@ -21,15 +21,20 @@ var size_index := 1
 var opacity_index := 1
 var mirrored := false
 var layout_view := BASE_VIEW
+var layout_safe_area := Rect2(Vector2.ZERO,BASE_VIEW)
 # Positions are normalized to the viewport, in right-handed orientation.
 var custom_positions: Dictionary = {}
 var editing := false
 var drag_fingers: Dictionary = {}
 var drag_offsets: Dictionary = {}
 
-func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_handed: bool, positions: Dictionary = {}) -> void:
+func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_handed: bool, positions: Dictionary = {}, safe_area: Rect2 = Rect2()) -> void:
 	release_all()
 	layout_view = view_size
+	var visible := Rect2(Vector2.ZERO,view_size)
+	layout_safe_area = visible.intersection(safe_area) if safe_area.has_area() else visible
+	if not layout_safe_area.has_area():
+		layout_safe_area = visible
 	size_index = clampi(size_choice,0,SIZES.size()-1)
 	opacity_index = clampi(opacity_choice,0,OPACITIES.size()-1)
 	mirrored = left_handed
@@ -59,8 +64,8 @@ func default_center(button: Dictionary) -> Vector2:
 func keep_inside(center: Vector2, radius: float) -> Vector2:
 	var origin := (BASE_VIEW-layout_view)*0.5
 	var inset := Vector2.ONE*(radius+EDGE_PAD)
-	var hi := origin+layout_view-inset
-	var lo := origin+inset
+	var hi := origin+layout_safe_area.end-inset
+	var lo := origin+layout_safe_area.position+inset
 	lo.y = maxf(lo.y,LAYOUT_TOP+radius)
 	return center.clamp(lo,hi.max(lo))
 

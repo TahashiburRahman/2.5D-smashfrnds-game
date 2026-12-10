@@ -8,6 +8,7 @@ const Geometry = preload("res://scripts/combat_geometry.gd")
 const Graphics = preload("res://scripts/graphics_quality.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const MobileControls = preload("res://scripts/mobile_controls.gd")
+const MobilePlatform = preload("res://scripts/mobile_platform.gd")
 const LanGame = preload("res://scripts/network/lan_game.gd")
 var lan: RefCounted
 const VIEW := Vector2(1280,720)
@@ -77,7 +78,12 @@ var quality_option: OptionButton
 var graphics_config := ConfigFile.new()
 const GRAPHICS_PATH := "user://graphics.cfg"
 
+const ArcadeNightMenu = preload("res://scripts/arcade_night_menu.gd")
+var arcade: ArcadeNightMenu
+
 func _ready() -> void:
+	if "--smashfrnds-arcade-night" in OS.get_cmdline_user_args() and not OS.has_feature("mobile"):
+		arcade = ArcadeNightMenu.new(self)
 	if OS.has_feature("lan_preview") or "--smashfrnds-lan-preview" in OS.get_cmdline_user_args():
 		lan = LanGame.new(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -85,7 +91,7 @@ func _ready() -> void:
 	load_graphics_settings()
 	ui = CanvasLayer.new()
 	add_child(ui)
-	if OS.has_feature("android"):
+	if uses_touch_ui():
 		get_tree().debug_collisions_hint = false
 		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		var backdrop_layer := CanvasLayer.new()
@@ -125,8 +131,14 @@ func _ready() -> void:
 		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
 			get_tree().quit(1)
 
+func runtime_platform() -> String:
+	return OS.get_name()
+
+func uses_touch_ui() -> bool:
+	return MobilePlatform.uses_touch_ui(runtime_platform())
+
 func update_mobile_layout() -> void:
-	if not OS.has_feature("android"):
+	if not uses_touch_ui():
 		return
 	var visible_size := get_viewport().get_visible_rect().size
 	var offset := (visible_size-VIEW)*0.5
@@ -135,7 +147,11 @@ func update_mobile_layout() -> void:
 	if is_instance_valid(mobile_backdrop):
 		mobile_backdrop.size = visible_size
 	if is_instance_valid(mobile_controls):
-		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,mobile_positions if not mobile_controls.editing else mobile_controls.custom_positions)
+		var safe_area := Rect2(Vector2.ZERO,visible_size)
+		if runtime_platform() == "iOS":
+			safe_area = MobilePlatform.safe_area_in_viewport(visible_size,DisplayServer.screen_get_size(),DisplayServer.get_display_safe_area())
+		var positions := mobile_controls.custom_positions if mobile_controls.editing else mobile_positions
+		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,positions,safe_area)
 
 func load_mobile_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -386,6 +402,8 @@ func clear_match() -> void:
 	guide_right = null
 
 func show_menu() -> void:
+	if arcade:
+		arcade.exit_to_main()
 	if lan:
 		lan.clear_connection()
 	clear_match()
@@ -429,7 +447,7 @@ func show_menu() -> void:
 	# Match setup: consistent label/control alignment and stage preview.
 	var setup := panel(shell,Rect2(811,118,385,425),Color("192128"))
 	muted_at(setup,"MATCH SETTINGS",Vector2(16,12),14)
-	if OS.has_feature("android"):
+	if uses_touch_ui():
 		selection[0] = 0
 		mode = option_at(setup,Rect2(16,36,353,36),["Player vs CPU"],0)
 	else:
@@ -449,7 +467,7 @@ func show_menu() -> void:
 	pickmap.item_selected.connect(refresh_previews)
 	refresh_previews(0)
 	muted_at(shell,"100 HP   /   3 MINUTES   /   FALLS COST 25 HP",Vector2(24,555),15)
-	if OS.has_feature("android"):
+	if uses_touch_ui():
 		muted_at(shell,"TOUCH CONTROLS  /  OFFLINE CPU BATTLES",Vector2(24,579),14)
 	else:
 		muted_at(shell,"P1  A/D  W/S  F/G/H/R      P2  ARROWS  J/K/L/U",Vector2(24,579),14)
@@ -459,11 +477,14 @@ func show_menu() -> void:
 	cpu_difficulty_option.item_selected.connect(func(index: int): cpu_difficulty = index)
 	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = index != 0)
 	button_at(shell,"FIGHT",Rect2(811,559,267,55),start_selected)
-	button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
+	if runtime_platform() != "iOS":
+		button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
 	if lan:
 		lan.add_menu_button(shell)
+	if arcade:
+		arcade.add_menu_button(shell)
 	rule(shell,Rect2(24,629,1172,1),Color("414a50"))
-	if OS.has_feature("android"):
+	if uses_touch_ui():
 		muted_at(shell,"Pause to customize controls. Wi-Fi / online 1v1 are in development.",Vector2(24,640),13)
 	else:
 		muted_at(shell,"P  Controls       ESC  Pause       F3  Collision       F4  FPS",Vector2(24,640),13)
@@ -634,7 +655,7 @@ func create_hud(stage_name: String) -> void:
 	var name_label := text_at(center,stage_name,Vector2(0,43),18)
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if OS.has_feature("android"):
+	if uses_touch_ui():
 		mobile_controls = MobileControls.new()
 		hud.add_child(mobile_controls)
 		update_mobile_layout()
@@ -965,7 +986,7 @@ func _process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("match_pause"):
 		toggle_pause()
-	if not OS.has_feature("android") and Input.is_action_just_pressed("debug_platforms"):
+	if not uses_touch_ui() and Input.is_action_just_pressed("debug_platforms"):
 		stage_debug = not stage_debug
 		debug_lines.visible = stage_debug
 	if paused or (lan and lan.is_guest_match()):
@@ -1012,13 +1033,16 @@ func toggle_pause() -> void:
 	get_tree().paused = paused
 	if paused:
 		overlay = screen()
-		var pause_rect := Rect2(420,113,440,494) if OS.has_feature("android") else Rect2(420,206,440,300)
+		var pause_rect := Rect2(420,113,440,494) if uses_touch_ui() else Rect2(420,206,440,300)
 		var p := panel(overlay,pause_rect,Color(0.035,0.06,0.11,0.98))
 		text_at(p,"MATCH PAUSED",Vector2(50,28),34)
 		button_at(p,"RESUME",Rect2(36,98,368,48),toggle_pause)
-		button_at(p,"RESTART",Rect2(36,156,368,48),request_match)
-		button_at(p,"MAIN MENU",Rect2(36,214,368,48),show_menu)
-		if OS.has_feature("android"):
+		if arcade and arcade.match_ticket > 0:
+			button_at(p,"LEAVE BRACKET MATCH",Rect2(36,156,368,48),arcade.leave_pair)
+		else:
+			button_at(p,"RESTART",Rect2(36,156,368,48),request_match)
+			button_at(p,"MAIN MENU",Rect2(36,214,368,48),show_menu)
+		if uses_touch_ui():
 			mobile_size_button = button_at(p,"",Rect2(36,272,368,44),change_mobile_setting.bind("size"))
 			mobile_opacity_button = button_at(p,"",Rect2(36,324,368,44),change_mobile_setting.bind("opacity"))
 			mobile_hand_button = button_at(p,"",Rect2(36,376,368,44),change_mobile_setting.bind("hand"))
@@ -1094,6 +1118,8 @@ func finish_match(authority_winner: int = -2) -> void:
 	banner.hide()
 	banner.queue_free()
 	finish_banner = null
+	if arcade and arcade.show_result(winner):
+		return
 	overlay = screen()
 	var p := panel(overlay,Rect2(350,150,580,410),Color(0.035,0.06,0.11,0.98))
 	text_at(p,"MATCH COMPLETE",Vector2(35,24),30)

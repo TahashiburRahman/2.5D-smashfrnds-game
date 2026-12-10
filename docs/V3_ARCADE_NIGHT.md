@@ -1,6 +1,6 @@
 # SmashFrnds V3 concept: Arcade Night
 
-**Status:** prototype logic plus proposal, not a playable V3 or release. This branch starts from the V2 preview source; confirm the final stable V2 revision before implementing anything on top of it.
+**Status:** playable opt-in local prototype, not a V3 release. This branch starts from the V2 preview source; confirm the final stable V2 revision before implementing anything on top of it.
 
 ## What someone should see in five minutes
 
@@ -25,4 +25,4 @@ From a fresh launch a new player can find the practice drill and start an offlin
 
 ## Prototype checkpoint
 
-`scripts/arcade_bracket.gd` now holds four-player registration, two semifinals and a final, draw replay, leave/retry, restart, and reset without accepting stale match results. `tests/arcade_bracket_probe.gd` passed 22 Godot 4.3 headless checks. There is no player-facing bracket UI yet. Next connect the first menu and local match result to this module, then run a full real playthrough and capture it. This branch is separate from V2.
+`scripts/arcade_bracket.gd` now holds four-player registration, two semifinals and a final, draw replay, leave/retry, restart, and reset without accepting stale match results. `tests/arcade_bracket_probe.gd` passed 22 Godot 4.3 headless checks. The opt-in local menu connects this module to the existing fighter selector and match result. Desktop demo: `godot --path . -- --smashfrnds-arcade-night`. Start from the Arcade Night button; both semifinals and final use the same local controls. Godot 4.3 passed 22 bracket checks, 20 full flow checks (including draw/leave/rematch), 29 simulated iPhone touch checks, 54 mobile checks and 610 gameplay checks. No native iPhone export or physical playtest has been performed. Next capture a complete desktop playthrough and follow [the iPhone plan](IOS_V3_PLAN.md). See [open source references and clean-checkout proof](OPEN_SOURCE_REFERENCES.md). This branch is separate from V2.

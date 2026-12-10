@@ -1,0 +1,9 @@
+# Public reference implementations and reproducible verification
+
+- [Godot 4.3 high-level multiplayer](https://docs.godotengine.org/en/4.3/tutorials/networking/high_level_multiplayer.html) and the [Godot multiplayer demos](https://github.com/godotengine/godot-demo-projects) are references for peer life cycles, disconnect handling and separating lobby from match state. Keep SmashFrnds' testable host authority and same-network preview; don't import a demo or expose the game to the Internet.
+- [Snopek's rollback addon](https://gitlab.com/snopek-games/godot-rollback-netcode) is a future architecture reference for prediction, reconciliation and reproducible input traces, not part of V2/V3. Before evaluating rollback, serialize controlled game state and prove reproducible playback against known traces. Do not swap transport during release testing.
+- [PlatformFighterGodot](https://github.com/L4igi/PlatformFighterGodot) is a public genre reference, not included in this codebase. Compare what a first-time player can learn about movement and one-way platforms rather than copying graphics or move code. Verify file-specific licenses before any future reuse; none of these projects supplied code or art to this branch.
+
+## Code-only proof of work
+
+An isolated fresh checkout of V2 `d18d70f4435365d536b48c69700038152506d6ad` ran without `AGENTS.md`, `SKILLS.md` or `.agents/` present. Exact Godot 4.3 imported the project and passed the 23 PNG asset checks, 610 gameplay checks, 37 LAN session checks and 24 two-process playable match checks. The real repository handoff stays intact. Commands: `python tests/check_assets.py`, `godot --headless --path . --editor --import`, `godot --headless --path . --fixed-fps 60 --script tests/smoke_test.gd`, and `python tests/run_lan_two_process.py --godot /path/to/godot`. No assistant conversation or external dependency is needed to run these probes after Godot is installed.
