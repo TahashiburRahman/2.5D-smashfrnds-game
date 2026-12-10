@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="380">
+</p>
+
 # SmashFrnds v1.5.0
 
 **Stable release — December 10, 2026.** [Release notes](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Passing release CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898)
@@ -56,7 +60,7 @@ Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c28
 
 ## Development and validation
 
-Open `project.godot` with Godot 4.3 or later (Compatibility renderer). Run `python tests/check_assets.py` and `python tests/check_release_ready.py`. Run the Godot headless smoke probe and graphical tests before changing gameplay or artwork. See [current checkpoint](docs/CURRENT_STATE.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
+Open `project.godot` with Godot 4.3 or later (Compatibility renderer). The custom Blaze and Meilin logo is configured for the project window and both desktop export presets. When exporting Windows with Godot 4.3, configure the [rcedit](https://github.com/electron/rcedit/releases) executable under Editor Settings → Export → Windows before building; the older Windows CI recipes may need this setup as well. Run `python tests/check_assets.py` and `python tests/check_release_ready.py`. Run the Godot headless smoke probe and graphical tests before changing gameplay or artwork. See [current checkpoint](docs/CURRENT_STATE.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
 
 Only `main` and `develop/v0.1.1-hd-visuals` remain. Main is the stable baseline; development is available for future work. A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
 
