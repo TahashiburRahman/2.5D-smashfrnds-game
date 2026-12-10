@@ -1,0 +1,227 @@
+{
+  "aegis": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 128,
+    "sha256": "97f4916fd1571bc5207458d57bc1dca4a85605e3dcb834137afdb768e1deab3a",
+    "source_sha256": "6390f80d29308994910f1296182154cadf93b72643ece140db6a6b61764ab397",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "blaze": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 172,
+    "sha256": "a178bac1a44bd7f282a7d6eb4b98b054fa75a910facf54afba8b2a2a9c7486f3",
+    "source_sha256": "62fcce5fd8bc7b4c711e59d77abee5b867c0940ab263d084d6785c0eb63817b7",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "dune": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [
+      1,
+      11,
+      13
+    ],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 1210,
+    "sha256": "1de06d3dbb115f91fe6ac9c98fe2dab91f2fa4b1d26e8277478b6b4a15269250",
+    "source_sha256": "c084951bae9ebe6957d6017374bce5e509b94953bef143b8694211fcd4b5bba6",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "frost": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [
+      5,
+      9,
+      13
+    ],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 861,
+    "sha256": "56bc7bf33c83d28d7fd67f798d246a2ec35f11ad2e05404a90cff7611159e0b1",
+    "source_sha256": "6e91d646882bdb2c5f0f91ae9b62258c66186775c8836050aa4f884bfab739a9",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "meilin": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [
+      11,
+      13
+    ],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 573,
+    "sha256": "7d314e1ca57e530513ce0ca14b0871498f0a3a606ab675902a2aca3376a5c888",
+    "source_sha256": "a452d029cd440ac1abbe3196be5e2b050b4ea2b985034e102e14ce1d6b5e87a9",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "nyx": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [
+      13
+    ],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 289,
+    "sha256": "edcf7a07eba7e7b11370f2b0fa81af019f66349ebba2161e7a484869d5de2588",
+    "source_sha256": "fe49897e81a6bca395fc7d33303da61c6954839b80f0cc487e4ccdc53af741df",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "shade": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Detached alpha fragments removed, one-pixel borders cleared; 6px upward ground alignment.",
+    "removed_isolated_alpha_pixels": 394,
+    "sha256": "09c8097000b5b1344d93239a8948af08e86cc8750f86a05bbd3177daf3b2cfdd",
+    "source_sha256": "bec0cc7cda27175353037b53abacafbf907f3dea980a24a2fcd826c4a3845b4c",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "thorn": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Detached alpha fragments removed, one-pixel borders cleared; 6px upward ground alignment.",
+    "removed_isolated_alpha_pixels": 744,
+    "sha256": "8871cb7af69d47f024ddf5bf61f7df7c730673daeba47b6af8fc20a1ea38d92d",
+    "source_sha256": "35b0c67ab8803c39312feb432c26be9e60a89a48ae462690eeb10a48fb6a39a9",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "titan": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [
+      0,
+      1,
+      4,
+      6,
+      10,
+      11,
+      13,
+      15
+    ],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 150.0,
+    "processing": "Uniform 87.5% per-pose padding, foot baseline aligned; slightly reduced logical height to retain heavyweight proportions without oversized sprite.",
+    "removed_isolated_alpha_pixels": 1066,
+    "sha256": "6f0378eae0b8ad5084f48a56f0eab1ad3438be1fc26f9ece1a21f7c5ead7c1ae",
+    "source_sha256": "27b257c4bb0c969dbe7b08a42c41deeb9d0803bd604199df6bc995f4d228cf26",
+    "source_size": [
+      1024,
+      1024
+    ]
+  },
+  "volt": {
+    "anchor_px": [
+      128,
+      224
+    ],
+    "border_effect_frames": [
+      9,
+      11
+    ],
+    "cell_size": [
+      256,
+      256
+    ],
+    "display_cell_height": 172.8,
+    "processing": "Detached alpha fragments removed and one-pixel borders cleared. Existing source effects near cell edges may remain truncated.",
+    "removed_isolated_alpha_pixels": 536,
+    "sha256": "774f226ea7429a2bd15a4e88343fc219cf9ecb6b4cc43ee2752921c6b8ef71aa",
+    "source_sha256": "933027269962dcd3efcb2137837aa91a783a43db1234fa35b6a3ae1dd971de68",
+    "source_size": [
+      1024,
+      1024
+    ]
+  }
+}
