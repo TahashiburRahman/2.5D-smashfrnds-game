@@ -2,17 +2,17 @@
   <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="380">
 </p>
 
-# SmashFrnds v1.5.0
+# SmashFrnds
 
-**Stable release — December 10, 2026.** [Release notes](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Passing release CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898)
+**Previously published build: v1.5.0 (December 10, 2026).** [Release notes](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Passing release CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898)
 
-An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three arenas, local two-player combat and a single-player CPU opponent. Fight with signature abilities, build damage percentage and knock opponents out of the arena.
+An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three arenas, local two-player combat and a single-player CPU opponent. Fight with signature abilities in local offline matches. The current source uses health-only combat.
 
-## Development branch notice
+## Source and downloads
 
-This branch is testing health-only combat (100 HP, zero-HP knockout, 25 HP fall penalty), Android controls and future multiplayer. The published v1.5.0 downloads and historical screenshots below still use the original rules. Do not distribute development artifacts as stable releases. See [current checkpoint](docs/ANDROID_CHECKPOINT.md).
+Current source uses 100 HP, a knockout at zero HP, and a 25 HP fall penalty. At timeout the higher HP wins; equal HP is a draw. Local play and CPU matches are available; Wi-Fi and online play are not ready. The historical v1.5.0 downloads and screenshots below still use the original stock rules. For current test builds see the [development checkpoint](docs/ANDROID_CHECKPOINT.md).
 
-## Download SmashFrnds
+## Historical v1.5.0 downloads
 
 <!-- downloads:start -->
 | Download | Platform | Availability |
@@ -39,7 +39,7 @@ Actual viewport captures; the loading-screen illustration is promotional artwork
 
 - Ten HD RGBA character animation atlases, ten matching portraits and three arena backgrounds.
 - Signature combat, directional blocking, status effects, projectile clashes, deflection and reflection.
-- Three stocks, three-minute matches, local versus and CPU opponent.
+- Health-only three-minute matches, local versus and CPU opponent in current source.
 - Physics-synchronized attack poses, shared collision geometry, and 1.25× character scale.
 - Redesigned character selection, cinematic loading banner, and Performance / Balanced / High graphics presets.
 - F3 collision diagnostics and F4 FPS display.
@@ -56,7 +56,7 @@ Actual viewport captures; the loading-screen illustration is promotional artwork
 | Block | H | L |
 | Dodge / signature movement | R | U |
 
-P toggles controls, Esc pauses, F3 displays collision geometry, F4 displays FPS. The resilience meter is visual only: knockouts depend on stocks and ring-outs.
+P toggles controls, Esc pauses, F3 displays collision geometry, F4 displays FPS. In current source, the health bar drives knockouts. The old v1.5.0 binaries instead use stocks and ring-outs.
 
 ## Verified release quality
 
@@ -66,7 +66,7 @@ Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c28
 
 Open `project.godot` with Godot 4.3 or later (Compatibility renderer). The custom Blaze and Meilin logo is configured for the project window and both desktop export presets. When exporting Windows with Godot 4.3, configure the [rcedit](https://github.com/electron/rcedit/releases) executable under Editor Settings → Export → Windows before building; the older Windows CI recipes may need this setup as well. Run `python tests/check_assets.py` and `python tests/check_release_ready.py`. Run the Godot headless smoke probe and graphical tests before changing gameplay or artwork. See [current checkpoint](docs/CURRENT_STATE.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
 
-Only `main` and `develop/v0.1.1-hd-visuals` remain. Main is the stable baseline; development is available for future work. A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
+Active development is tracked in [the current checkpoint](docs/ANDROID_CHECKPOINT.md). A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
 
 Graphical CI uses software rendering. It cannot certify pixel-perfect artwork or FPS on every GPU. Earlier development history is retained in Git, not required as an active branch; source documentation and development screenshots are excluded from exported builds.
 

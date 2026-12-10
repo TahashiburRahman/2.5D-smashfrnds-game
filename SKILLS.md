@@ -9,6 +9,7 @@ Read [AGENTS.md](AGENTS.md) for the working contract, [the project skill](.agent
 | Sprite atlas integration | assets/characters/animations/ | actual dimensions, RGBA, cell anchors, hashes |
 | UI/UX and low-end graphics | main.gd, graphics_quality.gd | graphical UI and animation probes, local FPS feedback |
 | QA and balance | tests/, runtime_probe.gd | exact CI logs; 45 pairings, seeded diagnostics |
+| Health-only three-platform handoff | [.agents/skills/smashfrnds-health-release/SKILL.md](.agents/skills/smashfrnds-health-release/SKILL.md) | same-commit Windows, universal Mac and Android artifacts; verified ZIP |
 | Windows release engineering | .github/workflows/final-release.yml | strict assets, exact source/export checks, SHA256 |
 
 Use the existing repo-specific skill instead of installing arbitrary external skills. Read only needed files. Preserve 1.25x fighter scale, control bindings, existing artwork, release history. Never force-update active branches, overwrite a release or call a mockup a real screenshot. Stable release promotion requires all gates at the exact integrated commit. No unneeded assets in the runtime export.
