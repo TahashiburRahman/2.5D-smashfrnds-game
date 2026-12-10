@@ -4,6 +4,7 @@ on:
     branches:
       - develop/v0.1.1-hd-visuals
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:

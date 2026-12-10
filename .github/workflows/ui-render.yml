@@ -12,6 +12,7 @@ on:
       - 'assets/ui/**'
       - '.github/workflows/ui-render.yml'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:

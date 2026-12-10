@@ -39,7 +39,7 @@ if not loading.is_file():
     issues.append("Final loading roster image missing")
 else:
     data = loading.read_bytes()
-    if len(data) > 300000 or data[:4] != b"RIFF" or data[8:12] != b"WEBP" or hashlib.sha256(data).hexdigest() != "7a79a5603353c3593af21bc72106b387650f37964e6c6cc3c10cd8f987f3f65f":
+    if len(data) > 300000 or data[:4] != b"RIFF" or data[8:12] != b"WEBP" or hashlib.sha256(data).hexdigest() != "0546017e1f23bbb0cece9875918792d0ef2c9b6164af508da1a6c495224d1933":
         issues.append("Loading roster asset invalid or hash mismatched")
 # Only runtime image assets are allowed in assets/. Documentation captures are excluded from export.
 allowed = {root/"assets/characters"/c["sprite"] for c in json.loads((root/"assets/characters/roster.json").read_text(encoding="utf-8"))["characters"]}

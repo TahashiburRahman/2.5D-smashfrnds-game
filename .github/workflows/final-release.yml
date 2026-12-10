@@ -3,18 +3,71 @@ name: Publish validated SmashFrnds v1.5.0
 on:
   push:
     branches:
-      - main
+      - develop/v0.1.1-hd-visuals
+    paths:
+      - 'project.godot'
+      - 'assets/characters/animations/**'
+      - 'assets/ui/**'
+      - '.github/workflows/final-release.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: smashfrnds-final-${{ github.ref }}
+  group: smashfrnds-final-v1.5.0
   cancel-in-progress: false
 
 jobs:
+  release-gate:
+    runs-on: ubuntu-22.04
+    outputs:
+      ready: ${{ steps.gate.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify requested stable release candidate
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo 'ready=false' >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" != 'refs/heads/develop/v0.1.1-hd-visuals' ]; then exit 0; fi
+          if ! grep -Fq 'config/version="1.5.0"' project.godot; then
+            echo 'Source preparation only; final assets and version not yet installed.'
+            exit 0
+          fi
+          if gh release view v1.5.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Stable version already exists; no overwrite.'
+            exit 0
+          fi
+          python tests/check_assets.py
+          python tests/check_release_ready.py
+          for file in 00-loading-screen 01-character-selection 02-player-vs-cpu 03-local-multiplayer; do
+            test -s "docs/screenshots/$file.png"
+          done
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+
+  linux-source:
+    needs: release-gate
+    if: needs.release-gate.outputs.ready == 'true'
+    uses: ./.github/workflows/hd-validation.yml
+  matchup-render:
+    needs: release-gate
+    if: needs.release-gate.outputs.ready == 'true'
+    uses: ./.github/workflows/final-matchup-audit.yml
+  ui-render:
+    needs: release-gate
+    if: needs.release-gate.outputs.ready == 'true'
+    uses: ./.github/workflows/ui-render.yml
+  animation-render:
+    needs: release-gate
+    if: needs.release-gate.outputs.ready == 'true'
+    uses: ./.github/workflows/animation-render.yml
+
   build-and-test:
+    needs: release-gate
+    if: needs.release-gate.outputs.ready == 'true'
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
@@ -96,6 +149,9 @@ jobs:
           Compress-Archive -Path builds/SmashFrnds-v1.5.0.exe -DestinationPath release/SmashFrnds-v1.5.0-windows-x64.zip
           $hash = (Get-FileHash release/SmashFrnds-v1.5.0-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  SmashFrnds-v1.5.0-windows-x64.zip" | Set-Content -Encoding ascii release/SHA256SUMS.txt
+          Copy-Item builds/SmashFrnds-v1.5.0.exe release/SmashFrnds-v1.5.0.exe
+          $exeHash = (Get-FileHash release/SmashFrnds-v1.5.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$exeHash  SmashFrnds-v1.5.0.exe" | Add-Content -Encoding ascii release/SHA256SUMS.txt
           Copy-Item "$env:RUNNER_TEMP/source-smoke.log" release/source-smoke.log
           Copy-Item "$env:RUNNER_TEMP/export-smoke.log" release/export-smoke.log
 
@@ -114,20 +170,22 @@ jobs:
 
 
   publish:
-    needs: build-and-test
-    if: github.ref == 'refs/heads/main'
+    needs: [release-gate, linux-source, matchup-render, ui-render, animation-render, build-and-test]
+    if: needs.release-gate.outputs.ready == 'true' && github.ref == 'refs/heads/develop/v0.1.1-hd-visuals'
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Recheck exact release source
         run: python tests/check_release_ready.py
       - uses: actions/download-artifact@v4
         with:
           name: smashfrnds-v1.5.0-windows-x64
           path: release
-      - name: Verify and publish stable Windows release
+      - name: Fast-forward main and publish stable Windows release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -139,4 +197,12 @@ jobs:
             echo 'v1.5.0 already exists; refusing to overwrite an immutable published version'
             exit 1
           fi
-          gh release create v1.5.0 SmashFrnds-v1.5.0-windows-x64.zip SHA256SUMS.txt source-smoke.log export-smoke.log --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SmashFrnds v1.5.0" --notes "First stable SmashFrnds release. Ten HD fighters, three arenas, signature combat, projectile clashes and defense, redesigned UI, full roster loading artwork and three graphics presets. Windows x64 standalone unsigned build. Strict final asset validation, Godot source and exported EXE runtime checks passed. Read the repository documentation for controls and known limitations."
+          # Owner authorized v1.5.0 promotion. Never force or publish a stale candidate.
+          cd ..
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/develop/v0.1.1-hd-visuals:refs/remotes/origin/develop/v0.1.1-hd-visuals'
+          test "$(git rev-parse refs/remotes/origin/develop/v0.1.1-hd-visuals)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor refs/remotes/origin/main "$GITHUB_SHA"
+          git push origin "$GITHUB_SHA:refs/heads/main"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          cd release
+          gh release create v1.5.0 SmashFrnds-v1.5.0.exe SmashFrnds-v1.5.0-windows-x64.zip SHA256SUMS.txt source-smoke.log export-smoke.log --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SmashFrnds v1.5.0" --notes "First stable SmashFrnds release. Ten HD fighters, three arenas, signature combat, redesigned UI, cinematic loading artwork and three graphics presets. Standalone unsigned Windows x64 EXE; Godot is not required. Final asset, Linux, Windows source/export, 45-pair graphical collision, UI and animation regression gates passed. Read README.md for controls and limitations."

@@ -364,19 +364,30 @@ func show_loading() -> void:
 			var y := 132.0+floori(i/5.0)*252.0
 			texture_at(loading_screen,Rect2(x,y,236,244),load(Catalog.ROOT+order[i]+".png"))
 			loading_portraits += 1
-	rule(loading_screen,Rect2(38,28,5,80),ACCENT)
-	text_at(loading_screen,"SMASHFRNDS",Vector2(56,23),49)
-	muted_at(loading_screen,"TEN FIGHTERS  /  THREE ARENAS",Vector2(59,91),16)
-	var v := muted_at(loading_screen,str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,36),16)
+	# Cinematic key art has no baked labels; keep all live text readable.
+	rule(loading_screen,Rect2(0,562,1280,158),Color(0.025,0.04,0.055,0.91))
+	rule(loading_screen,Rect2(36,578,5,65),ACCENT)
+	text_at(loading_screen,"SMASHFRNDS",Vector2(54,574),43)
+	muted_at(loading_screen,"PREPARE FOR BATTLE",Vector2(57,628),15)
+	var v := muted_at(loading_screen,"V"+str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,585),15)
 	v.size.x = 160
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rule(loading_screen,Rect2(0,644,1280,76),Color(0.025,0.04,0.055,0.93))
-	text_at(loading_screen,"PREPARING MATCH",Vector2(40,660),15)
-	var arena := muted_at(loading_screen,str(Catalog.MAPS[selection[3]]["name"]).to_upper(),Vector2(740,660),15)
+	var arena := muted_at(loading_screen,str(Catalog.MAPS[selection[3]]["name"]).to_upper(),Vector2(740,629),15)
 	arena.size.x = 500
 	arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rule(loading_screen,Rect2(40,693,1200,3),Color("3b4148"))
-	rule(loading_screen,Rect2(40,693,1200,3),ACCENT)
+	rule(loading_screen,Rect2(36,662,1208,1),Color("51565c"))
+	muted_at(loading_screen,"LOADING MATCH",Vector2(36,674),13)
+	# Indeterminate indicator, not a fake percentage.
+	rule(loading_screen,Rect2(938,684,306,3),Color("3b4148"))
+	var indicator := ColorRect.new()
+	indicator.color = ACCENT
+	indicator.position = Vector2(938,684)
+	indicator.size = Vector2(88,3)
+	indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	loading_screen.add_child(indicator)
+	var motion := indicator.create_tween().set_loops()
+	motion.tween_property(indicator,"position:x",1156.0,0.5).set_trans(Tween.TRANS_SINE)
+	motion.tween_property(indicator,"position:x",938.0,0.5).set_trans(Tween.TRANS_SINE)
 
 func start_selected() -> void:
 	if match_loading:

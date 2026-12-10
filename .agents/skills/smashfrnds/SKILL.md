@@ -29,3 +29,6 @@ Ten portraits and three maps already committed. Verify actual local and remote a
 
 ## Token discipline
 Use this skill and the checkpoint instead of full historical handover. Fetch small targeted functions and summaries from logs. For each update report changed files/commit, observed test counts, pending gates, and concise pull/run commands. If a prior context is missing, retrieve the exact relevant file or commit rather than guessing.
+
+## Stable release handoff
+Owner authorized v1.5.0 promotion. Read root SKILLS.md and docs/FINAL_RELEASE.md. Final workflow performs strict integrated asset and screenshot validation, all regression jobs and Windows export before a non-force fast-forward to main and publishing raw EXE/ZIP. Do not manually bypass it or rerun an existing stable tag. If protected branch or Actions permissions block promotion, report the precise failure. The current cinematic banner is promotional artwork, not gameplay; use actual captured screenshots for README.
