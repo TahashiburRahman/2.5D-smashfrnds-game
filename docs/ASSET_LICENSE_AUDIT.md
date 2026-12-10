@@ -1,6 +1,6 @@
 # Asset licensing audit — 2026-12-10
 
-Status: **UNVERIFIED / signing blocked**. Owner approved GPL-3.0-only for own code, not artwork. Files and hashes establish inventory/integrity, not ownership.
+Status: **AI provenance reported by owner / licensing clearance pending**. On 2026-12-10 the owner stated that the whole game was built with AI, in response to the question about the character designs, animation sheets, maps and loading art. This is recorded as an owner statement, not independent verification of each asset, provider, reference image or license. Owner approved GPL-3.0-only for own code, not a separate media license. Files and hashes establish inventory/integrity, not ownership.
 
 | Component | Evidence | Rights status |
 | --- | --- | --- |
@@ -17,3 +17,7 @@ Reviewed available asset records, README, roster, animation metadata and manifes
 For each asset or batch record: exact path, creator/provider, original URL or generation record, reference inputs and their rights, license text/version, attribution requirements, permission to modify and redistribute (including commercial redistribution), and evidence retained. For AI-generated assets record provider, generation date/terms and whether third-party references were supplied; do not claim copyright or exclusive rights without evidence. If the owner holds appropriate rights, ask them to expressly choose an eligible asset license; otherwise obtain permission or replace assets with compatible originals. Confirm SignPath accepts the chosen media license and the Godot-derived executable before asserting all-component eligibility.
 
 Check full tracked inventory with git ls-files, audit networking/telemetry and dependencies, confirm contributors and MFA, and obtain owner approval before updating the readiness flag. Do not submit a misleading eligibility claim. No artwork has been relicensed or changed.
+
+## AI provenance update
+
+The owner previously identified ChatGPT as a development tool. For outputs created through ChatGPT, see the applicable OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which allocate output rights as between the user and OpenAI to the extent permitted by law. This does not establish third-party rights clearance or copyrightability. Confirm any other AI tools, input/reference rights and the owner's permission to apply an eligible media license. SignPath requires an eligible license covering all components (https://signpath.org/terms); do not assert full eligibility until the remaining conditions are met. Owner directs this preparation to main; published v1.5.0 remains untouched.

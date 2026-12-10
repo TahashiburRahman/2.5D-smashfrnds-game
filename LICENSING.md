@@ -7,3 +7,5 @@ Artwork, portraits, animation sprites, map backgrounds, loading illustrations, s
 Godot Engine and its bundled dependencies retain their own upstream licenses. Notices copied from Godot 4.3-stable are in [licenses/](licenses/); the actual export template version must be verified and matching notices shipped with future distributions. The GPL source obligations for future distributed game builds must be met, including corresponding source and build instructions for the exact released revision.
 
 This change does not replace or modify the published v1.5.0 tag or executable.
+
+The owner reports AI-assisted creation of the whole game; this is provenance information, not a new license grant for media. See the asset audit for outstanding rights checks.
