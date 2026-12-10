@@ -9,6 +9,7 @@ const Graphics = preload("res://scripts/graphics_quality.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const MobileControls = preload("res://scripts/mobile_controls.gd")
 const LanGame = preload("res://scripts/network/lan_game.gd")
+const ContactPreview = preload("res://scripts/contact_preview.gd")
 var lan: RefCounted
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("dfb975")
@@ -846,7 +847,9 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 	var hit_tint := Color.WHITE
 	if heavy and not blocked and attacker.fighter_id in ["blaze","meilin"]:
 		hit_tint = Color(str(attacker.profile["tint"]))
-	impact(target.position+Geometry.BODY_CENTER,heavy,hit_tint)
+	var impact_point: Vector2 = target.position+Geometry.BODY_CENTER
+	if blocked or (lan and lan.is_lan_match()) or not ContactPreview.play(stage_root,impact_point,str(attacker.fighter_id),heavy,direction):
+		impact(impact_point,heavy,hit_tint)
 	damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,heavy)
 
 func area_flash(point: Vector2,reach: float,tint: Color) -> void:
