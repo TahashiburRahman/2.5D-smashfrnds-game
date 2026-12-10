@@ -3,11 +3,13 @@ extends Node2D
 const Catalog = preload("res://scripts/catalog.gd")
 const Fighter = preload("res://scripts/fighter.gd")
 const Projectile = preload("res://scripts/projectile.gd")
+const ProjectileSystem = preload("res://scripts/projectile_system.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("78e2ff")
 var catalog = Catalog.new()
 var stage_root: Node2D
+var projectile_platforms: Array = []
 var ui: CanvasLayer
 var menu: Control
 var hud: Control
@@ -168,6 +170,7 @@ func clear_match() -> void:
 	hud = null
 	overlay = null
 	menu = null
+	projectile_platforms.clear()
 	fighters.clear()
 	stats.clear()
 	health_bars.clear()
@@ -251,6 +254,7 @@ func start_match() -> void:
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		var fighter = Fighter.new()
 		fighter.setup(data,catalog.frames_for(data["id"]),i+1,i==1 and selection[0]==0,Vector2(365 if i==0 else 915,floor_line.z-8),floor_line.z,catalog.visual_settings(data["id"]))
+		fighter.stage_floor = floor_line
 		fighter.strike.connect(resolve_strike)
 		stage_root.add_child(fighter)
 		fighters.append(fighter)
@@ -262,6 +266,7 @@ func start_match() -> void:
 	update_hud()
 
 func create_platform(line: Vector3, ledge: bool) -> void:
+	projectile_platforms.append(line)
 	var body := StaticBody2D.new()
 	body.collision_layer = 4 if ledge else 1
 	body.collision_mask = 0
@@ -476,6 +481,35 @@ func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
 	tween.tween_property(popup,"position:y",popup.position.y-35,0.45)
 	tween.tween_property(popup,"modulate:a",0.0,0.45)
 	tween.chain().tween_callback(popup.queue_free)
+
+func _physics_process(delta: float) -> void:
+	if running and not paused and not ended and is_instance_valid(stage_root):
+		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash)
+
+func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
+	var flash := Polygon2D.new()
+	var points := PackedVector2Array()
+	for i in range(24):
+		var r := (22.0 if clash else 12.0) if i%2==0 else 4.0
+		points.append(Vector2.from_angle(i*TAU/24.0)*r)
+	flash.polygon = points
+	flash.color = tint.lerp(Color.WHITE,0.55)
+	flash.position = point
+	flash.z_index = 22
+	stage_root.add_child(flash)
+	var tween := flash.create_tween().set_parallel(true)
+	tween.tween_property(flash,"scale",Vector2(2.1,2.1),0.18)
+	tween.tween_property(flash,"modulate:a",0.0,0.22)
+	tween.chain().tween_callback(flash.queue_free)
+	if clash:
+		var label := make_label("CLASH",16)
+		label.position = point+Vector2(-32,-42)
+		label.z_index = 23
+		stage_root.add_child(label)
+		var fade := label.create_tween().set_parallel(true)
+		fade.tween_property(label,"position:y",label.position.y-14,0.4)
+		fade.tween_property(label,"modulate:a",0.0,0.4)
+		fade.chain().tween_callback(label.queue_free)
 
 func _process(delta: float) -> void:
 	if not running or ended:

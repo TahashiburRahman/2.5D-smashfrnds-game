@@ -153,6 +153,7 @@ func run(game) -> int:
 		await ticks(game,65)
 		check(game.finish_banner==null and is_instance_valid(game.overlay),"FINISH transitions to results")
 	await test_signature_combat(game)
+	await test_clashes_and_blink(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -188,7 +189,7 @@ func roster_index(game,id: String) -> int:
 
 func test_signature_combat(game) -> void:
 	check(game.catalog.combat_profiles.size()==10,"ten unique combat profiles loaded")
-	for id in ["dune","frost","shade","volt"]:
+	for id in ["dune","frost","shade","volt","meilin"]:
 		game.selection = [1,roster_index(game,id),roster_index(game,"meilin"),0]
 		game.start_match()
 		await ticks(game,25)
@@ -264,3 +265,79 @@ func test_signature_combat(game) -> void:
 	game.show_menu()
 	await ticks(game,2)
 	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"menu clears projectiles")
+
+func test_clashes_and_blink(game) -> void:
+	# Equal power cancels; a heavy shot survives a light shot at reduced damage.
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"frost"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 350
+	b.position.x = 720
+	a.facing = 1
+	b.facing = -1
+	game.resolve_strike(a,false)
+	game.resolve_strike(b,false)
+	await ticks(game,40)
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"equal light projectiles clash and cancel")
+	check(a.damage==0 and b.damage==0,"clash prevents both fighter hits")
+	game.resolve_strike(a,true)
+	game.resolve_strike(b,false)
+	await ticks(game,50)
+	check(a.damage==0 and is_equal_approx(float(b.damage),10.5),"heavy projectile wins clash with reduced damage")
+	# Stage ledge collision uses the same rectangles as the platforms.
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.set_physics_process(false)
+	b.set_physics_process(false)
+	a.position = Vector2(100,348)
+	b.position = Vector2(580,348)
+	a.facing = 1
+	game.resolve_strike(a,false)
+	await ticks(game,55)
+	check(b.damage==0 and game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"ledge blocks projectile before target")
+	a.position.y = 300
+	b.position.y = 300
+	game.resolve_strike(a,false)
+	await ticks(game,55)
+	check(b.damage>0,"shot above ledge passes")
+	# Teleport triggered by real dodge input, crosses fighter but not arena edge.
+	game.selection = [1,roster_index(game,"shade"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 470
+	a.facing = 1
+	Input.action_press("p1_dodge")
+	await ticks(game,2)
+	Input.action_release("p1_dodge")
+	check(a.position.x>530 and a.position.x<=556 and a.position.x>b.position.x+38,"Shade blinks through opponent")
+	check(a.dodge_cd>0 and a.invuln>0,"blink grants cooldown and dodge protection")
+	var blink_x: float = a.position.x
+	await ticks(game,2)
+	Input.action_press("p1_dodge")
+	await ticks(game,2)
+	Input.action_release("p1_dodge")
+	check(absf(a.position.x-blink_x)<2,"blink cannot repeat during cooldown")
+	await ticks(game,65)
+	a.position.x = 1190
+	a.facing = 1
+	Input.action_press("p1_dodge")
+	await ticks(game,2)
+	Input.action_release("p1_dodge")
+	check(a.position.x>=1190 and a.position.x<=1215.1,"blink respects safe stage endpoint")
+	await ticks(game,65)
+	a.position.x = 400
+	b.position.x = 555
+	a.facing = 1
+	Input.action_press("p1_dodge")
+	await ticks(game,2)
+	Input.action_release("p1_dodge")
+	check(a.position.x>400 and absf(a.position.x-b.position.x)>=38,"blink searches for clear landing instead of overlapping opponent")
+	game.show_menu()
+	await ticks(game,2)

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "notes": "Initial balance values; damage is percentage, not HP. Effects do not stack. All ranges are logical pixels.",
   "fighters": {
     "aegis": {
@@ -142,14 +142,16 @@
       "damage_taken": 1,
       "ground_resist": 1,
       "recovery": 0.11,
-      "preferred_range": 0,
+      "preferred_range": 155,
       "light": {
         "name": "Gale Palm",
-        "kind": "melee",
+        "kind": "projectile",
         "damage": 7,
-        "reach": 115,
+        "reach": 320,
         "vertical": 80,
-        "knockback": 1.12
+        "knockback": 1.05,
+        "speed": 590,
+        "shape": "wind"
       },
       "heavy": {
         "name": "Cyclone Strike",
@@ -225,7 +227,8 @@
         "reach": 165,
         "vertical": 80,
         "knockback": 1.1
-      }
+      },
+      "blink_distance": 155
     },
     "thorn": {
       "speed": 290,

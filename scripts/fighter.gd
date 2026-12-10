@@ -7,6 +7,7 @@ var cpu := false
 var opponent
 var spawn := Vector2.ZERO
 var floor_y := 0.0
+var stage_floor := Vector3(45,1235,470)
 var damage := 0.0
 var stocks := 3
 var facing := 1
@@ -207,7 +208,7 @@ func _physics_process(delta: float) -> void:
 		clip(&"hit")
 	elif dodge_left > 0:
 		dodge_left = maxf(0,dodge_left-delta)
-		velocity.x = facing*float(profile["dodge_speed"])
+		velocity.x = 0.0 if profile.has("blink_distance") else facing*float(profile["dodge_speed"])
 		clip(&"dodge")
 	elif attack_left > 0:
 		attack_left = maxf(0,attack_left-delta)
@@ -226,7 +227,11 @@ func _physics_process(delta: float) -> void:
 			dodge_left = 0.22
 			dodge_cd = float(profile["dodge_cd"])
 			invuln = maxf(invuln,0.22)
-			velocity.x = facing*float(profile["dodge_speed"])
+			if profile.has("blink_distance"):
+				velocity.x = 0.0
+				shadow_step()
+			else:
+				velocity.x = facing*float(profile["dodge_speed"])
 			art.play(&"dodge")
 		elif guard:
 			velocity.x = move_toward(velocity.x,0,2200*delta)
@@ -266,6 +271,55 @@ func _physics_process(delta: float) -> void:
 	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
 	move_and_slide()
 	shadow.visible = is_on_floor()
+
+# Blink instantaneously; only the endpoint must be clear. It may cross an opponent.
+func shadow_step() -> void:
+	var origin := position
+	var distance := float(profile.get("blink_distance",0.0))
+	var shape := RectangleShape2D.new()
+	# A small inset avoids treating ordinary floor contact as an overlap.
+	shape.size = Vector2(34,90)
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = 5
+	query.exclude = [get_rid()]
+	query.margin = 0.0
+	for i in range(16):
+		var amount := distance*float(16-i)/16.0
+		var candidate := origin+Vector2(facing*amount,0)
+		# Never move backwards or farther than the blink range to clamp an edge.
+		if candidate.x<stage_floor.x+20 or candidate.x>stage_floor.y-20:
+			continue
+		if is_instance_valid(opponent) and opponent.active and absf(candidate.x-opponent.position.x)<38 and absf(candidate.y-opponent.position.y)<92:
+			continue
+		query.transform = Transform2D(0.0,global_position+(candidate-origin)+Vector2(0,-46))
+		if not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
+			continue
+		position = candidate
+		break
+	if origin.distance_to(position)<1.0:
+		return
+	var ghost := Sprite2D.new()
+	ghost.texture = art.sprite_frames.get_frame_texture(&"dodge",0)
+	ghost.offset = art.offset
+	ghost.scale = art.scale
+	ghost.flip_h = facing<0
+	ghost.texture_filter = art.texture_filter
+	ghost.position = origin
+	ghost.modulate = Color(0.88,0.20,0.48,0.62)
+	ghost.z_index = 4
+	get_parent().add_child(ghost)
+	var trail := Line2D.new()
+	trail.points = PackedVector2Array([origin+Vector2(0,-44),position+Vector2(0,-44)])
+	trail.width = 8
+	trail.default_color = Color(0.79,0.13,0.37,0.62)
+	trail.z_index = 3
+	get_parent().add_child(trail)
+	var tween := ghost.create_tween().set_parallel(true)
+	tween.tween_property(ghost,"modulate:a",0.0,0.24)
+	tween.tween_property(trail,"modulate:a",0.0,0.18)
+	tween.chain().tween_callback(trail.queue_free)
+	tween.tween_callback(ghost.queue_free)
 
 func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
 	if not active or invuln > 0:
