@@ -29,6 +29,12 @@ jobs:
           timeout 120 "$GODOT" --headless --path . --fixed-fps 60 --script tests/smoke_test.gd 2>&1 | tee "$RUNNER_TEMP/hd-smoke.log"
           grep -q 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]* failures=0' "$RUNNER_TEMP/hd-smoke.log"
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/hd-smoke.log"; then exit 1; fi
+      - name: CPU balance diagnostics
+        run: |
+          set -euo pipefail
+          timeout 180 "$GODOT" --headless --path . --fixed-fps 60 --script tests/balance_bench.gd 2>&1 | tee "$RUNNER_TEMP/balance-bench.log"
+          grep -q 'BALANCE_BENCH_RESULT matches=36' "$RUNNER_TEMP/balance-bench.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/balance-bench.log"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -36,4 +42,5 @@ jobs:
           path: |
             ${{ runner.temp }}/hd-import.log
             ${{ runner.temp }}/hd-smoke.log
+            ${{ runner.temp }}/balance-bench.log
           if-no-files-found: ignore
