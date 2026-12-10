@@ -10,7 +10,11 @@ var spawn := Vector2.ZERO
 var floor_y := 0.0
 var stage_floor := Vector3(45,1235,470)
 var damage := 0.0
-var stocks := 3
+const MAX_HP := 100.0
+const FALL_DAMAGE := 25.0
+
+func health() -> float:
+	return clampf(MAX_HP-damage,0.0,MAX_HP)
 var facing := 1
 var active := true
 var guard := false
@@ -226,7 +230,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_instance_valid(shadow_echo):
 		shadow_echo.tick(delta)
-	damage += statuses.tick(delta)
+	damage = clampf(damage+statuses.tick(delta),0.0,MAX_HP)
+	if health() <= 0.0:
+		return
 	reflect_left = maxf(0.0,reflect_left-delta)
 	reflect_cd = maxf(0.0,reflect_cd-delta)
 	deflect_cd = maxf(0.0,deflect_cd-delta)
@@ -510,11 +516,11 @@ func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
 	return applied
 
 func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
-	if not active or invuln > 0:
+	if not active or health() <= 0.0 or invuln > 0:
 		return false
 	clear_shadow_echo()
 	var blocked := guard and facing == -direction
-	damage += amount*float(profile["damage_taken"])*(float(profile["guard"]) if blocked else 1.0)
+	damage = clampf(damage+amount*float(profile["damage_taken"])*(float(profile["guard"]) if blocked else 1.0),0.0,MAX_HP)
 	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
 	power *= multiplier
 	if is_on_floor():
@@ -545,7 +551,13 @@ func clear_shadow_echo() -> void:
 	if is_instance_valid(shadow_echo):
 		shadow_echo.clear()
 
-func lose_stock() -> void:
+func fall_out() -> void:
+	damage = minf(MAX_HP,damage+FALL_DAMAGE)
+	if health() <= 0.0:
+		return
+	reset_after_fall()
+
+func reset_after_fall() -> void:
 	clear_shadow_echo()
 	reflect_left = 0.0
 	reflect_cd = 0.0
@@ -554,12 +566,6 @@ func lose_stock() -> void:
 	rush_ready = false
 	statuses.clear()
 	status_label.text = ""
-	stocks -= 1
-	if stocks <= 0:
-		active = false
-		hide()
-		set_physics_process(false)
-		return
 	position = spawn+Vector2(0,-100)
 	velocity = Vector2.ZERO
 	facing = 1 if player == 1 else -1
@@ -570,7 +576,6 @@ func lose_stock() -> void:
 	strike_active_tick = false
 	bot_tick = 0
 	shield.hide()
-	damage = 0
 	jumps = 2
 	stun = 0
 	attack_left = 0
