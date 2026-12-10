@@ -81,6 +81,9 @@ jobs:
           "$GODOT" --headless --path . --script tests/mobile_input_probe.gd --log-file "$RUNNER_TEMP/mobile-input.log"
           grep -E 'SMASHFRNDS_MOBILE_INPUT_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mobile-input.log"
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mobile-input.log"; then exit 1; fi
+          "$GODOT" --headless --path . --script tests/lan_transport_probe.gd --log-file "$RUNNER_TEMP/lan-transport.log"
+          grep -E 'SMASHFRNDS_LAN_TRANSPORT_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/lan-transport.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/lan-transport.log"; then exit 1; fi
       - name: Export APK and verify package and signature
         run: |
           set -euo pipefail
