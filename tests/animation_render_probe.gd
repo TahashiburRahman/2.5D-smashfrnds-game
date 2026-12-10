@@ -47,6 +47,9 @@ func run() -> void:
 		quit(1)
 		return
 	for arena in range(3):
+		# Exercise one quality preset per arena, preserving the prior attack checks.
+		game.set_graphics_quality(arena)
+		check(preload("res://scripts/graphics_quality.gd").preset==arena,"render quality preset selected")
 		game.selection = [1,index,dune,arena]
 		game.start_match()
 		await ticks(25)

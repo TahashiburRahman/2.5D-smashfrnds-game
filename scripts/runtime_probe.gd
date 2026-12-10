@@ -165,6 +165,7 @@ func run(game) -> int:
 	await test_release_audit_edges(game)
 	await test_balance_v8(game)
 	await test_animation_recovery(game)
+	await test_graphics_quality(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -951,3 +952,28 @@ func test_animation_recovery(game) -> void:
 	check(a.art.animation==&"idle" and a.art.is_playing() and not game.get_tree().paused,"Meilin recovers from interrupted attack")
 	game.show_menu()
 	await ticks(game,2)
+
+func test_graphics_quality(game) -> void:
+	var quality = preload("res://scripts/graphics_quality.gd")
+	var original: int = quality.preset
+	for preset in range(3):
+		game.set_graphics_quality(preset)
+		check(quality.preset==preset and game.quality_option.selected==preset,"quality selection changes visual preset")
+		game.selection = [1,roster_index(game,"meilin"),roster_index(game,"dune"),0]
+		game.start_match()
+		await ticks(game,25)
+		var a = game.fighters[0]
+		var b = game.fighters[1]
+		a.set_physics_process(false)
+		b.set_physics_process(false)
+		a.position = Vector2(400,470)
+		b.position = Vector2(600,470)
+		a.facing = 1
+		game.resolve_strike(a,false)
+		await ticks(game,30)
+		check(is_equal_approx(float(b.damage),7.0),"quality preset preserves projectile damage")
+		check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"quality preset preserves projectile retirement")
+		game.show_menu()
+		await ticks(game,2)
+	game.set_graphics_quality(original)
+	check(quality.preset==original,"quality restored after test")

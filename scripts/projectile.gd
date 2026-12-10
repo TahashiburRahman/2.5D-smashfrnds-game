@@ -1,6 +1,7 @@
 extends Node2D
 ## Visual projectile; all swept movement and collisions are resolved together by ProjectileSystem.
 const Geometry = preload("res://scripts/combat_geometry.gd")
+const Graphics = preload("res://scripts/graphics_quality.gd")
 var source
 var target
 var source_stock := 0
@@ -21,6 +22,7 @@ var strength := 1
 var radius := 9.0
 var wind_visual := false
 var wind_curve := PackedVector2Array()
+var redraw_elapsed := 0.0
 
 func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callable) -> void:
 	source = attacker
@@ -85,7 +87,10 @@ func advance(step: float,delta: float) -> void:
 	age += delta
 	# Wind is a retained canvas item: moving it does not require rebuilding its geometry.
 	if not wind_visual:
-		queue_redraw()
+		redraw_elapsed += delta
+		if redraw_elapsed>=Graphics.fx_interval()-0.000001:
+			redraw_elapsed = 0.0
+			queue_redraw()
 	if distance_left<=0.0 or position.x < -150 or position.x > 1430:
 		retire()
 
@@ -102,28 +107,30 @@ func _draw() -> void:
 	var s := 1.35 if heavy else 1.0
 	var glow := Color(tint.r,tint.g,tint.b,0.25)
 	var outer := Color(tint.r,tint.g,tint.b,0.09)
-	draw_circle(Vector2.ZERO,22*s,outer)
-	for i in range(4):
+	if Graphics.optional_glow():
+		draw_circle(Vector2.ZERO,22*s,outer)
+	for i in range(Graphics.detail_count(4)):
 		var fade := fmod((0.0 if wind_visual else age)*5.0+float(i)*0.24,1.0)
 		var spark := Vector2(-d*(12+42*fade)*s,sin((0.0 if wind_visual else age)*16.0+i*2.4)*8*s)
 		draw_circle(spark,maxf(1.0,3.0*(1-fade))*s,Color(tint.r,tint.g,tint.b,(1-fade)*0.8))
 	var tail := Vector2(-d*43*s,0)
-	draw_line(tail,Vector2.ZERO,glow,13*s,true)
+	if Graphics.optional_glow():
+		draw_line(tail,Vector2.ZERO,glow,13*s,Graphics.antialias())
 	match shape:
 		"wind":
 			draw_polyline(wind_curve,glow,17*s,false)
 			draw_polyline(wind_curve,tint,7*s,false)
 			draw_polyline(wind_curve,Color.WHITE,2*s,false)
 		"arrow":
-			draw_line(tail,Vector2(d*14*s,0),tint,3*s,true)
+			draw_line(tail,Vector2(d*14*s,0),tint,3*s,Graphics.antialias())
 			draw_colored_polygon(PackedVector2Array([Vector2(d*17*s,0),Vector2(d*4*s,-6*s),Vector2(d*4*s,6*s)]),Color.WHITE)
 		"shard":
 			draw_colored_polygon(PackedVector2Array([Vector2(d*15*s,0),Vector2(-d*5*s,-10*s),Vector2(-d*16*s,0),Vector2(-d*5*s,10*s)]),tint)
-			draw_line(Vector2(-d*9*s,0),Vector2(d*12*s,0),Color.WHITE,2,true)
+			draw_line(Vector2(-d*9*s,0),Vector2(d*12*s,0),Color.WHITE,2,Graphics.antialias())
 		"bolt":
 			var points := PackedVector2Array([Vector2(-d*32*s,0),Vector2(-d*16*s,-7*s),Vector2(-d*8*s,7*s),Vector2(d*5*s,-5*s),Vector2(d*16*s,0)])
-			draw_polyline(points,tint,7*s,true)
-			draw_polyline(points,Color.WHITE,2*s,true)
+			draw_polyline(points,tint,7*s,Graphics.antialias())
+			draw_polyline(points,Color.WHITE,2*s,Graphics.antialias())
 		_:
 			draw_circle(Vector2.ZERO,16*s,glow)
 			draw_circle(Vector2.ZERO,10*s,tint)

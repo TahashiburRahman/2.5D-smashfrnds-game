@@ -5,6 +5,7 @@ const Fighter = preload("res://scripts/fighter.gd")
 const Projectile = preload("res://scripts/projectile.gd")
 const ProjectileSystem = preload("res://scripts/projectile_system.gd")
 const Geometry = preload("res://scripts/combat_geometry.gd")
+const Graphics = preload("res://scripts/graphics_quality.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("78e2ff")
@@ -39,12 +40,26 @@ var guide_button: Button
 var guide_left: Panel
 var guide_right: Panel
 var guide_open := false
+var fps_label: Label
+var fps_visible := false
+var fps_elapsed := 0.0
+var quality_option: OptionButton
+var graphics_config := ConfigFile.new()
+const GRAPHICS_PATH := "user://graphics.cfg"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	install_inputs()
+	load_graphics_settings()
 	ui = CanvasLayer.new()
 	add_child(ui)
+	fps_label = make_label("FPS --",16)
+	fps_label.position = Vector2(1040,684)
+	fps_label.size = Vector2(220,24)
+	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fps_label.z_index = 100
+	ui.add_child(fps_label)
+	fps_label.hide()
 	if catalog.initialize():
 		show_menu()
 		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
@@ -83,6 +98,27 @@ func install_inputs() -> void:
 	bind_key("match_guide",KEY_P)
 	bind_key("match_pause",KEY_ESCAPE)
 	bind_key("debug_platforms",KEY_F3)
+	bind_key("graphics_fps",KEY_F4)
+
+func load_graphics_settings() -> void:
+	Graphics.set_preset(Graphics.BALANCED)
+	if DisplayServer.get_name()=="headless":
+		return
+	if graphics_config.load(GRAPHICS_PATH)==OK:
+		Graphics.set_preset(int(graphics_config.get_value("graphics","quality",Graphics.BALANCED)))
+	# Limit real gameplay rendering, not the fixed physics tick or headless benchmarks.
+	if not OS.get_cmdline_args().has("--fixed-fps"):
+		Engine.max_fps = 60
+
+func set_graphics_quality(value: int) -> void:
+	Graphics.set_preset(value)
+	if DisplayServer.get_name()!="headless" and not OS.get_cmdline_args().has("--fixed-fps"):
+		graphics_config.set_value("graphics","quality",Graphics.preset)
+		var result := graphics_config.save(GRAPHICS_PATH)
+		if result!=OK:
+			push_warning("Unable to save graphics preference")
+	if is_instance_valid(quality_option):
+		quality_option.select(Graphics.preset)
 
 func screen() -> Control:
 	var node := Control.new()
@@ -171,6 +207,7 @@ func clear_match() -> void:
 	hud = null
 	overlay = null
 	menu = null
+	quality_option = null
 	projectile_platforms.clear()
 	fighters.clear()
 	stats.clear()
@@ -191,6 +228,10 @@ func show_menu() -> void:
 	var title := text_at(shell,"SMASHFRNDS",Vector2(28,12),46)
 	title.add_theme_color_override("font_color",ACCENT)
 	text_at(shell,"SIGNATURE COMBAT  /  "+str(ProjectSettings.get_setting("application/config/version")),Vector2(32,72),17)
+	text_at(shell,"GRAPHICS",Vector2(758,20),15)
+	quality_option = option_at(shell,Rect2(758,43,394,40),Graphics.NAMES,Graphics.preset)
+	quality_option.item_selected.connect(set_graphics_quality)
+	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
 	text_at(shell,"MATCH MODE",Vector2(32,115),17)
 	mode = option_at(shell,Rect2(32,143,330,42),["Player vs CPU","Local 1 vs 1"],selection[0])
 	var names: Array = []
@@ -308,7 +349,7 @@ func create_hud(stage_name: String) -> void:
 	var name_label := text_at(center,stage_name,Vector2(0,43),18)
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay",Vector2(20,682),16)
+	text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS",Vector2(20,682),16)
 	create_guide(center)
 
 func make_health_bar(parent: Control, rect: Rect2) -> ProgressBar:
@@ -392,16 +433,25 @@ func update_hud() -> void:
 	if not is_instance_valid(clock_label) or fighters.size()!=2:
 		return
 	var secs := ceili(maxf(0,time_left))
-	clock_label.text = "%02d:%02d" % [floori(secs/60.0),secs%60]
+	var clock_text := "%02d:%02d" % [floori(secs/60.0),secs%60]
+	if clock_label.text!=clock_text:
+		clock_label.text = clock_text
 	for i in range(2):
 		var f = fighters[i]
-		stats[i].text = "%s  %s\n%d%%  |  %d stocks" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,roundi(f.damage),f.stocks]
-		stats[i].add_theme_color_override("font_color",Color("ff987d") if f.damage>=100 else Color("f4f7fc"))
+		var stat_text := "%s  %s\n%d%%  |  %d stocks" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,roundi(f.damage),f.stocks]
+		if stats[i].text!=stat_text:
+			stats[i].text = stat_text
+		var stat_color := Color("ff987d") if f.damage>=100 else Color("f4f7fc")
+		if stats[i].get_theme_color("font_color")!=stat_color:
+			stats[i].add_theme_color_override("font_color",stat_color)
 		# A visual health meter only: stocks and percentage knockback remain unchanged.
 		var hp := clampf(100.0-float(f.damage),0.0,100.0) if f.stocks>0 else 0.0
-		health_bars[i].value = hp
+		if absf(health_bars[i].value-hp)>=0.005:
+			health_bars[i].value = hp
 		var fill := health_bars[i].get_theme_stylebox("fill") as StyleBoxFlat
-		fill.bg_color = Color("58d46b") if hp>60 else (Color("f0c34f") if hp>30 else Color("eb5d5d"))
+		var fill_color := Color("58d46b") if hp>60 else (Color("f0c34f") if hp>30 else Color("eb5d5d"))
+		if fill.bg_color!=fill_color:
+			fill.bg_color = fill_color
 
 # Ember Rush consumes its hit on first frontal contact, even if guarded/dodged.
 func resolve_rush(attacker) -> void:
@@ -507,8 +557,9 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 func area_flash(point: Vector2,reach: float,tint: Color) -> void:
 	var ring := Line2D.new()
 	var points := PackedVector2Array()
-	for i in range(49):
-		var angle := TAU*i/48.0
+	var segments := Graphics.detail_count(48)
+	for i in range(segments+1):
+		var angle := TAU*i/float(segments)
 		points.append(Vector2(cos(angle)*reach,sin(angle)*18))
 	ring.points = points
 	ring.width = 4
@@ -602,6 +653,15 @@ func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
 		fade.chain().tween_callback(label.queue_free)
 
 func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("graphics_fps"):
+		fps_visible = not fps_visible
+		fps_label.visible = fps_visible
+		fps_elapsed = 0.5
+	if fps_visible:
+		fps_elapsed += delta
+		if fps_elapsed>=0.5:
+			fps_elapsed = 0.0
+			fps_label.text = "%d FPS | %s" % [Engine.get_frames_per_second(),Graphics.NAMES[Graphics.preset]]
 	if not running or ended:
 		return
 	if Input.is_action_just_pressed("match_pause"):
