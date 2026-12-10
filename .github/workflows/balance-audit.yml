@@ -1,0 +1,54 @@
+name: Extended balance audit
+on:
+  push:
+    branches:
+      - develop/v0.1.1-hd-visuals
+    paths:
+      - 'tests/balance_audit.gd'
+      - '.github/workflows/balance-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tournament:
+    name: Arena ${{ matrix.arena }} / seed set ${{ matrix.trial }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        arena: [0, 1, 2]
+        trial: [0, 1]
+    env:
+      BALANCE_ARENA: ${{ matrix.arena }}
+      BALANCE_TRIAL: ${{ matrix.trial }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.3
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import source
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --editor --import --path . 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+      - name: Run 90 matchup simulations
+        run: |
+          set -euo pipefail
+          timeout 600 "$GODOT" --headless --path . --fixed-fps 60 --script tests/balance_audit.gd 2>&1 | tee "$RUNNER_TEMP/balance-audit.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/balance-audit.log"; then exit 1; fi
+          test "$(grep -c '^AUDIT_MATCH ' "$RUNNER_TEMP/balance-audit.log")" = 90
+          grep -q '"matches":90' "$RUNNER_TEMP/balance-audit.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-audit-${{ matrix.arena }}-${{ matrix.trial }}
+          path: |
+            ${{ runner.temp }}/import.log
+            ${{ runner.temp }}/balance-audit.log
+          if-no-files-found: error
