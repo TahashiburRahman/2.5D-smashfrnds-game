@@ -162,6 +162,7 @@ func run(game) -> int:
 	await test_scaled_combat(game)
 	await test_ember_rush(game)
 	await test_balance_v7(game)
+	await test_release_audit_edges(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -788,5 +789,64 @@ func test_balance_v7(game) -> void:
 	game.resolve_strike(a,true)
 	check(is_equal_approx(float(b.damage),14.0) and b.statuses.has("stun"),"Volt improved close-range overload")
 	check(not b.apply_status("freeze",0.6),"buffed overload preserves shared control immunity")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_release_audit_edges(game) -> void:
+	var geometry = preload("res://scripts/combat_geometry.gd")
+	check(geometry.contains_contact(Rect2(0,0,10,10),Vector2(10,10)),"inclusive projectile overlap matches contact at boundary")
+	# Area attacks cannot ignore the solid ledge separating two fighters.
+	game.selection = [1,roster_index(game,"shade"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.set_physics_process(false)
+	b.set_physics_process(false)
+	a.position = Vector2(300,294)
+	b.position = Vector2(340,370)
+	a.facing = 1
+	game.resolve_strike(a,true)
+	check(b.damage==0.0,"area strike cannot hit through ledge")
+	a.position = Vector2(500,294)
+	b.position = Vector2(540,370)
+	game.resolve_strike(a,true)
+	check(b.damage>0.0,"area strike succeeds with clear path")
+	# A muzzle cannot skip a platform edge between body and release point.
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"shade"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.set_physics_process(false)
+	b.set_physics_process(false)
+	a.position = Vector2(205,354)
+	b.position = Vector2(500,354)
+	a.facing = 1
+	game.resolve_strike(a,false)
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"projectile muzzle cannot spawn across ledge")
+	a.position = Vector2(400,470)
+	b.position = Vector2(395,470)
+	game.resolve_strike(a,false)
+	await ticks(game,8)
+	check(b.damage==0.0,"overlapping rear target is not hit by forward projectile")
+	# Early Gale defense displays the strike immediately without another release.
+	game.selection = [1,roster_index(game,"meilin"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 800
+	a.facing = 1
+	Input.action_press("p1_light")
+	await ticks(game,2)
+	Input.action_release("p1_light")
+	a.consume_deflect()
+	check(a.art.frame==a.attack_strike_frame(false),"early deflection shows strike pose immediately")
+	await ticks(game,1)
+	check(a.art.frame>=a.attack_strike_frame(false),"early deflection does not rewind to preparation")
+	await ticks(game,25)
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"early deflection does not emit an extra projectile")
 	game.show_menu()
 	await ticks(game,2)

@@ -70,7 +70,7 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 			if t<=lifetime[i]:
 				events.append({"t":t,"kind":0,"i":i,"j":-1})
 		var bounds := Geometry.projectile_box(a.target.position,float(a.radius))
-		if not bounds.has_point(a.position):
+		if not Geometry.contains_contact(bounds,a.position):
 			a.bypassing_target = false
 		if not a.bypassing_target and a.position.y>=bounds.position.y and a.position.y<=bounds.end.y:
 			var t := entry_time(a.position.x,travel[i],bounds.position.x,bounds.end.x)

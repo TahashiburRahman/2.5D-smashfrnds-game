@@ -28,12 +28,14 @@ func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callabl
 	direction = attacker.facing
 	heavy = is_heavy
 	strength = 2 if heavy else 1
-	radius = 12.0 if heavy else 9.0
+	radius = Geometry.shot_radius(heavy)
 	move = data.duplicate()
 	tint = Color(str(attacker.profile["tint"]))
 	speed = float(data["speed"])
 	distance_left = float(data["reach"])
-	position = attacker.position + Vector2(direction*Geometry.MUZZLE.x,Geometry.MUZZLE.y)
+	position = Geometry.muzzle(attacker.position,direction)
+	# Overlapping hurtboxes do not turn a forward shot into a rear hit.
+	bypassing_target = (victim.position.x-attacker.position.x)*direction<0 and Geometry.contains_contact(Geometry.projectile_box(victim.position,radius),position)
 	z_index = 18
 	hit_callback = callback
 	add_to_group("match_projectile")

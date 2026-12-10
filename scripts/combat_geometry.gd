@@ -26,3 +26,13 @@ static func melee_hits(feet: Vector2,facing: int,target_feet: Vector2,move: Dict
 
 static func projectile_box(feet: Vector2,radius: float) -> Rect2:
 	return hurtbox(feet).grow(radius)
+
+# Use inclusive bounds consistently for swept contact and protected overlap.
+static func contains_contact(rect: Rect2,point: Vector2) -> bool:
+	return point.x>=rect.position.x and point.x<=rect.end.x and point.y>=rect.position.y and point.y<=rect.end.y
+
+static func shot_radius(heavy: bool) -> float:
+	return 12.0 if heavy else 9.0
+
+static func muzzle(feet: Vector2,facing: int) -> Vector2:
+	return feet+Vector2(facing*MUZZLE.x,MUZZLE.y)

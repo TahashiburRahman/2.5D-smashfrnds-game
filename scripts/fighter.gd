@@ -2,7 +2,6 @@ extends CharacterBody2D
 ## Physics and animation state machine. Origin is at the fighter's feet.
 signal strike(attacker, heavy: bool)
 signal rush_contact(attacker)
-signal defense_fx(point: Vector2,kind: String)
 var fighter_name := "Fighter"
 var player := 1
 var cpu := false
@@ -52,6 +51,7 @@ var rush_ready := false
 var bot_dodge := false
 var status_fx: Node2D
 var shadow_echo
+var attack_timings: Array[Dictionary] = []
 
 func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float, visual: Dictionary) -> void:
 	fighter_name = data["name"]
@@ -85,6 +85,8 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	add_child(shadow)
 	art = AnimatedSprite2D.new()
 	art.sprite_frames = frames
+	for heavy in [false,true]:
+		attack_timings.append(build_attack_timing(frames,heavy))
 	art.offset = visual["offset"]
 	art.scale = visual["scale"]
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -387,31 +389,34 @@ func _physics_process(delta: float) -> void:
 func attack_clip(heavy: bool) -> StringName:
 	return &"heavy_attack" if heavy else &"light_attack"
 
-func attack_strike_frame(heavy: bool) -> int:
-	return mini(1,art.sprite_frames.get_frame_count(attack_clip(heavy))-1)
-
-func attack_duration(heavy: bool) -> float:
+func build_attack_timing(frames: SpriteFrames,heavy: bool) -> Dictionary:
 	var key := attack_clip(heavy)
-	var frames := art.sprite_frames
+	var weights: Array[float] = []
 	var total := 0.0
 	for i in range(frames.get_frame_count(key)):
-		total += frames.get_frame_duration(key,i)
-	return maxf(0.46 if heavy else 0.30,total/maxf(0.01,frames.get_animation_speed(key)))
+		var weight_of_frame := frames.get_frame_duration(key,i)
+		weights.append(weight_of_frame)
+		total += weight_of_frame
+	return {"weights":weights,"total":total,"duration":maxf(0.46 if heavy else 0.30,total/maxf(0.01,frames.get_animation_speed(key))),"strike":mini(1,weights.size()-1)}
+
+func attack_strike_frame(heavy: bool) -> int:
+	return int(attack_timings[int(heavy)]["strike"])
+
+func attack_duration(heavy: bool) -> float:
+	return float(attack_timings[int(heavy)]["duration"])
 
 func update_attack_pose() -> void:
-	var key := attack_clip(attack_heavy)
-	var frames := art.sprite_frames
-	var count := frames.get_frame_count(key)
-	var total := 0.0
-	for i in range(count):
-		total += frames.get_frame_duration(key,i)
-	var cursor := minf(attack_elapsed/attack_duration(attack_heavy),0.999999)*total
-	# Tiny epsilon avoids a one-tick delay at the exact 0.10s frame boundary.
-	cursor += 0.00001
-	for i in range(count):
-		var weight_of_frame := frames.get_frame_duration(key,i)
-		if cursor<weight_of_frame or i==count-1:
-			art.set_frame_and_progress(i,clampf(cursor/maxf(weight_of_frame,0.00001),0.0,1.0))
+	var timing: Dictionary = attack_timings[int(attack_heavy)]
+	var weights: Array = timing["weights"]
+	var cursor := minf(attack_elapsed/float(timing["duration"]),0.999999)*float(timing["total"])+0.00001
+	# An early Gale deflection intentionally consumes the strike. Do not rewind
+	# to preparation after displaying the redirect pose.
+	var minimum := attack_strike_frame(false) if attack_fired and not attack_heavy and profile.has("deflect_range") else 0
+	for i in range(weights.size()):
+		var weight_of_frame := float(weights[i])
+		if cursor<weight_of_frame or i==weights.size()-1:
+			var frame := maxi(i,minimum)
+			art.set_frame_and_progress(frame,0.0 if frame>i else clampf(cursor/maxf(weight_of_frame,0.00001),0.0,1.0))
 			return
 		cursor -= weight_of_frame
 
@@ -476,6 +481,8 @@ func can_deflect(direction: int,at_strike: bool = false) -> bool:
 func consume_deflect() -> void:
 	deflect_cd = float(profile["deflect_cooldown"])
 	attack_fired = true
+	if attack_left>0 and not attack_heavy and art.animation==&"light_attack" and art.frame<attack_strike_frame(false):
+		art.set_frame_and_progress(attack_strike_frame(false),0.0)
 	attack_cd = maxf(attack_cd,0.48)
 
 func can_charge_through(direction: int) -> bool:
@@ -516,9 +523,11 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	jump_buffer = 0
 	coyote = 0
 	guard = false
+	shield.hide()
 	reflect_left = 0.0
 	invuln = 0.11
 	art.play(&"hit")
+	art.set_frame_and_progress(0,0.0)
 	return true
 
 func clear_shadow_echo() -> void:

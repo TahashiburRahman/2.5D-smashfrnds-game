@@ -1,13 +1,19 @@
 extends Node2D
 ## Small procedural status cues, independent of character artwork.
 var elapsed := 0.0
+var had_effects := false
 
 func _ready() -> void:
 	z_index = 5
 
 func _process(delta: float) -> void:
-	elapsed += delta
-	queue_redraw()
+	var fighter = get_parent()
+	var has_effects: bool = fighter.active and (not fighter.statuses.effects.is_empty() or (fighter.dodge_left>0 and (fighter.charge_ready or fighter.profile.has("rush"))))
+	if has_effects:
+		elapsed += delta
+	if has_effects or had_effects:
+		queue_redraw()
+	had_effects = has_effects
 
 func _draw() -> void:
 	var fighter = get_parent()

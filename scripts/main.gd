@@ -436,13 +436,18 @@ func resolve_strike(attacker, heavy: bool) -> void:
 	if kind=="projectile":
 		if not heavy and attacker.profile.has("deflect_range") and try_gale_deflect(attacker):
 			return
+		var muzzle := Geometry.muzzle(attacker.position,attacker.facing)
+		var origin: Vector2 = attacker.position+Vector2(0,Geometry.MUZZLE.y)
+		if not ProjectileSystem.path_clear(origin,muzzle,Geometry.shot_radius(heavy),projectile_platforms):
+			projectile_flash(origin,Color(str(attacker.profile["tint"])),false)
+			return
 		var projectile = Projectile.new()
 		projectile.setup(attacker,target,move,heavy,apply_combat_hit)
 		stage_root.add_child(projectile)
 		return
 	if kind=="area":
 		area_flash(attacker.position,reach,Color(str(attacker.profile["tint"])))
-		if absf(dx)<=reach and absf(dy)<=float(move["vertical"]):
+		if absf(dx)<=reach and absf(dy)<=float(move["vertical"]) and ProjectileSystem.path_clear(attacker.position+Geometry.BODY_CENTER,target.position+Geometry.BODY_CENTER,0.0,projectile_platforms):
 			apply_combat_hit(attacker,target,move,heavy,1 if dx>=0 else -1)
 	elif Geometry.melee_hits(attacker.position,attacker.facing,target.position,move):
 		if ProjectileSystem.path_clear(attacker.position+Geometry.BODY_CENTER,target.position+Geometry.BODY_CENTER,0.0,projectile_platforms):
@@ -552,6 +557,7 @@ func defense_flash(point: Vector2,kind: String) -> void:
 	var tint := Color("62f2d0")
 	match kind:
 		"SHATTER": tint = Color("e2aa65")
+		"REFLECT!": tint = Color("d6eeff")
 		"EMBER RUSH": tint = Color("ff7138")
 		"BOUND!": tint = Color("8ed666")
 		"PARALYZED!": tint = Color("ffe45f")
@@ -567,16 +573,7 @@ func defense_flash(point: Vector2,kind: String) -> void:
 	fade.chain().tween_callback(label.queue_free)
 
 func reflect_flash(point: Vector2) -> void:
-	projectile_flash(point,Color("d6eeff"),false)
-	var label := make_label("REFLECT!",18)
-	label.add_theme_color_override("font_color",Color("e4f6ff"))
-	label.position = point+Vector2(-43,-47)
-	label.z_index = 23
-	stage_root.add_child(label)
-	var fade := label.create_tween().set_parallel(true)
-	fade.tween_property(label,"position:y",label.position.y-16,0.45)
-	fade.tween_property(label,"modulate:a",0.0,0.45)
-	fade.chain().tween_callback(label.queue_free)
+	defense_flash(point,"REFLECT!")
 
 func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
 	var flash := Polygon2D.new()

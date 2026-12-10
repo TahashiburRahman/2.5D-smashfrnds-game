@@ -1,0 +1,13 @@
+# Main promotion / Beta 1.5.0 readiness
+
+Audit starting point: bf2bb0d8ee838a968108945b68e5f092b7d2eb0c. Verified run [48485245245](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48485245245): 434 checks, zero failures, 180 short matchup simulations. Latest candidate wins out of 18: Aegis 15, Dune 12, Shade 11, Nyx/Titan 9, Blaze/Meilin/Volt 8, Frost 5, Thorn 4; Volt and Thorn each had one draw. CPU results are noisy; Aegis, Frost and Thorn merit more playtesting. New audit changes have their own CI run; do not reuse prior evidence.
+
+## Gates
+- Source audit: verify exact latest commit Linux CI and Windows HD audit. The Windows workflow is artifact-only, not a release publisher.
+- All ten remote atlases still match legacy blob IDs at the starting commit; 0/10 HD animation replacements committed. All portraits/maps are already updated. Owner-local sheets and their precise metadata need to be committed. Do not overwrite local artwork or force push.
+- Run `python tests/check_assets.py` and `python tests/check_release_ready.py` after asset integration. The second check deliberately fails until ten HD atlases and Beta version/export filename are present. It cannot certify pixel-level alignment.
+- Inspect all ten actual HD animation sheets in play; both orientations, F3 hurtboxes and strikes, floor/ledge contact, effects and frame poses. Owner has approved 1.25x size; not all final HD hitboxes/frames.
+- Check Windows exported binary runtime and real PC performance, capture current gameplay screenshots, update release README/changelog and version only when integrated; no publishing a build under an inaccurate label.
+- Confirm final balance acceptance, then owner approval for fast-forward main promotion and separate prerelease. Preserve backup/v0.1.0-core and original release.
+
+**Decision:** not ready for complete Beta 1.5.0 promotion at audit start. Main remains unchanged. No existing images or version labels altered by the source audit.
