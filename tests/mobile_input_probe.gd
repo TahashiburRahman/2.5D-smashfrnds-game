@@ -13,6 +13,19 @@ func check(condition: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func touch(controls: Node2D, index: int, point: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = point
+	event.pressed = pressed
+	controls._input(event)
+
+func drag(controls: Node2D, index: int, point: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = point
+	controls._input(event)
+
 func run() -> void:
 	var controls := Controls.new()
 	for button in Controls.BUTTONS:
@@ -48,6 +61,58 @@ func run() -> void:
 		var radius := controls.button_radius(button)
 		check(controls.action_at(center) == button["action"], "Wide mirrored touch hit agrees with drawing")
 		check(center.x-radius >= -160.0 and center.x+radius <= 1440.0 and center.y-radius >= 0.0 and center.y+radius <= 720.0, "Wide controls inside screen")
+	# Real touch input entry point: edit mode must not press gameplay actions.
+	controls.configure(Vector2(1280,720),2,1,false)
+	var left: Dictionary = Controls.BUTTONS[0]
+	var jump: Dictionary = Controls.BUTTONS[5]
+	var left_start := controls.button_center(left)
+	var jump_start := controls.button_center(jump)
+	touch(controls,8,left_start,true)
+	check(Input.is_action_pressed("p1_left"), "Touch presses movement before editor")
+	controls.set_active(false)
+	controls.set_editing(true)
+	check(not Input.is_action_pressed("p1_left") and controls.visible, "Pause releases actions; editor shows buttons")
+	touch(controls,0,left_start,true)
+	touch(controls,1,jump_start,true)
+	touch(controls,2,left_start,true)
+	drag(controls,2,Vector2(450,355))
+	check(controls.button_center(left) == left_start, "Second touch cannot steal a dragged button")
+	drag(controls,0,Vector2(400,384))
+	drag(controls,1,Vector2(1800,-80))
+	var moved_left := controls.button_center(left)
+	var moved_jump := controls.button_center(jump)
+	var jump_radius := controls.button_radius(jump)
+	check(moved_left.distance_to(Vector2(400,384)) < 0.1, "First button follows its finger")
+	check(moved_jump.x+jump_radius <= 1270.1 and moved_jump.y-jump_radius >= 127.9, "Drag stays in viewport and below toolbar")
+	check(not Input.is_action_pressed("p1_left") and not Input.is_action_pressed("p1_jump"), "Dragging never enters combat actions")
+	touch(controls,0,moved_left,false)
+	touch(controls,1,moved_jump,false)
+	check(controls.drag_fingers.is_empty(), "Release ends both drags")
+	controls.move_button("p1_left",moved_jump)
+	check(controls.button_center(left) == moved_left, "A placement cannot bury a neighboring button")
+
+	var cfg := ConfigFile.new()
+	var path := "user://mobile_layout_probe.cfg"
+	cfg.set_value("touch","positions",controls.custom_positions)
+	check(cfg.save(path) == OK, "Custom positions serialize")
+	var restored := ConfigFile.new()
+	check(restored.load(path) == OK, "Custom positions reload")
+	check(Controls.sanitize_positions({"p1_left":Vector2(INF,0),"invalid":Vector2.ONE}).is_empty(), "Invalid positions ignored")
+	controls.set_editing(false)
+	controls.configure(Vector2(1280,720),2,1,false,Controls.sanitize_positions(restored.get_value("touch","positions")))
+	check(controls.button_center(left).distance_to(moved_left) < 0.1, "Reload restores moved button")
+	controls.set_active(true)
+	touch(controls,4,moved_left,true)
+	touch(controls,5,moved_jump,true)
+	check(Input.is_action_pressed("p1_left") and Input.is_action_pressed("p1_jump"), "Customized buttons retain concurrent gameplay input")
+	touch(controls,4,moved_left,false)
+	check(not Input.is_action_pressed("p1_left") and Input.is_action_pressed("p1_jump"), "One release does not clear another customized action")
+	touch(controls,5,moved_jump,false)
+	controls.configure(Vector2(1600,720),2,1,true,controls.custom_positions)
+	check(controls.action_at(controls.button_center(left)) == "p1_left" and controls.button_center(left).x > 640.0, "Mirroring reflects the normalized position after resize")
+	controls.reset_layout()
+	check(controls.custom_positions.is_empty() and controls.button_center(left).distance_to(controls.default_center(left)) < 0.1, "Reset restores viewport defaults")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	controls.free()
 	print("SMASHFRNDS_MOBILE_INPUT_RESULT checks=%d failures=%d" % [checks,failures])
 	quit(0 if failures == 0 else 1)

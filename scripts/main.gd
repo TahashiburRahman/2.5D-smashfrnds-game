@@ -33,6 +33,8 @@ var mobile_backdrop: TextureRect
 var mobile_size_button: Button
 var mobile_opacity_button: Button
 var mobile_hand_button: Button
+var mobile_edit_overlay: Control
+var mobile_positions: Dictionary = {}
 var mobile_size_index := 1
 var mobile_opacity_index := 1
 var mobile_mirrored := false
@@ -41,6 +43,7 @@ var overlay: Control
 var debug_lines: Node2D
 var fighters: Array = []
 var stats: Array[Label] = []
+var health_values: Array[Label] = []
 var health_bars: Array[ProgressBar] = []
 var finish_banner: Label
 const FINISH_DURATION := 0.9
@@ -125,7 +128,7 @@ func update_mobile_layout() -> void:
 	if is_instance_valid(mobile_backdrop):
 		mobile_backdrop.size = visible_size
 	if is_instance_valid(mobile_controls):
-		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored)
+		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,mobile_positions if not mobile_controls.editing else mobile_controls.custom_positions)
 
 func load_mobile_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -133,19 +136,25 @@ func load_mobile_settings() -> void:
 		mobile_size_index = clampi(int(cfg.get_value("touch","size",1)),0,2)
 		mobile_opacity_index = clampi(int(cfg.get_value("touch","opacity",1)),0,2)
 		mobile_mirrored = bool(cfg.get_value("touch","mirrored",false))
+		mobile_positions = MobileControls.sanitize_positions(cfg.get_value("touch","positions",{}))
 
 func change_mobile_setting(kind: String) -> void:
 	match kind:
 		"size": mobile_size_index = (mobile_size_index+1)%3
 		"opacity": mobile_opacity_index = (mobile_opacity_index+1)%3
 		"hand": mobile_mirrored = not mobile_mirrored
+	save_mobile_settings()
+	update_mobile_setting_labels()
+	update_mobile_layout()
+
+func save_mobile_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("touch","size",mobile_size_index)
 	cfg.set_value("touch","opacity",mobile_opacity_index)
 	cfg.set_value("touch","mirrored",mobile_mirrored)
-	cfg.save(MOBILE_SETTINGS_PATH)
-	update_mobile_setting_labels()
-	update_mobile_layout()
+	cfg.set_value("touch","positions",mobile_positions)
+	if cfg.save(MOBILE_SETTINGS_PATH) != OK:
+		push_warning("Unable to save touch control preferences")
 
 func update_mobile_setting_labels() -> void:
 	if is_instance_valid(mobile_size_button):
@@ -154,6 +163,28 @@ func update_mobile_setting_labels() -> void:
 		mobile_opacity_button.text = "OPACITY: "+MobileControls.OPACITY_NAMES[mobile_opacity_index]
 	if is_instance_valid(mobile_hand_button):
 		mobile_hand_button.text = "LAYOUT: "+("LEFT-HANDED" if mobile_mirrored else "RIGHT-HANDED")
+
+func begin_mobile_layout_edit() -> void:
+	if not paused or not is_instance_valid(mobile_controls) or is_instance_valid(mobile_edit_overlay):
+		return
+	overlay.hide()
+	mobile_controls.set_editing(true)
+	mobile_edit_overlay = screen()
+	var toolbar := panel(mobile_edit_overlay,Rect2(390,12,500,108),Color(0.035,0.06,0.11,0.98))
+	text_at(toolbar,"DRAG TOUCH BUTTONS TO MOVE THEM",Vector2(32,10),21)
+	button_at(toolbar,"RESET",Rect2(32,48,202,46),mobile_controls.reset_layout)
+	button_at(toolbar,"DONE",Rect2(266,48,202,46),finish_mobile_layout_edit)
+
+func finish_mobile_layout_edit() -> void:
+	if not is_instance_valid(mobile_edit_overlay):
+		return
+	mobile_positions = mobile_controls.custom_positions.duplicate()
+	mobile_controls.set_editing(false)
+	mobile_edit_overlay.hide()
+	mobile_edit_overlay.queue_free()
+	mobile_edit_overlay = null
+	overlay.show()
+	save_mobile_settings()
 
 func run_export_probe() -> void:
 	var probe = RuntimeProbe.new()
@@ -312,6 +343,7 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 
 func clear_match() -> void:
 	if is_instance_valid(mobile_controls):
+		mobile_controls.set_editing(false)
 		mobile_controls.set_active(false)
 	mobile_controls = null
 	mobile_pause = null
@@ -324,19 +356,21 @@ func clear_match() -> void:
 		stage_root.process_mode = Node.PROCESS_MODE_DISABLED
 		stage_root.queue_free()
 		stage_root = null
-	for control in [hud,overlay,menu,loading_screen]:
+	for control in [hud,overlay,menu,loading_screen,mobile_edit_overlay]:
 		if is_instance_valid(control):
 			control.hide()
 			control.queue_free()
 	hud = null
 	overlay = null
 	menu = null
+	mobile_edit_overlay = null
 	loading_screen = null
 	match_loading = false
 	quality_option = null
 	projectile_platforms.clear()
 	fighters.clear()
 	stats.clear()
+	health_values.clear()
 	health_bars.clear()
 	finish_banner = null
 	guide_open = false
@@ -569,11 +603,12 @@ func create_hud(stage_name: String) -> void:
 		rule(card,Rect2(0,0,328,3),Color("79bfc1") if i==0 else Color("d58f77"))
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		texture_at(card,Rect2(8,6,78,90),load(Catalog.ROOT+str(data["sprite"])))
-		stats.append(text_at(card,"",Vector2(94,5),23))
-		var hp_label := text_at(card,"HP",Vector2(94,76),12)
-		hp_label.tooltip_text = "Health. Reaching zero ends the match. Falling costs 25 HP."
-		hp_label.add_theme_color_override("font_color",Color("b8c7d8"))
-		health_bars.append(make_health_bar(card,Rect2(122,78,186,13)))
+		stats.append(text_at(card,"",Vector2(94,9),21))
+		var hp_label := text_at(card,"",Vector2(224,9),20)
+		hp_label.size.x = 84
+		hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		health_values.append(hp_label)
+		health_bars.append(make_health_bar(card,Rect2(94,76,214,16)))
 	var center := panel(hud,Rect2(500,16,280,104),Color(0.025,0.045,0.075,0.90))
 	clock_label = text_at(center,"03:00",Vector2(0,3),34)
 	clock_label.size.x = 280
@@ -679,12 +714,15 @@ func update_hud() -> void:
 	for i in range(2):
 		var f = fighters[i]
 		var hp: float = f.health()
-		var stat_text := "%s  %s\n%d / 100 HP" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,ceili(hp)]
+		var stat_text := "%s  %s" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name]
 		if stats[i].text!=stat_text:
 			stats[i].text = stat_text
-		var stat_color := Color("ff987d") if hp<=30 else Color("f4f7fc")
-		if stats[i].get_theme_color("font_color")!=stat_color:
-			stats[i].add_theme_color_override("font_color",stat_color)
+		var health_text := "%d HP" % ceili(hp)
+		if health_values[i].text!=health_text:
+			health_values[i].text = health_text
+		var health_color := Color("ff987d") if hp<=30 else Color("f4f7fc")
+		if health_values[i].get_theme_color("font_color")!=health_color:
+			health_values[i].add_theme_color_override("font_color",health_color)
 		if absf(health_bars[i].value-hp)>=0.005:
 			health_bars[i].value = hp
 		var fill := health_bars[i].get_theme_stylebox("fill") as StyleBoxFlat
@@ -933,6 +971,9 @@ func show_ko_pose(fighter) -> void:
 	tween.tween_callback(pose.queue_free)
 
 func toggle_pause() -> void:
+	if is_instance_valid(mobile_edit_overlay):
+		finish_mobile_layout_edit()
+		return
 	if ended:
 		return
 	paused = not paused
@@ -946,7 +987,7 @@ func toggle_pause() -> void:
 	get_tree().paused = paused
 	if paused:
 		overlay = screen()
-		var pause_rect := Rect2(420,140,440,440) if OS.has_feature("android") else Rect2(420,206,440,300)
+		var pause_rect := Rect2(420,113,440,494) if OS.has_feature("android") else Rect2(420,206,440,300)
 		var p := panel(overlay,pause_rect,Color(0.035,0.06,0.11,0.98))
 		text_at(p,"MATCH PAUSED",Vector2(50,28),34)
 		button_at(p,"RESUME",Rect2(36,98,368,48),toggle_pause)
@@ -956,6 +997,7 @@ func toggle_pause() -> void:
 			mobile_size_button = button_at(p,"",Rect2(36,272,368,44),change_mobile_setting.bind("size"))
 			mobile_opacity_button = button_at(p,"",Rect2(36,324,368,44),change_mobile_setting.bind("opacity"))
 			mobile_hand_button = button_at(p,"",Rect2(36,376,368,44),change_mobile_setting.bind("hand"))
+			button_at(p,"EDIT TOUCH LAYOUT",Rect2(36,428,368,44),begin_mobile_layout_edit)
 			update_mobile_setting_labels()
 	elif is_instance_valid(overlay):
 		overlay.hide()
