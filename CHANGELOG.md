@@ -2,6 +2,9 @@
 
 ## V2 development candidate (not released)
 
+- Added movable mobile controls, clearer health cards, and consistent Frost ice effects across platforms.
+- Added Easy, Normal and Hard CPU behavior and fixed a cooldown issue that could prevent edge recovery.
+
 - Retuned five fighters for health-only combat using matched and held-out AI bouts; preserved their signature effects. The tests found narrower disparities, not competitive parity.
 - Consolidated duplicate projectile-lifetime bookkeeping without changing hit rules. Cross-platform validation of this combined candidate is pending.
 

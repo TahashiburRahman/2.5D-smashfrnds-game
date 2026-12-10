@@ -35,7 +35,11 @@ var jumps := 2
 var coyote := 0.0
 var jump_buffer := 0.0
 var shadow: Polygon2D
+const CpuDifficulty = preload("res://scripts/cpu_difficulty.gd")
+var bot_difficulty := CpuDifficulty.Level.NORMAL
 var bot_tick := 0.0
+var bot_recovery_tick := 0.0
+var bot_guard_left := 0.0
 var bot_jump := false
 var bot_light := false
 var bot_heavy := false
@@ -156,17 +160,21 @@ func bot_controls() -> float:
 	var dx: float = opponent.position.x-position.x
 	var dy: float = opponent.position.y-position.y
 	if position.x < 115 or position.x > 1165 or position.y > floor_y+45:
-		if jumps > 0 and velocity.y > -80 and bot_tick <= 0:
+		# A recent attack decision must not prevent using the remaining jump.
+		if jumps > 0 and velocity.y > -80 and bot_recovery_tick <= 0 and stun <= 0 and not statuses.locked() and not statuses.has("root"):
 			bot_jump = true
-			bot_tick = 0.25
+			bot_recovery_tick = 0.25
+			bot_tick = maxf(bot_tick, bot_recovery_tick)
 		return signf(640-position.x)
 	if attack_left <= 0 and dodge_left <= 0 and stun <= 0 and reflect_left <= 0 and absf(dx) > 4:
 		facing = 1 if dx >= 0 else -1
 	var preferred := float(profile["preferred_range"])
 	var light: Dictionary = profile["light"]
 	var heavy: Dictionary = profile["heavy"]
-	if bot_tick <= 0:
-		bot_tick = 0.18+randf()*0.18
+	var decide_now := bot_tick <= 0.0
+	var easy := bot_difficulty == CpuDifficulty.Level.EASY
+	if decide_now:
+		bot_tick = CpuDifficulty.think_interval(bot_difficulty, randf())
 		if absf(dy)<65:
 			var can_light := absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
 			var can_heavy := absf(dx)<float(heavy["reach"])*0.85*(Geometry.MELEE_REACH_SCALE if heavy["kind"]=="melee" else 1.0)
@@ -174,7 +182,11 @@ func bot_controls() -> float:
 			bot_light = can_light and not bot_heavy
 		elif dy < -70 and jumps > 0:
 			bot_jump = true
-	bot_guard = opponent.attack_left > 0 and absf(dx) < 100 and not (bot_light or bot_heavy)
+	var guard_threat: bool = opponent.attack_left > 0 and absf(dx) < 100
+	if easy and decide_now and guard_threat and not (bot_light or bot_heavy):
+		bot_guard_left = 0.16
+	bot_guard = guard_threat and not (bot_light or bot_heavy) and (not easy or bot_guard_left > 0)
+	var try_reaction := not easy or decide_now
 	# Keep a raised parry active for its full window; don't drop it merely
 	# because the cooldown started on the preceding physics tick.
 	if reflect_left>0 and guard and stun<=0 and not statuses.locked():
@@ -182,7 +194,7 @@ func bot_controls() -> float:
 		bot_light = false
 		bot_heavy = false
 		return 0.0
-	if profile.has("reflect_window") and reflect_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0:
+	if try_reaction and profile.has("reflect_window") and reflect_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0:
 		for shot in get_tree().get_nodes_in_group("match_projectile"):
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self or shot.reflected:
 				continue
@@ -193,7 +205,7 @@ func bot_controls() -> float:
 				bot_light = false
 				bot_heavy = false
 				break
-	if attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
+	if try_reaction and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
 		for shot in get_tree().get_nodes_in_group("match_projectile"):
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self:
 				continue
@@ -214,7 +226,7 @@ func bot_controls() -> float:
 				bot_guard = false
 				return 0.0
 	# Blaze can spend his longer dodge cooldown to enter melee range.
-	if (profile.has("rush") or bool(profile.get("approach_dash",false))) and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
+	if try_reaction and (profile.has("rush") or bool(profile.get("approach_dash",false))) and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
 		facing = 1 if dx>0 else -1
 		bot_dodge = true
 		bot_light = false
@@ -247,6 +259,8 @@ func _physics_process(delta: float) -> void:
 	dodge_cd = maxf(0,dodge_cd-delta)
 	drop_left = maxf(0,drop_left-delta)
 	bot_tick = maxf(0,bot_tick-delta)
+	bot_recovery_tick = maxf(0,bot_recovery_tick-delta)
+	bot_guard_left = maxf(0,bot_guard_left-delta)
 	set_collision_mask_value(3,drop_left <= 0)
 	jump_buffer = maxf(0,jump_buffer-delta)
 	coyote = maxf(0,coyote-delta)
@@ -582,6 +596,8 @@ func reset_after_fall() -> void:
 	attack_fired = false
 	strike_active_tick = false
 	bot_tick = 0
+	bot_recovery_tick = 0
+	bot_guard_left = 0
 	shield.hide()
 	jumps = 2
 	stun = 0

@@ -49,6 +49,9 @@ var finish_banner: Label
 const FINISH_DURATION := 0.9
 var clock_label: Label
 var mode: OptionButton
+const CpuDifficulty = preload("res://scripts/cpu_difficulty.gd")
+var cpu_difficulty := CpuDifficulty.Level.NORMAL
+var cpu_difficulty_option: OptionButton
 var pick1: OptionButton
 var pick2: OptionButton
 var pickmap: OptionButton
@@ -444,6 +447,11 @@ func show_menu() -> void:
 		muted_at(shell,"TOUCH CONTROLS  /  OFFLINE CPU BATTLES",Vector2(24,579),14)
 	else:
 		muted_at(shell,"P1  A/D  W/S  F/G/H/R      P2  ARROWS  J/K/L/U",Vector2(24,579),14)
+	muted_at(shell,"CPU DIFFICULTY",Vector2(480,557),14)
+	cpu_difficulty_option = option_at(shell,Rect2(480,580,305,35),CpuDifficulty.NAMES,cpu_difficulty)
+	cpu_difficulty_option.disabled = mode.selected != 0
+	cpu_difficulty_option.item_selected.connect(func(index: int): cpu_difficulty = index)
+	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = index != 0)
 	button_at(shell,"FIGHT",Rect2(811,559,267,55),start_selected)
 	button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
 	rule(shell,Rect2(24,629,1172,1),Color("414a50"))
@@ -562,6 +570,8 @@ func start_match() -> void:
 		var fighter = Fighter.new()
 		fighter.setup(data,catalog.frames_for(data["id"]),i+1,i==1 and selection[0]==0,Vector2(365 if i==0 else 915,floor_line.z-8),floor_line.z,catalog.visual_settings(data["id"]))
 		fighter.stage_floor = floor_line
+		if fighter.cpu:
+			fighter.bot_difficulty = cpu_difficulty
 		fighter.strike.connect(resolve_strike)
 		fighter.rush_contact.connect(resolve_rush)
 		stage_root.add_child(fighter)
