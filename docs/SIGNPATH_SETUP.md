@@ -10,3 +10,7 @@ This is a non-publishing integration template. SignPath approval, asset rights, 
 6. After approval, add required attribution to code-signing policy, README and future release pages. This preparation is not an application submission or certificate issuance.
 
 References: https://docs.signpath.io/trusted-build-systems/github ; https://signpath.org/terms ; https://docs.godotengine.org/en/4.3/tutorials/export/exporting_for_windows.html .
+
+## Approval preflight and one-download distribution
+
+Use [the application brief](SIGNPATH_APPLICATION.md). Foundation rules require signing only eligible project-built binaries, with an exception permitting unsigned upstream OSS components within signed installers. Ask explicitly whether the Godot export EXE may be signed; if not, prefer a project-built signed setup EXE (with uninstall support) containing the upstream runtime and game PCK, subject to Foundation approval. Do not sign the official upstream template as if it were wholly project-authored. The existing single-file Godot 4.3 embedded-PCK EXE cannot be signed safely as-is per Godot documentation. Preserve the stable binary; prepare a new tested release. Even valid newly signed binaries may show SmartScreen warnings; do not promise warning-free downloads. Test on actual supported Windows versions and submit genuine false-positive detections to Microsoft for review where applicable.
