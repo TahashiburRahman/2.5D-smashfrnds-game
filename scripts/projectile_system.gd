@@ -14,9 +14,24 @@ static func entry_time(x: float,dx: float,lo: float,hi: float) -> float:
 		return INF
 	return maxf(0.0,first)
 
+# True time of contact in the current tick, not fraction of shortened travel.
+# A nearly expired projectile exists only until its own range budget runs out.
+static func active_fraction(distance: float,full_travel: float) -> float:
+	return clampf(distance/maxf(absf(full_travel),0.00001),0.0,1.0)
+
+static func path_clear(start: Vector2,end: Vector2,radius: float,platforms: Array) -> bool:
+	# Used by Gale Palm: do not redirect through a solid ledge.
+	for line in platforms:
+		if start.y<line.z-radius or start.y>line.z+12+radius:
+			continue
+		if entry_time(start.x,end.x-start.x,line.x-radius,line.y+radius)<=1.0:
+			return false
+	return true
+
 static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,on_reflect: Callable,on_defense: Callable) -> void:
 	var shots: Array = []
 	var travel: Array[float] = []
+	var lifetime: Array[float] = []
 	for shot in stage.get_tree().get_nodes_in_group("match_projectile"):
 		if shot.get_parent()!=stage:
 			continue
@@ -24,7 +39,9 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 			shot.retire()
 			continue
 		shots.append(shot)
-		travel.append(minf(float(shot.distance_left),float(shot.speed)*delta)*shot.direction)
+		var full: float = float(shot.speed)*delta*shot.direction
+		travel.append(full)
+		lifetime.append(active_fraction(float(shot.distance_left),full))
 	var events: Array[Dictionary] = []
 	for i in range(shots.size()):
 		var a = shots[i]
@@ -33,12 +50,14 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 			if a.position.y<line.z-a.radius or a.position.y>line.z+12+a.radius:
 				continue
 			var t := entry_time(a.position.x,travel[i],line.x-a.radius,line.y+a.radius)
-			if t<=1.0:
+			if t<=lifetime[i]:
 				events.append({"t":t,"kind":0,"i":i,"j":-1})
 		var center: Vector2 = a.target.position+Vector2(0,-46)
-		if absf(center.y-a.position.y)<=52:
+		if absf(center.y-a.position.y)>52 or absf(center.x-a.position.x)>24:
+			a.bypassing_target = false
+		if not a.bypassing_target and absf(center.y-a.position.y)<=52:
 			var t := entry_time(a.position.x,travel[i],center.x-24,center.x+24)
-			if t<=1.0:
+			if t<=lifetime[i]:
 				events.append({"t":t,"kind":2,"i":i,"j":-1})
 		for j in range(i+1,shots.size()):
 			var b = shots[j]
@@ -46,7 +65,7 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 				continue
 			var radius: float = a.radius+b.radius
 			var t := entry_time(a.position.x-b.position.x,travel[i]-travel[j],-radius,radius)
-			if t<=1.0:
+			if t<=minf(lifetime[i],lifetime[j]):
 				events.append({"t":t,"kind":1,"i":i,"j":j})
 	events.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if a["t"]==b["t"]:
@@ -99,6 +118,10 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 					a.reflect_at(point)
 					redirected[i] = true
 					on_reflect.call(point)
+				elif a.target.invuln>0:
+					# Ordinary dodge/respawn protection is not a projectile destroyer.
+					# Titan's charge above is the explicit exception.
+					a.bypassing_target = true
 				else:
 					a.retire()
 					a.hit_callback.call(a.source,a.target,a.move,a.heavy,a.direction)
@@ -107,6 +130,6 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 		if redirected.has(i):
 			continue
 		if shot.valid_shot():
-			shot.advance(absf(travel[i]),delta)
+			shot.advance(absf(travel[i])*lifetime[i],delta*lifetime[i])
 		elif shot.live:
 			shot.retire()

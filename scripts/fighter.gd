@@ -145,7 +145,7 @@ func bot_controls() -> float:
 			bot_jump = true
 			bot_tick = 0.25
 		return signf(640-position.x)
-	if attack_left <= 0 and stun <= 0 and absf(dx) > 4:
+	if attack_left <= 0 and dodge_left <= 0 and stun <= 0 and reflect_left <= 0 and absf(dx) > 4:
 		facing = 1 if dx >= 0 else -1
 	var preferred := float(profile["preferred_range"])
 	var light: Dictionary = profile["light"]
@@ -160,7 +160,14 @@ func bot_controls() -> float:
 		elif dy < -70 and jumps > 0:
 			bot_jump = true
 	bot_guard = opponent.attack_left > 0 and absf(dx) < 100 and not (bot_light or bot_heavy)
-	if profile.has("reflect_window") and reflect_cd<=0 and attack_left<=0 and stun<=0:
+	# Keep a raised parry active for its full window; don't drop it merely
+	# because the cooldown started on the preceding physics tick.
+	if reflect_left>0 and guard and stun<=0 and not statuses.locked():
+		bot_guard = true
+		bot_light = false
+		bot_heavy = false
+		return 0.0
+	if profile.has("reflect_window") and reflect_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0:
 		for shot in get_tree().get_nodes_in_group("match_projectile"):
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self or shot.reflected:
 				continue
@@ -171,7 +178,7 @@ func bot_controls() -> float:
 				bot_light = false
 				bot_heavy = false
 				break
-	if attack_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
+	if attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
 		for shot in get_tree().get_nodes_in_group("match_projectile"):
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self:
 				continue
@@ -299,14 +306,14 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x,0,2200*delta)
 			clip(&"block")
 		elif (light_now or heavy_now) and attack_cd <= 0:
-			if cpu and is_instance_valid(opponent):
-				facing = 1 if opponent.position.x>=position.x else -1
+			# bot_controls already chooses facing, including projectile responses.
 			attack_heavy = heavy_now
 			attack_left = 0.46 if heavy_now else 0.30
 			attack_cd = attack_left+float(profile["recovery"])
 			attack_elapsed = 0
 			attack_fired = false
 			art.play(&"heavy_attack" if heavy_now else &"light_attack")
+			art.set_frame_and_progress(0,0.0)
 		else:
 			velocity.x = move_toward(velocity.x,axis*move_speed*statuses.speed_factor(),2200*delta)
 			if jump_buffer > 0 and down_now and is_on_floor() and position.y < floor_y-35:

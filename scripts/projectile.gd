@@ -14,6 +14,8 @@ var hit_callback: Callable
 var age := 0.0
 var live := true
 var reflected := false
+# Ignore the remainder of an overlap if it began during invulnerability.
+var bypassing_target := false
 var strength := 1
 var radius := 9.0
 
@@ -52,6 +54,7 @@ func reflect_at(point: Vector2,damage_factor: float = -1.0) -> void:
 	target_stock = target.stocks
 	direction = -direction
 	reflected = true
+	bypassing_target = false
 	var factor := float(source.profile.get("reflect_damage",0.8)) if damage_factor<0 else damage_factor
 	move["damage"] = float(move["damage"])*factor
 	if damage_factor>=0:

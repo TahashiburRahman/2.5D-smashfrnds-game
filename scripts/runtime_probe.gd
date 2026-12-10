@@ -17,6 +17,7 @@ func ticks(game, count: int) -> void:
 	await game.get_tree().process_frame
 
 func run(game) -> int:
+	seed(71)
 	check(game.catalog.problems.is_empty(),"catalog initializes")
 	if not game.catalog.problems.is_empty():
 		return 1
@@ -157,6 +158,8 @@ func run(game) -> int:
 	await test_paladin_reflect(game)
 	await test_signature_polish(game)
 	await test_nyx_echo(game)
+	await test_regression_edges(game)
+	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -555,3 +558,121 @@ func test_nyx_echo(game) -> void:
 	check(a.shadow_echo.echoes.is_empty() and a.shadow_echo.chain_left==0.0,"stock loss clears Nyx echoes and streak")
 	game.show_menu()
 	await ticks(game,2)
+
+func test_regression_edges(game) -> void:
+	# Real CPU parry must stay active until the arrow reaches the shield.
+	game.selection = [0,roster_index(game,"dune"),roster_index(game,"aegis"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 340
+	b.position.x = 700
+	a.facing = 1
+	game.resolve_strike(a,false)
+	await ticks(game,38)
+	check(b.damage==0.0 and b.reflect_cd>0,"CPU Aegis retains timed guard until impact")
+	await ticks(game,45)
+	check(a.damage>0.0,"CPU Aegis returns projectile damage")
+	# Ordinary invulnerability must let a projectile pass, not shatter it.
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"shade"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.set_physics_process(false)
+	b.set_physics_process(false)
+	a.position.x = 400
+	b.position.x = 500
+	a.facing = 1
+	b.invuln = 0.22
+	game.resolve_strike(a,false)
+	await ticks(game,7)
+	var shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(shots.size()==1 and b.damage==0.0,"invulnerable fighter does not destroy shot")
+	if shots.size()==1:
+		check(shots[0].bypassing_target,"overlap recorded during invulnerability")
+	b.invuln = 0.0
+	await ticks(game,12)
+	check(b.damage==0.0,"protected overlap does not hit again as immunity expires")
+	shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(shots.size()==1 and shots[0].position.x>b.position.x+24,"ordinary dodge lets shot continue beyond fighter")
+	# Nearly expired shot must not clash at a fictitious later time.
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.set_physics_process(false)
+	b.set_physics_process(false)
+	a.position.x = 350
+	b.position.x = 850
+	a.facing = 1
+	b.facing = -1
+	game.resolve_strike(a,false)
+	game.resolve_strike(b,false)
+	shots = game.get_tree().get_nodes_in_group("match_projectile")
+	var first = shots[0]
+	var second = shots[1]
+	first.position.x = 600
+	second.position.x = 625
+	first.distance_left = 1.0
+	# Full relative travel is ~22.7px/tick; clash entry is 7px away.
+	# First shot expires after ~0.088 of a tick, before contact at ~0.309.
+	await ticks(game,2)
+	shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(shots.size()==1 and shots[0].source==b,"expired projectile cannot cancel a later arriving shot")
+	# Defensive facing cannot flip during a CPU charge.
+	game.selection = [0,roster_index(game,"dune"),roster_index(game,"titan"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 800
+	b.position.x = 600
+	b.facing = -1
+	b.dodge_left = 0.22
+	b.dodge_cd = 1.0
+	b.charge_ready = true
+	await ticks(game,4)
+	check(b.facing==-1 and b.position.x<580,"CPU Titan keeps committed charge direction")
+	# A ledge between palm and shot cannot be bypassed by deflection.
+	var system = preload("res://scripts/projectile_system.gd")
+	check(not system.path_clear(Vector2(210,300),Vector2(270,300),9.0,[Vector3(220,462,294)]),"ledge occludes Gale Palm deflection")
+	check(system.path_clear(Vector2(210,260),Vector2(270,260),9.0,[Vector3(220,462,294)]),"clear overhead deflection path")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_roster_sweep(game) -> void:
+	# Each roster member on all three maps; alternate CPU and local mode.
+	# Exercise real P1 light/heavy/dodge inputs and repeatedly tear down stages.
+	for arena in range(3):
+		for index in range(10):
+			var mode := (index+arena)%2
+			game.selection = [mode,index,(index+1)%10,arena]
+			game.start_match()
+			await ticks(game,25)
+			var a = game.fighters[0]
+			var b = game.fighters[1]
+			var tag := "%s / arena %d / mode %d" % [a.fighter_id,arena,mode]
+			check(a.active and b.active and a.is_on_floor() and b.is_on_floor(),tag+" starts with grounded fighters")
+			check(b.cpu==(mode==0) and a.profile.has("light") and a.profile.has("heavy"),tag+" mode and move profile")
+			a.position.x = 400
+			b.position.x = 520
+			a.facing = 1
+			Input.action_press("p1_light")
+			await ticks(game,2)
+			Input.action_release("p1_light")
+			await ticks(game,34)
+			Input.action_press("p1_heavy")
+			await ticks(game,2)
+			Input.action_release("p1_heavy")
+			await ticks(game,45)
+			Input.action_press("p1_dodge")
+			await ticks(game,2)
+			Input.action_release("p1_dodge")
+			await ticks(game,12)
+			check(is_finite(a.damage) and is_finite(b.damage) and a.position.is_finite() and b.position.is_finite(),tag+" finite combat state")
+			game.show_menu()
+			await ticks(game,2)
+			check(game.fighters.is_empty() and game.get_tree().get_nodes_in_group("match_projectile").is_empty(),tag+" clean menu teardown")

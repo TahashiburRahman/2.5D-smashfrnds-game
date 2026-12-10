@@ -436,6 +436,8 @@ func try_gale_deflect(attacker) -> bool:
 		var gap: float = (shot.position.x-attacker.position.x)*attacker.facing
 		if gap<0 or gap>float(attacker.profile["deflect_range"]) or absf(shot.position.y-(attacker.position.y-46))>52:
 			continue
+		if not ProjectileSystem.path_clear(shot.position,attacker.position+Vector2(0,-46),float(shot.radius),projectile_platforms):
+			continue
 		if gap<best:
 			nearest = shot
 			best = gap
