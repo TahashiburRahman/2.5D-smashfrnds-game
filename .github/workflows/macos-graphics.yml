@@ -1,0 +1,114 @@
+name: macOS graphical and crash regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-graphics.yml'
+      - 'tests/ui_render_probe.gd'
+      - 'tests/animation_render_probe.gd'
+      - 'tests/final_matchup_render.gd'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-graphics:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch published Mac app and verify download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir release extracted
+          gh release download v1.5.0-macos-preview.1 --repo "$GITHUB_REPOSITORY" --pattern 'SmashFrnds-v1.5.0-macos-universal.zip' --pattern 'SHA256SUMS-macos.txt' --dir release
+          (cd release && shasum -a 256 -c SHA256SUMS-macos.txt)
+          ditto -x -k release/SmashFrnds-v1.5.0-macos-universal.zip extracted
+          app="$PWD/extracted/SmashFrnds.app"
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/$binary" -verify_arch x86_64 arm64
+          echo "APP_BINARY=$app/Contents/MacOS/$binary" >> "$GITHUB_ENV"
+          uname -m
+      - name: Launch published app with graphics enabled
+        run: |
+          set -euo pipefail
+          "$APP_BINARY" --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --quit-after 180 --log-file "$RUNNER_TEMP/mac-window-launch.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-window-launch.log"; then exit 1; fi
+          grep -E 'OpenGL API|OpenGL.*Renderer|OpenGL.*Compatibility' "$RUNNER_TEMP/mac-window-launch.log"
+      - name: Run published app gameplay probe with graphics enabled
+        run: |
+          set -euo pipefail
+          "$APP_BINARY" --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --log-file "$RUNNER_TEMP/mac-rendered-gameplay.log" -- --smashfrnds-smoke
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mac-rendered-gameplay.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-rendered-gameplay.log"; then exit 1; fi
+      - name: Install matching Godot editor
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/godot43"
+          mkdir -p "$dir"
+          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_macos.universal.zip -o "$dir/editor.zip"
+          ditto -x -k "$dir/editor.zip" "$dir/editor"
+          godot="$dir/editor/Godot.app/Contents/MacOS/Godot"
+          "$godot" --version
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Import current main source
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --editor --import --log-file "$RUNNER_TEMP/mac-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-import.log"; then exit 1; fi
+      - name: Render UI and save actual viewport screenshots
+        env:
+          UI_CAPTURE_DIR: ${{ runner.temp }}/ui-captures
+        run: |
+          set -euo pipefail
+          "$GODOT" --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --script tests/ui_render_probe.gd --log-file "$RUNNER_TEMP/mac-ui-render.log"
+          grep -E 'UI_RENDER_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mac-ui-render.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-ui-render.log"; then exit 1; fi
+      - name: Render attacks and exercise all quality presets
+        run: |
+          set -euo pipefail
+          "$GODOT" --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --script tests/animation_render_probe.gd --log-file "$RUNNER_TEMP/mac-animation-render.log"
+          grep -E 'ANIMATION_RENDER_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mac-animation-render.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-animation-render.log"; then exit 1; fi
+      - name: Render 45 fighter matchups across three arenas
+        run: |
+          set -euo pipefail
+          for arena in 0 1 2; do
+            export FINAL_ARENA="$arena"
+            export FINAL_CAPTURE_DIR="$RUNNER_TEMP/matchups-$arena"
+            "$GODOT" --path . --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --script tests/final_matchup_render.gd --log-file "$RUNNER_TEMP/mac-matchups-$arena.log"
+            grep -E 'FINAL_MATCHUP_RESULT matches=15 rendered=15 checks=[0-9]+ failures=0' "$RUNNER_TEMP/mac-matchups-$arena.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-matchups-$arena.log"; then exit 1; fi
+          done
+      - name: Collect crash reports
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/crash-reports"
+          if [[ -d "$HOME/Library/Logs/DiagnosticReports" ]]; then
+            find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -type f \( -iname '*SmashFrnds*' -o -iname '*Godot*' \) -exec cp {} "$RUNNER_TEMP/crash-reports/" \;
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-graphics-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/mac-*.log
+            ${{ runner.temp }}/ui-captures/*.png
+            ${{ runner.temp }}/matchups-*/*.png
+            ${{ runner.temp }}/crash-reports/*
+          if-no-files-found: ignore

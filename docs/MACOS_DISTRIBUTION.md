@@ -17,3 +17,6 @@ README now reserves exactly three choices: standalone Windows EXE, Mac .app deli
 First Mac CI run 48534650264 passed 593 source checks but failed Universal export because ETC2/ASTC import was disabled. Added rendering/textures/vram_compression/import_etc2_astc=true to project.godot; rerun exact CI, then test both native runners. No art or gameplay changes.
 
 Owner now prioritizes runnable Mac app without waiting for Apple notarization. Public preview tag v1.5.0-macos-preview.1 is permitted after successful native smoke tests and combined packaging. README links will explicitly label the ad-hoc signed preview and possible Gatekeeper block. Future notarized release retains separate tag. Corrected lipo argument ordering following run 48537241194; do not claim runtime pass until observed.
+
+## Published preview and graphics audit
+Preview v1.5.0-macos-preview.1 published successfully in run 48540600485; actual native headless app tests passed 593/593 on both architectures. See the separate macos-graphics.yml workflow for windowed public app launch, rendered gameplay, source graphical probes, captures and crash logs. This workflow is read-only; it never republishes a release. Fix confirmed defects on main and publish a new version only after tests. Real device graphics/audio and Gatekeeper acceptance are not established by CI.

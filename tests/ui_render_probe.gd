@@ -22,6 +22,19 @@ func capture(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	check(img!=null and not img.is_empty(),name+" rendered")
+	if img!=null and not img.is_empty():
+		# Detect uniform/black frame captures, not pixel-perfect visual correctness.
+		var sample := img.get_pixel(0,0)
+		var varied := false
+		for y in range(0,img.get_height(),16):
+			for x in range(0,img.get_width(),16):
+				var pixel := img.get_pixel(x,y)
+				if absf(pixel.r-sample.r)+absf(pixel.g-sample.g)+absf(pixel.b-sample.b)>0.08:
+					varied = true
+					break
+			if varied:
+				break
+		check(varied,name+" contains non-uniform visible content")
 	if img!=null and not img.is_empty() and not directory.is_empty():
 		check(img.save_png(directory+"/"+name+".png")==OK,name+" saved")
 
