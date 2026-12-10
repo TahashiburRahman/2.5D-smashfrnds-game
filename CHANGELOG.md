@@ -1,5 +1,10 @@
 # Changelog
 
+## V2 development candidate (not released)
+
+- Retuned five fighters for health-only combat using matched and held-out AI bouts; preserved their signature effects. The tests found narrower disparities, not competitive parity.
+- Consolidated duplicate projectile-lifetime bookkeeping without changing hit rules. Cross-platform validation of this combined candidate is pending.
+
 ## Unreleased — health-only candidate
 
 - Replaced displayed percentages and stocks with 100 HP, zero-HP KOs, a 25 HP fall penalty, HP-based timeout results, and full-health rematches.

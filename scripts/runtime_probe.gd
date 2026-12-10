@@ -821,16 +821,16 @@ func test_balance_v7(game) -> void:
 	b.position.x = 580
 	a.facing = 1
 	game.resolve_strike(a,true)
-	check(b.statuses.has("root") and is_equal_approx(float(b.damage),15.0),"Thorn extended bind reaches target")
+	check(b.statuses.has("root") and is_equal_approx(float(b.damage),float(a.profile["heavy"]["damage"])),"Thorn extended bind reaches target")
 	b.invuln = 0
 	game.resolve_strike(a,false)
-	check(is_equal_approx(float(b.damage),28.0),"Thorn bound-target lash gains three damage points")
+	check(is_equal_approx(float(b.damage),float(a.profile["heavy"]["damage"])+float(a.profile["light"]["damage"])+3.0),"Thorn bound-target lash gains three damage points")
 	b.invuln = 0
 	b.guard = true
 	b.facing = -1
 	var before: float = b.damage
 	game.resolve_strike(a,false)
-	check(is_equal_approx(float(b.damage)-before,10.0*float(b.profile["guard"])),"guard prevents Thorn bound-target bonus")
+	check(is_equal_approx(float(b.damage)-before,float(a.profile["light"]["damage"])*float(b.profile["guard"])),"guard prevents Thorn bound-target bonus")
 	game.selection = [1,roster_index(game,"nyx"),roster_index(game,"dune"),0]
 	game.start_match()
 	await ticks(game,25)
@@ -929,7 +929,7 @@ func test_balance_v8(game) -> void:
 	var shots = game.get_tree().get_nodes_in_group("match_projectile")
 	check(shots.size()==1 and is_equal_approx(float(shots[0].speed),550.0),"Frost faster ice shard uses configured speed")
 	await ticks(game,32)
-	check(is_equal_approx(float(b.damage),7.0) and b.statuses.has("slow"),"Frost improved shard keeps slowing effect")
+	check(is_equal_approx(float(b.damage),float(a.profile["light"]["damage"])) and b.statuses.has("slow"),"Frost improved shard keeps slowing effect")
 	b.position.x = 520
 	b.invuln = 0
 	game.resolve_strike(a,true)

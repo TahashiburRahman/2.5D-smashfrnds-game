@@ -27,8 +27,7 @@ var redraw_elapsed := 0.0
 func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callable) -> void:
 	source = attacker
 	target = victim
-	source_epoch = attacker.respawn_epoch
-	target_epoch = victim.respawn_epoch
+	_snapshot_respawn_epochs()
 	direction = attacker.facing
 	heavy = is_heavy
 	strength = 2 if heavy else 1
@@ -47,8 +46,22 @@ func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callabl
 	hit_callback = callback
 	add_to_group("match_projectile")
 
+# A fall starts a new fighter lifetime for this shot; taking a hit does not.
+func _snapshot_respawn_epochs() -> void:
+	source_epoch = source.respawn_epoch
+	target_epoch = target.respawn_epoch
+
 func valid_shot() -> bool:
-	return live and not is_queued_for_deletion() and is_instance_valid(source) and is_instance_valid(target) and source.active and target.active and source.health()>0.0 and target.health()>0.0 and source.respawn_epoch==source_epoch and target.respawn_epoch==target_epoch
+	if not live or is_queued_for_deletion():
+		return false
+	if not is_instance_valid(source) or not is_instance_valid(target):
+		return false
+	return (
+		source.active and target.active
+		and source.health() > 0.0 and target.health() > 0.0
+		and source.respawn_epoch == source_epoch
+		and target.respawn_epoch == target_epoch
+	)
 
 func retire() -> void:
 	live = false
@@ -60,8 +73,7 @@ func reflect_at(point: Vector2,damage_factor: float = -1.0) -> void:
 	var reflector = target
 	target = source
 	source = reflector
-	source_epoch = source.respawn_epoch
-	target_epoch = target.respawn_epoch
+	_snapshot_respawn_epochs()
 	direction = -direction
 	if wind_visual:
 		build_wind_curve()

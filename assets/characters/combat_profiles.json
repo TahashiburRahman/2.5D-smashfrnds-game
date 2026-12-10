@@ -1,6 +1,6 @@
 {
-  "version": 8,
-  "notes": "Third balance candidate after 540-match audit. Provisional tuning; preserve signature mechanics and 1.25x scale. All damage is percentage, ranges logical pixels.",
+  "version": 9,
+  "notes": "Health-mode balance candidate from matched CPU audits. Preserve signature mechanics and scale. Damage is HP; ranges are logical pixels.",
   "fighters": {
     "aegis": {
       "speed": 270,
@@ -10,9 +10,9 @@
       "dodge_cd": 0.9,
       "tint": "78caff",
       "jump": 780,
-      "damage_taken": 0.96,
+      "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.14,
+      "recovery": 0.18,
       "preferred_range": 0,
       "light": {
         "name": "Radiant Fist",
@@ -25,7 +25,7 @@
       "heavy": {
         "name": "Guardian's Judgment",
         "kind": "area",
-        "damage": 16,
+        "damage": 14,
         "reach": 145,
         "vertical": 58,
         "knockback": 1.12
@@ -91,7 +91,7 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.11,
+      "recovery": 0.14,
       "preferred_range": 300,
       "light": {
         "name": "Sandshot",
@@ -107,10 +107,10 @@
         "name": "Sandstorm Arrow",
         "kind": "projectile",
         "damage": 14,
-        "reach": 680,
+        "reach": 645,
         "vertical": 80,
         "knockback": 1.08,
-        "speed": 790,
+        "speed": 750,
         "shape": "arrow"
       }
     },
@@ -129,7 +129,7 @@
       "light": {
         "name": "Ice Shard",
         "kind": "projectile",
-        "damage": 7,
+        "damage": 8,
         "reach": 500,
         "vertical": 80,
         "knockback": 0.65,
@@ -141,7 +141,7 @@
       "heavy": {
         "name": "Glacial Prison",
         "kind": "area",
-        "damage": 12,
+        "damage": 14,
         "reach": 175,
         "vertical": 75,
         "knockback": 0.78,
@@ -162,7 +162,7 @@
       "jump": 830,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.16,
+      "recovery": 0.13,
       "preferred_range": 155,
       "light": {
         "name": "Gale Palm",
@@ -282,7 +282,7 @@
       "light": {
         "name": "Briar Lash",
         "kind": "melee",
-        "damage": 10,
+        "damage": 11,
         "reach": 165,
         "vertical": 80,
         "knockback": 1.12,
@@ -291,12 +291,12 @@
       "heavy": {
         "name": "Briar Binding",
         "kind": "area",
-        "damage": 15,
+        "damage": 17,
         "reach": 190,
         "vertical": 65,
         "knockback": 0.4,
         "effect": "root",
-        "duration": 0.8
+        "duration": 0.85
       },
       "status_resist": {
         "root": 0.6
