@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "notes": "Initial balance values; damage is percentage, not HP. Effects do not stack. All ranges are logical pixels.",
   "fighters": {
     "aegis": {
@@ -212,6 +212,13 @@
       },
       "status_resist": {
         "poison": 0.5
+      },
+      "shadow_echo": {
+        "chain_window": 0.85,
+        "life": 0.24,
+        "spacing": 18,
+        "base_count": 2,
+        "chain_count": 3
       }
     },
     "shade": {

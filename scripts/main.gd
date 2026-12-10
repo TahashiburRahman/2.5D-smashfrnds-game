@@ -663,6 +663,7 @@ func finish_match() -> void:
 	elif a.stocks>0 and not is_equal_approx(a.damage,b.damage):
 		winner = 0 if a.damage<b.damage else 1
 	for f in fighters:
+		f.clear_shadow_echo()
 		f.active = false
 		f.set_physics_process(false)
 		f.shield.hide()

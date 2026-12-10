@@ -48,6 +48,7 @@ var deflect_cd := 0.0
 var charge_ready := false
 var bot_dodge := false
 var status_fx: Node2D
+var shadow_echo
 
 func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float, visual: Dictionary) -> void:
 	fighter_name = data["name"]
@@ -115,6 +116,10 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	add_child(status_label)
 	status_fx = preload("res://scripts/status_visual.gd").new()
 	add_child(status_fx)
+	if profile.has("shadow_echo"):
+		shadow_echo = preload("res://scripts/shadow_echo.gd").new()
+		shadow_echo.settings = profile["shadow_echo"]
+		add_child(shadow_echo)
 	position = spawn
 
 func clip(name: StringName) -> void:
@@ -195,6 +200,8 @@ func bot_controls() -> float:
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
+	if is_instance_valid(shadow_echo):
+		shadow_echo.tick(delta)
 	damage += statuses.tick(delta)
 	reflect_left = maxf(0.0,reflect_left-delta)
 	reflect_cd = maxf(0.0,reflect_cd-delta)
@@ -265,6 +272,11 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x,0,900*delta)
 		if not attack_fired and attack_elapsed >= (0.19 if attack_heavy else 0.10):
 			attack_fired = true
+			if is_instance_valid(shadow_echo):
+				if attack_heavy:
+					shadow_echo.clear()
+				else:
+					shadow_echo.light_strike(art,facing)
 			strike.emit(self,attack_heavy)
 		clip(&"heavy_attack" if attack_heavy else &"light_attack")
 	else:
@@ -421,6 +433,7 @@ func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
 func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
 	if not active or invuln > 0:
 		return false
+	clear_shadow_echo()
 	var blocked := guard and facing == -direction
 	damage += amount*float(profile["damage_taken"])*(float(profile["guard"]) if blocked else 1.0)
 	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
@@ -445,7 +458,12 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	art.play(&"hit")
 	return true
 
+func clear_shadow_echo() -> void:
+	if is_instance_valid(shadow_echo):
+		shadow_echo.clear()
+
 func lose_stock() -> void:
+	clear_shadow_echo()
 	reflect_left = 0.0
 	reflect_cd = 0.0
 	deflect_cd = 0.0

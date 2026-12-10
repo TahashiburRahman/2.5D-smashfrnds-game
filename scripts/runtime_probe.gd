@@ -156,6 +156,7 @@ func run(game) -> int:
 	await test_clashes_and_blink(game)
 	await test_paladin_reflect(game)
 	await test_signature_polish(game)
+	await test_nyx_echo(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -517,5 +518,40 @@ func test_signature_polish(game) -> void:
 	b.apply_status("burn",1.0,2.0)
 	game.resolve_strike(a,false)
 	check(is_equal_approx(float(b.damage),10.0),"Blaze follow-up punch gains small burning-target bonus")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_nyx_echo(game) -> void:
+	game.selection = [1,roster_index(game,"nyx"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 800
+	a.facing = 1
+	check(is_instance_valid(a.shadow_echo) and not is_instance_valid(b.shadow_echo),"only Nyx has shadow echoes")
+	Input.action_press("p1_light")
+	await ticks(game,2)
+	Input.action_release("p1_light")
+	await ticks(game,8)
+	check(a.shadow_echo.echoes.size()==2,"Nyx light strike creates two visual echoes")
+	check(b.damage==0.0 and game.fighters.size()==2,"echoes do not create extra fighters or ranged damage")
+	game.toggle_pause()
+	var chain_at_pause: float = a.shadow_echo.chain_left
+	await ticks(game,4)
+	check(a.shadow_echo.chain_left==chain_at_pause and a.shadow_echo.echoes.size()==2,"echo lifetime pauses with match")
+	game.toggle_pause()
+	await ticks(game,25)
+	check(a.shadow_echo.echoes.is_empty(),"echo sprites fade and expire")
+	b.position.x = a.position.x+60
+	Input.action_press("p1_light")
+	await ticks(game,2)
+	Input.action_release("p1_light")
+	await ticks(game,8)
+	check(a.shadow_echo.echoes.size()==3,"rapid successive light creates three echoes")
+	check(float(b.damage)>=6.0 and float(b.damage)<7.0 and b.statuses.has("poison"),"rapid strike deals ordinary single-hit damage and poison")
+	a.lose_stock()
+	check(a.shadow_echo.echoes.is_empty() and a.shadow_echo.chain_left==0.0,"stock loss clears Nyx echoes and streak")
 	game.show_menu()
 	await ticks(game,2)
