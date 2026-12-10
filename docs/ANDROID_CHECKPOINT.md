@@ -1,0 +1,8 @@
+# Android checkpoint — 2026-12-10
+Branch develop/android-multiplayer only. Main stays stable; no releases or hosting purchases. Resume from this file and .agents/skills/smashfrnds-android/SKILL.md, not chat history.
+- Previous verified export: run 48574769762, 593 gameplay + 21 touch checks, debug APK ARM64/x86_64, signature checked. No real device install evidence yet.
+- New: 571e494 adds Android readiness markers; 616ce30 adds API 34 emulator install/menu/fight/screenshots; 68555ce/f20f386 add isolated ENet transport; 49f3bb9 adds 13-check loopback probe; 66e44b2 wires probe into APK CI. New tests are pending until exact run logs confirm.
+- Transport is not integrated into gameplay or APK UI. No working LAN/online game yet. Next implement host/join UI and Android INTERNET permission, then host-authoritative combat input/state and remote rendering (fighters, projectiles, statuses, clock, KO); test two devices, disconnect and latency. Never claim cross-device determinism without evidence.
+- Online: only after LAN, free-first signaling and NAT traversal; no paid services or exposed credentials. Verify current free limits before deployment.
+- Phone test: use previous debug APK artifact or newer verified artifact, extract ZIP and install. Check menu, CPU fight, simultaneous move/jump/attack, all fighters/maps, pause/resume, heat/FPS; report model and Android version, symptoms/screenshots. Debug key may change per run, so older dev APK may need uninstall before update.
+- Emulator verifies x86_64/software graphics only, not ARM phone performance. Review screenshots and crash logs. Monitor existing Android build watch; do not repeat unchanged failures.
