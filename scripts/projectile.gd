@@ -44,7 +44,7 @@ func retire() -> void:
 	queue_free()
 
 # A parry redirects ownership as well as velocity. One reflection per shot.
-func reflect_at(point: Vector2) -> void:
+func reflect_at(point: Vector2,damage_factor: float = -1.0) -> void:
 	var reflector = target
 	target = source
 	source = reflector
@@ -52,7 +52,10 @@ func reflect_at(point: Vector2) -> void:
 	target_stock = target.stocks
 	direction = -direction
 	reflected = true
-	move["damage"] = float(move["damage"])*float(source.profile["reflect_damage"])
+	var factor := float(source.profile.get("reflect_damage",0.8)) if damage_factor<0 else damage_factor
+	move["damage"] = float(move["damage"])*factor
+	if damage_factor>=0:
+		move["knockback"] = float(move.get("knockback",1.0))*0.8
 	distance_left = float(move["reach"])
 	position = point+Vector2(direction*2,0)
 	tint = tint.lerp(Color("d6eeff"),0.4)

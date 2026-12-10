@@ -410,6 +410,8 @@ func resolve_strike(attacker, heavy: bool) -> void:
 	var kind := str(move["kind"])
 	var reach := float(move["reach"])
 	if kind=="projectile":
+		if not heavy and attacker.profile.has("deflect_range") and try_gale_deflect(attacker):
+			return
 		var projectile = Projectile.new()
 		projectile.setup(attacker,target,move,heavy,apply_combat_hit)
 		stage_root.add_child(projectile)
@@ -421,17 +423,46 @@ func resolve_strike(attacker, heavy: bool) -> void:
 	elif dx*attacker.facing>=-12 and absf(dx)<=reach and absf(dy)<=float(move["vertical"]):
 		apply_combat_hit(attacker,target,move,heavy,attacker.facing)
 
+# At the light strike, redirect the nearest incoming shot in the palm's reach instead
+# of spawning a wind projectile. The regular contact sweep handles very late timing.
+func try_gale_deflect(attacker) -> bool:
+	var nearest = null
+	var best := INF
+	for shot in get_tree().get_nodes_in_group("match_projectile"):
+		if shot.get_parent()!=stage_root or not shot.valid_shot() or shot.reflected or shot.target!=attacker:
+			continue
+		if not attacker.can_deflect(shot.direction,true):
+			continue
+		var gap: float = (shot.position.x-attacker.position.x)*attacker.facing
+		if gap<0 or gap>float(attacker.profile["deflect_range"]) or absf(shot.position.y-(attacker.position.y-46))>52:
+			continue
+		if gap<best:
+			nearest = shot
+			best = gap
+	if nearest==null:
+		return false
+	var point: Vector2 = nearest.position
+	attacker.consume_deflect()
+	nearest.reflect_at(point,float(attacker.profile["deflect_damage"]))
+	defense_flash(point,"DEFLECT!")
+	return true
+
 func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: int) -> void:
 	if not running or paused or ended or not is_instance_valid(attacker) or not is_instance_valid(target) or not attacker.active or not target.active:
 		return
 	var blocked: bool = target.guard and target.facing == -direction
 	var before: float = target.damage
-	if not target.receive_hit(float(move["damage"]),direction,heavy,float(move.get("knockback",1.0))):
+	var amount := float(move["damage"])
+	if target.statuses.has("burn") and not blocked:
+		amount += float(move.get("burning_bonus",0.0))
+	if not target.receive_hit(amount,direction,heavy,float(move.get("knockback",1.0))):
 		return
 	if not blocked:
 		var effect := str(move.get("effect",""))
 		if not effect.is_empty():
-			target.apply_status(effect,float(move.get("duration",0)),float(move.get("dot",0)))
+			var applied: bool = target.apply_status(effect,float(move.get("duration",0)),float(move.get("dot",0)))
+			if applied and effect in ["root","stun"]:
+				defense_flash(target.position+Vector2(0,-46),"BOUND!" if effect=="root" else "PARALYZED!")
 		attacker.damage = maxf(0,float(attacker.damage)-float(attacker.profile.get("drain",0)))
 	impact(target.position+Vector2(0,-50),heavy)
 	damage_popup(target.position+Vector2(0,-92),target.damage-before,heavy)
@@ -484,7 +515,24 @@ func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	if running and not paused and not ended and is_instance_valid(stage_root):
-		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash,reflect_flash)
+		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash,reflect_flash,defense_flash)
+
+func defense_flash(point: Vector2,kind: String) -> void:
+	var tint := Color("62f2d0")
+	match kind:
+		"SHATTER": tint = Color("e2aa65")
+		"BOUND!": tint = Color("8ed666")
+		"PARALYZED!": tint = Color("ffe45f")
+	projectile_flash(point,tint,false)
+	var label := make_label(kind,17)
+	label.add_theme_color_override("font_color",tint)
+	label.position = point+Vector2(-48,-45)
+	label.z_index = 23
+	stage_root.add_child(label)
+	var fade := label.create_tween().set_parallel(true)
+	fade.tween_property(label,"position:y",label.position.y-16,0.45)
+	fade.tween_property(label,"modulate:a",0.0,0.45)
+	fade.chain().tween_callback(label.queue_free)
 
 func reflect_flash(point: Vector2) -> void:
 	projectile_flash(point,Color("d6eeff"),false)

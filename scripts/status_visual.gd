@@ -1,0 +1,38 @@
+extends Node2D
+## Small procedural status cues, independent of character artwork.
+var elapsed := 0.0
+
+func _ready() -> void:
+	z_index = 5
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	queue_redraw()
+
+func _draw() -> void:
+	var fighter = get_parent()
+	if not fighter.active:
+		return
+	if fighter.statuses.has("root"):
+		for i in range(3):
+			var vine := PackedVector2Array()
+			for j in range(13):
+				var y := -float(j)*4.5
+				vine.append(Vector2(sin(float(j)*0.48+i*2.1+elapsed*3.0)*21,y))
+			draw_polyline(vine,Color(0.40,0.87,0.20,0.9),3,true)
+	if fighter.statuses.has("stun"):
+		for i in range(3):
+			var arc := PackedVector2Array()
+			for j in range(6):
+				arc.append(Vector2(sin(elapsed*21+i*2.0+j*1.7)*28,-12.0-j*15.0))
+			draw_polyline(arc,Color(0.98,0.87,0.24,0.85),2.5,true)
+	if fighter.statuses.has("freeze"):
+		draw_rect(Rect2(-25,-91,50,89),Color(0.41,0.81,1.0,0.20))
+		draw_rect(Rect2(-25,-91,50,89),Color(0.62,0.91,1.0,0.75),false,2)
+	if fighter.statuses.has("burn") or fighter.statuses.has("poison"):
+		var tint := Color("ff8736") if fighter.statuses.has("burn") else Color("a2e65b")
+		for i in range(4):
+			var fade := fmod(elapsed*1.8+float(i)*0.25,1.0)
+			draw_circle(Vector2(sin(float(i)*2.1+elapsed*4)*21,-12-fade*88),3.0*(1-fade)+1,Color(tint.r,tint.g,tint.b,1-fade))
+	if fighter.charge_ready and fighter.dodge_left>0:
+		draw_arc(Vector2(0,-43),41,-1.3 if fighter.facing>0 else 1.84,1.3 if fighter.facing>0 else 4.44,20,Color(0.95,0.67,0.31,0.8),4,true)

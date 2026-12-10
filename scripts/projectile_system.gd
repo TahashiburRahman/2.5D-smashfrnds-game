@@ -14,7 +14,7 @@ static func entry_time(x: float,dx: float,lo: float,hi: float) -> float:
 		return INF
 	return maxf(0.0,first)
 
-static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,on_reflect: Callable) -> void:
+static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,on_reflect: Callable,on_defense: Callable) -> void:
 	var shots: Array = []
 	var travel: Array[float] = []
 	for shot in stage.get_tree().get_nodes_in_group("match_projectile"):
@@ -85,7 +85,16 @@ static func step(stage: Node2D,delta: float,platforms: Array,on_clash: Callable,
 					a.retire()
 					b.weaken()
 			2:
-				if not a.reflected and a.target.can_reflect(a.direction):
+				if a.target.can_charge_through(a.direction):
+					a.target.consume_charge()
+					a.retire()
+					on_defense.call(point,"SHATTER")
+				elif not a.reflected and a.target.can_deflect(a.direction):
+					a.target.consume_deflect()
+					a.reflect_at(point,float(a.target.profile["deflect_damage"]))
+					redirected[i] = true
+					on_defense.call(point,"DEFLECT!")
+				elif not a.reflected and a.target.can_reflect(a.direction):
 					a.target.consume_reflect()
 					a.reflect_at(point)
 					redirected[i] = true

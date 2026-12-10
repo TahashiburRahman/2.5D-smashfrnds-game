@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "notes": "Initial balance values; damage is percentage, not HP. Effects do not stack. All ranges are logical pixels.",
   "fighters": {
     "aegis": {
@@ -52,7 +52,8 @@
         "damage": 8,
         "reach": 91,
         "vertical": 80,
-        "knockback": 1
+        "knockback": 1,
+        "burning_bonus": 2
       },
       "heavy": {
         "name": "Inferno Punch",
@@ -169,7 +170,11 @@
         "reach": 140,
         "vertical": 80,
         "knockback": 1.38
-      }
+      },
+      "deflect_range": 92,
+      "deflect_cooldown": 1,
+      "deflect_damage": 0.65,
+      "deflect_start": 0.035
     },
     "nyx": {
       "speed": 365,
@@ -263,12 +268,12 @@
         "knockback": 1
       },
       "heavy": {
-        "name": "Root Breaker",
+        "name": "Briar Binding",
         "kind": "area",
         "damage": 13,
         "reach": 170,
         "vertical": 65,
-        "knockback": 0.55,
+        "knockback": 0.4,
         "effect": "root",
         "duration": 0.8
       },
@@ -280,8 +285,8 @@
       "speed": 240,
       "weight": 1.43,
       "guard": 0.2,
-      "dodge_speed": 370,
-      "dodge_cd": 0.96,
+      "dodge_speed": 500,
+      "dodge_cd": 1.3,
       "tint": "e2aa65",
       "jump": 780,
       "damage_taken": 1,
@@ -304,7 +309,9 @@
         "vertical": 62,
         "knockback": 1.3
       },
-      "heavy_armor": 0.65
+      "heavy_armor": 0.65,
+      "charge_duration": 0.32,
+      "charge_invuln": 0.12
     },
     "volt": {
       "speed": 350,
@@ -317,7 +324,7 @@
       "damage_taken": 1,
       "ground_resist": 1,
       "recovery": 0.11,
-      "preferred_range": 260,
+      "preferred_range": 220,
       "light": {
         "name": "Arc Shot",
         "kind": "projectile",
@@ -329,14 +336,14 @@
         "shape": "bolt"
       },
       "heavy": {
-        "name": "EMP Overload",
-        "kind": "area",
+        "name": "Contact Overload",
+        "kind": "melee",
         "damage": 13,
-        "reach": 170,
-        "vertical": 80,
+        "reach": 105,
+        "vertical": 70,
         "knockback": 0.65,
         "effect": "stun",
-        "duration": 0.65
+        "duration": 0.7
       },
       "status_resist": {
         "stun": 0.7

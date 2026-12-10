@@ -1,6 +1,7 @@
 extends CharacterBody2D
 ## Physics and animation state machine. Origin is at the fighter's feet.
 signal strike(attacker, heavy: bool)
+signal defense_fx(point: Vector2,kind: String)
 var fighter_name := "Fighter"
 var player := 1
 var cpu := false
@@ -43,6 +44,10 @@ var statuses = StatusEffects.new()
 var status_label: Label
 var reflect_left := 0.0
 var reflect_cd := 0.0
+var deflect_cd := 0.0
+var charge_ready := false
+var bot_dodge := false
+var status_fx: Node2D
 
 func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float, visual: Dictionary) -> void:
 	fighter_name = data["name"]
@@ -108,6 +113,8 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	status_label.add_theme_color_override("font_outline_color",Color("101624"))
 	status_label.add_theme_constant_override("outline_size",5)
 	add_child(status_label)
+	status_fx = preload("res://scripts/status_visual.gd").new()
+	add_child(status_fx)
 	position = spawn
 
 func clip(name: StringName) -> void:
@@ -123,6 +130,7 @@ func bot_controls() -> float:
 	bot_light = false
 	bot_heavy = false
 	bot_guard = false
+	bot_dodge = false
 	if not is_instance_valid(opponent) or not opponent.active:
 		return 0.0
 	var dx: float = opponent.position.x-position.x
@@ -158,6 +166,26 @@ func bot_controls() -> float:
 				bot_light = false
 				bot_heavy = false
 				break
+	if attack_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
+		for shot in get_tree().get_nodes_in_group("match_projectile"):
+			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self:
+				continue
+			var gap: float = (position.x-shot.position.x)*shot.direction
+			if gap<0 or absf(shot.position.y-(position.y-46))>52:
+				continue
+			if profile.has("deflect_range") and not shot.reflected and deflect_cd<=0 and attack_cd<=0 and gap<=minf(float(profile["deflect_range"]),float(shot.speed)*0.10+24):
+				facing = -shot.direction
+				bot_light = true
+				bot_heavy = false
+				bot_guard = false
+				return 0.0
+			if profile.has("charge_duration") and dodge_cd<=0 and gap<=float(shot.speed)*0.15+24:
+				facing = -shot.direction
+				bot_dodge = true
+				bot_light = false
+				bot_heavy = false
+				bot_guard = false
+				return 0.0
 	if bot_light or bot_heavy or bot_guard:
 		return 0.0
 	if preferred > 0 and absf(dx)<preferred*0.62:
@@ -170,6 +198,7 @@ func _physics_process(delta: float) -> void:
 	damage += statuses.tick(delta)
 	reflect_left = maxf(0.0,reflect_left-delta)
 	reflect_cd = maxf(0.0,reflect_cd-delta)
+	deflect_cd = maxf(0.0,deflect_cd-delta)
 	var was_guarding := guard
 	status_label.text = statuses.label_text()
 	invuln = maxf(0,invuln-delta)
@@ -201,6 +230,7 @@ func _physics_process(delta: float) -> void:
 		light_now = bot_light
 		heavy_now = bot_heavy
 		guard_now = bot_guard
+		dodge_now = bot_dodge
 	else:
 		axis = Input.get_axis("p%d_left" % player,"p%d_right" % player)
 		jump_now = action("jump")
@@ -220,10 +250,13 @@ func _physics_process(delta: float) -> void:
 	if stun > 0 or statuses.locked():
 		attack_left = 0.0
 		dodge_left = 0.0
+		charge_ready = false
 		velocity.x = move_toward(velocity.x,0,180*delta)
 		clip(&"hit")
 	elif dodge_left > 0:
 		dodge_left = maxf(0,dodge_left-delta)
+		if dodge_left<=0:
+			charge_ready = false
 		velocity.x = 0.0 if profile.has("blink_distance") else facing*float(profile["dodge_speed"])
 		clip(&"dodge")
 	elif attack_left > 0:
@@ -240,9 +273,10 @@ func _physics_process(delta: float) -> void:
 		guard = guard_now and is_on_floor()
 		if dodge_now and dodge_cd <= 0:
 			guard = false
-			dodge_left = 0.22
+			dodge_left = float(profile.get("charge_duration",0.22))
 			dodge_cd = float(profile["dodge_cd"])
-			invuln = maxf(invuln,0.22)
+			charge_ready = profile.has("charge_duration")
+			invuln = maxf(invuln,float(profile.get("charge_invuln",0.22)))
 			if profile.has("blink_distance"):
 				velocity.x = 0.0
 				shadow_step()
@@ -296,6 +330,11 @@ func _physics_process(delta: float) -> void:
 				status_label.text = "GUARD"
 			elif reflect_cd<=0:
 				status_label.text = "PARRY READY"
+	if status_label.text.is_empty():
+		if profile.has("deflect_range") and deflect_cd<=0:
+			status_label.text = "GALE READY"
+		elif charge_ready and dodge_left>0:
+			status_label.text = "STONE CHARGE"
 	art.flip_h = facing < 0
 	shield.visible = guard
 	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
@@ -357,9 +396,27 @@ func can_reflect(direction: int) -> bool:
 func consume_reflect() -> void:
 	reflect_left = 0.0
 
+func can_deflect(direction: int,at_strike: bool = false) -> bool:
+	return active and profile.has("deflect_range") and deflect_cd<=0 and facing == -direction and stun<=0 and not statuses.locked() and not guard and dodge_left<=0 and (at_strike or (attack_left>0 and not attack_heavy and not attack_fired and attack_elapsed>=float(profile["deflect_start"])))
+
+func consume_deflect() -> void:
+	deflect_cd = float(profile["deflect_cooldown"])
+	attack_fired = true
+	attack_cd = maxf(attack_cd,0.48)
+
+func can_charge_through(direction: int) -> bool:
+	return active and charge_ready and dodge_left>0 and facing == -direction and not statuses.locked()
+
+func consume_charge() -> void:
+	charge_ready = false
+	# The one-shot armor does not grant a second immunity window.
+
 func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
 	var resist: Dictionary = profile.get("status_resist",{})
-	return statuses.apply(kind,duration*float(resist.get(kind,1.0)),dot)
+	var applied: bool = statuses.apply(kind,duration*float(resist.get(kind,1.0)),dot)
+	if applied and kind=="root" and is_on_floor():
+		velocity = Vector2.ZERO
+	return applied
 
 func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
 	if not active or invuln > 0:
@@ -379,6 +436,7 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	stun = 0.13 if blocked else clampf(0.21+damage*0.0015,0.21,0.65)
 	attack_left = 0
 	dodge_left = 0
+	charge_ready = false
 	jump_buffer = 0
 	coyote = 0
 	guard = false
@@ -390,6 +448,8 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 func lose_stock() -> void:
 	reflect_left = 0.0
 	reflect_cd = 0.0
+	deflect_cd = 0.0
+	charge_ready = false
 	statuses.clear()
 	status_label.text = ""
 	stocks -= 1

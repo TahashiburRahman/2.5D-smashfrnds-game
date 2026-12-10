@@ -155,6 +155,7 @@ func run(game) -> int:
 	await test_signature_combat(game)
 	await test_clashes_and_blink(game)
 	await test_paladin_reflect(game)
+	await test_signature_polish(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -409,5 +410,112 @@ func test_paladin_reflect(game) -> void:
 		a = game.fighters[0]
 		a.apply_status(str(spec[1]),0.8,2.0)
 		check(is_equal_approx(float(a.statuses.effects[spec[1]]["left"]),0.8*float(spec[2])),str(spec[0])+" unique status resistance")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_signature_polish(game) -> void:
+	# Meilin intercepts a close incoming projectile with actual light input.
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"meilin"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 360
+	b.position.x = 650
+	a.facing = 1
+	b.facing = -1
+	game.resolve_strike(a,false)
+	await ticks(game,15)
+	Input.action_press("p2_light")
+	await ticks(game,2)
+	Input.action_release("p2_light")
+	await ticks(game,9)
+	var shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(b.damage==0 and b.deflect_cd>0,"Gale Palm deflects a nearby incoming arrow")
+	check(shots.size()==1,"deflection consumes punch instead of spawning a second shot")
+	if shots.size()==1:
+		check(shots[0].reflected and shots[0].source==b and shots[0].target==a,"wind deflection transfers ownership")
+	await ticks(game,40)
+	check(is_equal_approx(float(a.damage),4.55),"deflected light arrow returns at 65 percent damage")
+	# No automatic reflection and no deflection from behind.
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 360
+	b.position.x = 650
+	a.facing = 1
+	b.facing = 1
+	game.resolve_strike(a,false)
+	await ticks(game,15)
+	Input.action_press("p2_light")
+	await ticks(game,2)
+	Input.action_release("p2_light")
+	await ticks(game,15)
+	check(b.damage>0 and b.deflect_cd==0,"rear projectile cannot be deflected by Gale Palm")
+	# Titan survives a head-on projectile beyond the short general invulnerability.
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"titan"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 330
+	b.position.x = 730
+	a.facing = 1
+	b.facing = -1
+	game.resolve_strike(a,false)
+	await ticks(game,16)
+	var origin: float = b.position.x
+	Input.action_press("p2_dodge")
+	await ticks(game,2)
+	Input.action_release("p2_dodge")
+	await ticks(game,13)
+	check(b.damage==0 and not b.charge_ready and b.dodge_cd>0,"Titan charge consumes incoming projectile armor")
+	check(b.position.x<origin-80,"Titan continues forward through projectile")
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"charge shatters intercepted shot")
+	# Thorn's grounded bind stops the initial launch, but a rooted fighter can attack or guard.
+	game.selection = [1,roster_index(game,"thorn"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 530
+	a.facing = 1
+	game.resolve_strike(a,true)
+	check(b.statuses.has("root") and b.velocity==Vector2.ZERO,"Briar Binding pins grounded victim")
+	var bound_x: float = b.position.x
+	Input.action_press("p2_right")
+	await ticks(game,18)
+	Input.action_release("p2_right")
+	check(absf(b.position.x-bound_x)<2,"bound fighter cannot walk away")
+	check(not b.apply_status("stun",0.7),"binding shares hard-control immunity")
+	# Volt must contact with the heavy blast; normal ranged light does not paralyze.
+	game.selection = [1,roster_index(game,"volt"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 545
+	a.facing = 1
+	game.resolve_strike(a,true)
+	check(b.damage==0 and not b.statuses.has("stun"),"Volt contact overload misses outside contact range")
+	b.position.x = 475
+	game.resolve_strike(a,true)
+	check(b.statuses.has("stun"),"Volt close contact overload paralyzes")
+	check(not b.apply_status("freeze",0.6),"paralysis cannot chain with freeze")
+	# Blaze pressure rewards getting a second clean hit while burn is active.
+	game.selection = [1,roster_index(game,"blaze"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 465
+	a.facing = 1
+	b.apply_status("burn",1.0,2.0)
+	game.resolve_strike(a,false)
+	check(is_equal_approx(float(b.damage),10.0),"Blaze follow-up punch gains small burning-target bonus")
 	game.show_menu()
 	await ticks(game,2)

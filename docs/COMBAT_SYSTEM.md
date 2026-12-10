@@ -1,4 +1,4 @@
-# Signature combat — prototype 3
+# Signature combat — prototype 4
 
 This is an independent source-code upgrade for the HD development branch. It works with both legacy and replacement atlases. No new artwork, version change, release, or main promotion. All ten generated atlases are prepared in the separately supplied beta integration ZIP; GitHub binary installation remains a separate task. Older documentation referring to only six generated sheets is historical. Local uncommitted artwork and docs must be preserved.
 
@@ -35,3 +35,16 @@ Aegis's Radiant Reflection uses the existing H/L guard. Raise the shield just be
 Other defensive distinctions: Blaze burn duration x0.5; Frost slow duration x0.6; Nyx poison duration x0.5; Thorn root duration x0.6; Volt stun duration x0.7. Titan has 35% less incoming knockback during grounded heavy windup, but still takes damage and can be interrupted. Dune remains the long-range archer, Meilin the aerial wind fighter, Shade the blinking life-drain mage. Dune and Frost outgoing attack balance unchanged. These are provisional tuning values, not final balance. No additional images, inputs or asset changes.
 
 Runtime tests cover timed guard reflection, ownership transfer, returned damage, expired guard, rear hits, respawn and matching status resistance. Manual acceptance remains open.
+
+## Prototype 4 — fighter identity polish
+- Aegis: unchanged timed frontal shield reflection (0.22s, 1.2s cooldown, 80% returned damage).
+- Blaze: burn pressure; light attacks gain +2 percentage points on an already burning opponent when unblocked. No stacking burn or bonus through guard.
+- Dune: unchanged rapid long-range light and heavy arrows; heavy shot is the high-clash-strength ranged option.
+- Frost: unchanged slow projectile and area freeze; hard-control lock prevents repeated disables.
+- Meilin: Gale Palm deflects one nearby frontal incoming shot (92 logical px at light release or at contact during light startup from 0.035s). 1s cooldown, 65% returned damage and 80% knockback. Consumes light attack; no extra wind projectile. Otherwise light casts the ordinary wind crescent. No second reflection of an already reflected projectile. Aegis remains stronger at defensive reflection.
+- Nyx: fast melee poison, heavier attack refreshes stronger poison; short poison resistance. No stacking.
+- Shade: unchanged 155px instant blink, life-drain and cursed orb.
+- Thorn: Briar Binding pins a grounded victim (no initial launch); movement/jump/dodge restricted for 0.8s, can guard/attack after hitstun. Airborne victims still fall. Follow-up hits can knock them away; shared hard-control immunity remains.
+- Titan: Stone Charge replaces ordinary dodge with a 0.32s, 500px/s forward charge; 1.30s cooldown, 0.12s ordinary invulnerability and one frontal projectile shatter during the charge. Rear or subsequent shots can hit after ordinary invulnerability. No charge contact damage, no unlimited projectile immunity. Keeps heavy windup knockback resistance.
+- Volt: light electric bolt remains ranged, heavy is now Contact Overload (105px frontal, 13 damage, 0.70s paralysis). Blocks and dodge counter it; shared immunity prevents chaining. Stun resistance remains.
+Procedural bind/electric/burn/poison/freeze/charge cues and DEFLECT/SHATTER/BOUND/PARALYZED labels. CPU can attempt Gale Palm and Stone Charge against incoming shots. No changes to artwork, version or main branch. Tests cover actual light/dodge input, direction, returned damage, grounded binding, contact range and burn bonus. Values are initial tuning; balance requires human matches.
