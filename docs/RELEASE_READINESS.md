@@ -11,3 +11,6 @@ Audit starting point: bf2bb0d8ee838a968108945b68e5f092b7d2eb0c. Verified run [48
 - Confirm final balance acceptance, then owner approval for fast-forward main promotion and separate prerelease. Preserve backup/v0.1.0-core and original release.
 
 **Decision:** not ready for complete Beta 1.5.0 promotion at audit start. Main remains unchanged. No existing images or version labels altered by the source audit.
+
+## Follow-up
+Audit commit 4076a0a passed Linux 442 checks and 180 matchup simulations, Windows source and exported executable 442 checks each. Full v7 extended audit passed all 540 simulations; only 3 finished naturally in the 30s window. v8 targeted balancing is provisional pending its own regression and expanded short/full-round CI. HD asset integration, actual graphical alignment, release metadata and owner promotion approval remain open.

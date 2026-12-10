@@ -1,7 +1,6 @@
 extends SceneTree
 ## Expanded balance audit. Unmodified production profiles, both starting sides,
 ## all three arenas and two seed sets. One arena/seed per process (90 matches).
-const SECONDS := 30
 var game
 
 func _initialize() -> void:
@@ -10,7 +9,10 @@ func _initialize() -> void:
 func run_audit() -> void:
 	var arena := int(OS.get_environment("BALANCE_ARENA"))
 	var trial := int(OS.get_environment("BALANCE_TRIAL"))
-	if arena<0 or arena>2 or trial<0 or trial>1:
+	var full_round := OS.get_environment("BALANCE_MODE")=="full"
+	var seconds := 181 if full_round else 30
+	var expected := 30 if full_round else 90
+	if arena<0 or arena>2 or trial<0 or trial>2 or (trial==2)!=full_round:
 		push_error("Invalid audit shard")
 		quit(1)
 		return
@@ -25,13 +27,15 @@ func run_audit() -> void:
 	var finished := 0
 	for i in range(10):
 		for j in range(i+1,10):
+			if full_round and (i+j)%3!=arena:
+				continue
 			for side in range(2):
 				var match_seed := 17201+trial*100000+arena*10000+i*101+j*17
 				seed(match_seed)
 				game.selection = [0,i if side==0 else j,j if side==0 else i,arena]
 				game.start_match()
 				game.fighters[0].cpu = true
-				for frame in range(SECONDS*60):
+				for frame in range(seconds*60):
 					await physics_frame
 					if game.ended:
 						break
@@ -55,7 +59,7 @@ func run_audit() -> void:
 				print("AUDIT_MATCH ",JSON.stringify({"arena":arena,"trial":trial,"seed":match_seed,"left":a.fighter_id,"right":b.fighter_id,"winner":winner,"stocks":[a.stocks,b.stocks],"damage":[snappedf(a.damage,0.1),snappedf(b.damage,0.1)],"finished":game.ended}))
 				game.show_menu()
 				await process_frame
-	print("AUDIT_RESULT ",JSON.stringify({"arena":arena,"trial":trial,"matches":matches,"finished":finished}))
+	print("AUDIT_RESULT ",JSON.stringify({"arena":arena,"trial":trial,"matches":matches,"finished":finished,"mode":"full" if full_round else "short"}))
 	game.queue_free()
 	await process_frame
-	quit(0 if matches==90 else 1)
+	quit(0 if matches==expected and (not full_round or finished==expected) else 1)

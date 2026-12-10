@@ -1,18 +1,18 @@
 {
-  "version": 7,
-  "notes": "Second balance candidate: targeted low-performing fighters. Damage is percentage, not HP. All ranges are logical pixels. Provisional tuning pending human playtest.",
+  "version": 8,
+  "notes": "Third balance candidate after 540-match audit. Provisional tuning; preserve signature mechanics and 1.25x scale. All damage is percentage, ranges logical pixels.",
   "fighters": {
     "aegis": {
       "speed": 270,
       "weight": 1.2,
-      "guard": 0.19,
+      "guard": 0.23,
       "dodge_speed": 385,
       "dodge_cd": 0.9,
       "tint": "78caff",
       "jump": 780,
-      "damage_taken": 0.92,
+      "damage_taken": 0.96,
       "ground_resist": 1,
-      "recovery": 0.11,
+      "recovery": 0.14,
       "preferred_range": 0,
       "light": {
         "name": "Radiant Fist",
@@ -124,16 +124,16 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.11,
-      "preferred_range": 250,
+      "recovery": 0.095,
+      "preferred_range": 165,
       "light": {
         "name": "Ice Shard",
         "kind": "projectile",
-        "damage": 6,
+        "damage": 7,
         "reach": 500,
         "vertical": 80,
         "knockback": 0.65,
-        "speed": 480,
+        "speed": 550,
         "shape": "shard",
         "effect": "slow",
         "duration": 1.6
@@ -144,7 +144,7 @@
         "damage": 12,
         "reach": 175,
         "vertical": 75,
-        "knockback": 0.55,
+        "knockback": 0.78,
         "effect": "freeze",
         "duration": 0.6
       },
@@ -243,8 +243,8 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.11,
-      "preferred_range": 245,
+      "recovery": 0.095,
+      "preferred_range": 155,
       "drain": 1.5,
       "light": {
         "name": "Cursed Orb",
@@ -253,7 +253,7 @@
         "reach": 490,
         "vertical": 80,
         "knockback": 0.85,
-        "speed": 430,
+        "speed": 500,
         "shape": "orb"
       },
       "heavy": {
@@ -264,10 +264,11 @@
         "vertical": 80,
         "knockback": 1.1
       },
-      "blink_distance": 155
+      "blink_distance": 155,
+      "approach_dash": true
     },
     "thorn": {
-      "speed": 315,
+      "speed": 325,
       "weight": 1.2,
       "guard": 0.23,
       "dodge_speed": 470,
@@ -276,15 +277,15 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 0.85,
-      "recovery": 0.075,
-      "preferred_range": 0,
+      "recovery": 0.055,
+      "preferred_range": 135,
       "light": {
         "name": "Briar Lash",
         "kind": "melee",
         "damage": 10,
         "reach": 165,
         "vertical": 80,
-        "knockback": 1,
+        "knockback": 1.12,
         "bound_bonus": 3
       },
       "heavy": {

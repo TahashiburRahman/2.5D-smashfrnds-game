@@ -66,3 +66,6 @@ Previous paired 90-match candidate result: Blaze 14/18, Aegis 13/18, Dune 12/18,
 
 ## Promotion audit
 Area attacks now honor terrain occlusion, projectile muzzle release checks the short spawn path and overlapping rear targets cannot take forward launch damage. Protected overlap uses inclusive contact bounds. Early Gale deflection displays the strike immediately without resetting to prep or emitting a second shot. Attack timing metadata is cached per fighter, unused signal removed, reflect flash reuses the shared effect, idle status effects avoid continuous redraw, hit resets its pose and hides shield immediately. No stat or scale changes. Regression tests added; Windows HD development export workflow builds a CI artifact without publishing any release. See docs/RELEASE_READINESS.md for open gates.
+
+## Profile v8 targeted balance polish
+See [BALANCE_AUDIT.md](BALANCE_AUDIT.md) for the verified 540-match evidence, exact profile changes and 630-match follow-up plan. Keep all signature abilities and 1.25x scale. All six other profiles unchanged. No source geometry, atlas or release version changes.

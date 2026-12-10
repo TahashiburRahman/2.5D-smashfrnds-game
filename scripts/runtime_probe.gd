@@ -163,6 +163,7 @@ func run(game) -> int:
 	await test_ember_rush(game)
 	await test_balance_v7(game)
 	await test_release_audit_edges(game)
+	await test_balance_v8(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -848,5 +849,47 @@ func test_release_audit_edges(game) -> void:
 	check(a.art.frame>=a.attack_strike_frame(false),"early deflection does not rewind to preparation")
 	await ticks(game,25)
 	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"early deflection does not emit an extra projectile")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_balance_v8(game) -> void:
+	game.selection = [1,roster_index(game,"frost"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.set_physics_process(false)
+	b.set_physics_process(false)
+	a.position = Vector2(400,470)
+	b.position = Vector2(650,470)
+	a.facing = 1
+	game.resolve_strike(a,false)
+	var shots = game.get_tree().get_nodes_in_group("match_projectile")
+	check(shots.size()==1 and is_equal_approx(float(shots[0].speed),550.0),"Frost faster ice shard uses configured speed")
+	await ticks(game,32)
+	check(is_equal_approx(float(b.damage),7.0) and b.statuses.has("slow"),"Frost improved shard keeps slowing effect")
+	b.position.x = 520
+	b.invuln = 0
+	game.resolve_strike(a,true)
+	check(b.statuses.has("freeze"),"Frost closer heavy retains freeze")
+	game.selection = [0,roster_index(game,"dune"),roster_index(game,"shade"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.set_physics_process(false)
+	a.position = Vector2(400,470)
+	b.position = Vector2(600,470)
+	b.velocity = Vector2.ZERO
+	b.facing = -1
+	b.attack_left = 0.0
+	b.attack_cd = 0.0
+	b.dodge_left = 0.0
+	b.dodge_cd = 0.0
+	b.stun = 0.0
+	b.statuses.clear()
+	await ticks(game,2)
+	check(b.position.x<490 and b.dodge_cd>0,"CPU Shade uses existing blink to close gap")
+	check(b.position.x>a.position.x+44,"CPU Shade blink keeps safe separation")
 	game.show_menu()
 	await ticks(game,2)
