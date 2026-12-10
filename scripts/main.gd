@@ -405,7 +405,7 @@ func show_menu() -> void:
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
 	refresh_previews(0)
-	muted_at(shell,"3 STOCKS   /   3 MINUTES   /   RING-OUT",Vector2(24,555),15)
+	muted_at(shell,"100 HP   /   3 MINUTES   /   FALLS COST 25 HP",Vector2(24,555),15)
 	if OS.has_feature("android"):
 		muted_at(shell,"TOUCH CONTROLS  /  OFFLINE CPU BATTLES",Vector2(24,579),14)
 	else:
@@ -570,8 +570,8 @@ func create_hud(stage_name: String) -> void:
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		texture_at(card,Rect2(8,6,78,90),load(Catalog.ROOT+str(data["sprite"])))
 		stats.append(text_at(card,"",Vector2(94,5),23))
-		var hp_label := text_at(card,"RES",Vector2(94,76),12)
-		hp_label.tooltip_text = "Visual resilience indicator only; knockouts are determined by stocks and ring-outs."
+		var hp_label := text_at(card,"HP",Vector2(94,76),12)
+		hp_label.tooltip_text = "Health. Reaching zero ends the match. Falling costs 25 HP."
 		hp_label.add_theme_color_override("font_color",Color("b8c7d8"))
 		health_bars.append(make_health_bar(card,Rect2(122,78,186,13)))
 	var center := panel(hud,Rect2(500,16,280,104),Color(0.025,0.045,0.075,0.90))
@@ -678,14 +678,13 @@ func update_hud() -> void:
 		clock_label.text = clock_text
 	for i in range(2):
 		var f = fighters[i]
-		var stat_text := "%s  %s\n%d%%  /  %d stocks" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,roundi(f.damage),f.stocks]
+		var hp: float = f.health()
+		var stat_text := "%s  %s\n%d / 100 HP" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,ceili(hp)]
 		if stats[i].text!=stat_text:
 			stats[i].text = stat_text
-		var stat_color := Color("ff987d") if f.damage>=100 else Color("f4f7fc")
+		var stat_color := Color("ff987d") if hp<=30 else Color("f4f7fc")
 		if stats[i].get_theme_color("font_color")!=stat_color:
 			stats[i].add_theme_color_override("font_color",stat_color)
-		# A visual health meter only: stocks and percentage knockback remain unchanged.
-		var hp := clampf(100.0-float(f.damage),0.0,100.0) if f.stocks>0 else 0.0
 		if absf(health_bars[i].value-hp)>=0.005:
 			health_bars[i].value = hp
 		var fill := health_bars[i].get_theme_stylebox("fill") as StyleBoxFlat
@@ -695,7 +694,7 @@ func update_hud() -> void:
 
 # Ember Rush consumes its hit on first frontal contact, even if guarded/dodged.
 func resolve_rush(attacker) -> void:
-	if not running or paused or ended or not attacker.active or not attacker.rush_ready:
+	if not running or paused or ended or not attacker.active or attacker.health()<=0.0 or not attacker.rush_ready:
 		return
 	var target = attacker.opponent
 	if not is_instance_valid(target) or not target.active:
@@ -713,7 +712,7 @@ func resolve_rush(attacker) -> void:
 	apply_combat_hit(attacker,target,move,false,attacker.facing)
 
 func resolve_strike(attacker, heavy: bool) -> void:
-	if not running or paused or ended or not attacker.active:
+	if not running or paused or ended or not attacker.active or attacker.health()<=0.0:
 		return
 	var target = attacker.opponent
 	if not is_instance_valid(target) or not target.active:
@@ -770,7 +769,7 @@ func try_gale_deflect(attacker) -> bool:
 	return true
 
 func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: int) -> void:
-	if not running or paused or ended or not is_instance_valid(attacker) or not is_instance_valid(target) or not attacker.active or not target.active:
+	if not running or paused or ended or not is_instance_valid(attacker) or not is_instance_valid(target) or not attacker.active or not target.active or attacker.health()<=0.0:
 		return
 	var blocked: bool = target.guard and target.facing == -direction
 	var before: float = target.damage
@@ -831,7 +830,7 @@ func impact(point: Vector2, heavy: bool,tint: Color = Color.WHITE) -> void:
 	tween.chain().tween_callback(flash.queue_free)
 
 func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
-	var popup := make_label("+%d%%" % roundi(amount),26 if heavy else 19)
+	var popup := make_label("-%d HP" % roundi(amount),26 if heavy else 19)
 	popup.position = point-Vector2(25,0)
 	popup.z_index = 21
 	popup.add_theme_color_override("font_color",Color("ffcf6b") if heavy else Color("f4f7fc"))
@@ -914,10 +913,9 @@ func _process(delta: float) -> void:
 	time_left = maxf(0,time_left-delta)
 	for f in fighters:
 		if f.active and (f.position.x < -120 or f.position.x > 1400 or f.position.y > 845 or f.position.y < -290):
-			show_ko_pose(f)
-			f.lose_stock()
+			f.fall_out()
 	update_hud()
-	if fighters[0].stocks<=0 or fighters[1].stocks<=0 or time_left<=0:
+	if fighters[0].health()<=0.0 or fighters[1].health()<=0.0 or time_left<=0:
 		finish_match()
 
 func show_ko_pose(fighter) -> void:
@@ -1002,18 +1000,19 @@ func finish_match() -> void:
 	var winner := -1
 	var a = fighters[0]
 	var b = fighters[1]
-	if a.stocks != b.stocks:
-		winner = 0 if a.stocks>b.stocks else 1
-	elif a.stocks>0 and not is_equal_approx(a.damage,b.damage):
-		winner = 0 if a.damage<b.damage else 1
+	if not is_equal_approx(a.health(),b.health()):
+		winner = 0 if a.health()>b.health() else 1
 	for f in fighters:
 		f.clear_shadow_echo()
 		f.active = false
 		f.set_physics_process(false)
 		f.shield.hide()
 		f.art.modulate.a = 1.0
-		if f.stocks>0:
+		if f.health()>0.0:
 			f.clip(&"idle")
+		else:
+			show_ko_pose(f)
+			f.hide()
 	# Freeze both fighters immediately, then show FINISH before results.
 	update_hud()
 	var banner := show_finish_banner()
@@ -1030,6 +1029,6 @@ func finish_match() -> void:
 	var result: String = "DRAW" if winner<0 else ("CPU" if fighters[winner].cpu else "PLAYER %d" % (winner+1))+" WINS"
 	var title := text_at(p,result,Vector2(35,87),42)
 	title.add_theme_color_override("font_color",ACCENT)
-	text_at(p,"%s: %d stocks / %d%%\n%s: %d stocks / %d%%" % [a.fighter_name,a.stocks,roundi(a.damage),b.fighter_name,b.stocks,roundi(b.damage)],Vector2(35,161),24)
+	text_at(p,"%s: %d / 100 HP\n%s: %d / 100 HP" % [a.fighter_name,ceili(a.health()),b.fighter_name,ceili(b.health())],Vector2(35,161),24)
 	button_at(p,"REMATCH",Rect2(35,272,510,48),request_match)
 	button_at(p,"MAIN MENU",Rect2(35,332,510,48),show_menu)
