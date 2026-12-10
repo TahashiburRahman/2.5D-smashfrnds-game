@@ -76,6 +76,8 @@ func _ready() -> void:
 	fps_label.hide()
 	if catalog.initialize():
 		show_menu()
+		if OS.has_feature("android"):
+			print("SMASHFRNDS_ANDROID_MENU_READY")
 		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
 			call_deferred("run_export_probe")
 	else:
@@ -468,6 +470,8 @@ func start_match() -> void:
 	time_left = 180
 	running = true
 	update_hud()
+	if OS.has_feature("android"):
+		print("SMASHFRNDS_ANDROID_MATCH_READY")
 
 func create_platform(line: Vector3, ledge: bool) -> void:
 	projectile_platforms.append(line)
