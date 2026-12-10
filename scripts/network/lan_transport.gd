@@ -21,7 +21,10 @@ func host(port: int = PORT, bind_ip: String = "*") -> Error:
 		return ERR_INVALID_PARAMETER
 	hosting = true
 	peer.set_bind_ip(bind_ip)
-	return peer.create_server(port, 1)
+	var result := peer.create_server(port, 1)
+	if result == OK:
+		peer.peer_disconnected.connect(on_peer_disconnected)
+	return result
 
 func join(address: String, port: int = PORT) -> Error:
 	close()
@@ -55,10 +58,11 @@ func poll() -> void:
 		var sender := peer.get_packet_peer()
 		var data := peer.get_packet()
 		handle_packet(sender, data)
-	if hosting and remote_id != 0:
-		if peer.get_peer(remote_id) == null:
-			reset_remote()
-	elif not hosting and peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+	if not hosting and peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		reset_remote()
+
+func on_peer_disconnected(id: int) -> void:
+	if id == remote_id:
 		reset_remote()
 
 func send_packet(target: int, data: PackedByteArray, reliable: bool) -> Error:
