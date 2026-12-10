@@ -10,11 +10,11 @@ An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three
 | Download | Platform | Availability |
 | --- | --- | --- |
 | [SmashFrnds-v1.5.0.exe](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0.exe) | Windows x64 | Standalone EXE (unsigned) |
-| SmashFrnds.app (Mac ZIP) | Intel & Apple Silicon | Pending notarized release |
-| SmashFrnds Windows + Mac ZIP | Both platforms | Pending notarized Mac build |
+| SmashFrnds.app (Mac ZIP) | Intel & Apple Silicon | Build pending; Apple notarization not required for preview |
+| SmashFrnds Windows + Mac ZIP | Both platforms | Build pending |
 <!-- downloads:end -->
 
-The Mac app is a directory bundle and is delivered in a ZIP preserving its executable permissions. The combined ZIP will contain the actual standalone Windows EXE and the Mac .app, not nested platform ZIPs. No Godot installation is needed. The currently available Windows EXE is unsigned; Windows may show SmartScreen warnings. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml) · [Windows checksums and release history](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases).
+The Mac app is a directory bundle and is delivered in a ZIP preserving its executable permissions. The combined ZIP will contain the actual standalone Windows EXE and the Mac .app, not nested platform ZIPs. No Godot installation is needed. The Windows EXE is unsigned; Windows may show SmartScreen warnings. The Mac preview is ad-hoc signed, not Apple notarized; Gatekeeper may block downloaded copies. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml) · [Windows checksums and release history](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases).
 
 ## In-game screenshots
 

@@ -103,7 +103,7 @@ jobs:
           app=builds/SmashFrnds.app
           binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
           test -x "$app/Contents/MacOS/$binary"
-          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/$binary"
+          lipo "$app/Contents/MacOS/$binary" -verify_arch x86_64 arm64
           test -s "$app/Contents/Resources/$binary.pck" || find "$app/Contents/Resources" -name '*.pck' -size +0c | grep -q .
           codesign --verify --deep --strict --verbose=2 "$app"
       - name: Apple notarization and Gatekeeper verification
@@ -183,7 +183,7 @@ jobs:
           app=extracted/SmashFrnds.app
           binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
           codesign --verify --deep --strict "$app"
-          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/$binary"
+          lipo "$app/Contents/MacOS/$binary" -verify_arch x86_64 arm64
           if [[ "$PUBLISH" == true ]]; then
             xcrun stapler validate "$app"
             spctl --assess --type execute --verbose=4 "$app"
@@ -246,7 +246,7 @@ jobs:
 
   publish:
     needs: [build, test, combined-package]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_notarized && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -260,19 +260,27 @@ jobs:
         with:
           name: SmashFrnds-Windows-and-macOS
           path: release
-      - name: Publish only verified notarized Mac build and update README
+      - name: Publish tested Mac app and combined ZIP; disclose signing status
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_notarized }}
         run: |
           set -euo pipefail
-          tag=v1.5.0-macos.1
+          if [[ "$PUBLISH" == true ]]; then
+            tag=v1.5.0-macos.1
+            notes='Apple Developer ID signed and notarized Universal 2 app.'
+          else
+            tag=v1.5.0-macos-preview.1
+            notes='Ad-hoc signed, not Apple notarized. Gatekeeper may block downloaded copies. Do not disable macOS security.'
+          fi
+          export MAC_RELEASE_TAG="$tag"
           (cd release && sha256sum -c SHA256SUMS-macos.txt && sha256sum -c SHA256SUMS-combined.txt)
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'Release already exists; refusing to overwrite'
             exit 1
           fi
-          gh release create "$tag" release/SmashFrnds-v1.5.0-macos-universal.zip release/SHA256SUMS-macos.txt release/SmashFrnds-v1.5.0-windows-macos.zip release/SHA256SUMS-combined.txt --target "$GITHUB_SHA" --latest=false --title 'SmashFrnds v1.5.0 — macOS Universal' --notes 'Apple Developer ID signed and notarized Universal 2 app, with native smoke checks on Intel and Apple Silicon. Extract the ZIP and move SmashFrnds.app to Applications. Combined ZIP also includes the original unsigned Windows standalone EXE; SmartScreen may warn. Existing Windows release is unchanged.'
+          gh release create "$tag" release/SmashFrnds-v1.5.0-macos-universal.zip release/SHA256SUMS-macos.txt release/SmashFrnds-v1.5.0-windows-macos.zip release/SHA256SUMS-combined.txt --target "$GITHUB_SHA" --latest=false --title "SmashFrnds v1.5.0 — macOS Universal ($tag)" --notes "$notes Native smoke checks on Intel and Apple Silicon. Extract the ZIP and move SmashFrnds.app to Applications. Combined ZIP also includes the original unsigned Windows standalone EXE; SmartScreen may warn. Existing Windows release is unchanged."
           python3 - <<'PY'
           from pathlib import Path
           p = Path("README.md")
@@ -280,13 +288,16 @@ jobs:
           start = "<!-- downloads:start -->"
           end = "<!-- downloads:end -->"
           assert s.count(start) == s.count(end) == 1
+          import os
+          tag = os.environ["MAC_RELEASE_TAG"]
+          status = "Developer ID signed and notarized" if os.environ["PUBLISH"] == "true" else "Ad-hoc signed; Gatekeeper may block"
           url = "https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/"
           new = "\n".join([start,
               "| Download | Platform | Availability |",
               "| --- | --- | --- |",
               "| [SmashFrnds-v1.5.0.exe](" + url + "v1.5.0/SmashFrnds-v1.5.0.exe) | Windows x64 | Standalone EXE (unsigned) |",
-              "| [SmashFrnds.app (Mac ZIP)](" + url + "v1.5.0-macos.1/SmashFrnds-v1.5.0-macos-universal.zip) | Intel & Apple Silicon | Developer ID signed and notarized |",
-              "| [SmashFrnds Windows + Mac ZIP](" + url + "v1.5.0-macos.1/SmashFrnds-v1.5.0-windows-macos.zip) | Both platforms | Standalone EXE and .app together |",
+              "| [SmashFrnds.app (Mac ZIP)](" + url + tag + "/SmashFrnds-v1.5.0-macos-universal.zip) | Intel & Apple Silicon | " + status + " |",
+              "| [SmashFrnds Windows + Mac ZIP](" + url + tag + "/SmashFrnds-v1.5.0-windows-macos.zip) | Both platforms | Standalone EXE and .app together |",
               end])
           before, rest = s.split(start, 1)
           _, after = rest.split(end, 1)
@@ -295,5 +306,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add README.md
-          git commit -m 'Link verified notarized macOS release'
+          git commit -m 'Link tested macOS and combined downloads'
           git push origin HEAD:main

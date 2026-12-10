@@ -33,3 +33,6 @@ Owner requests Universal 2 Mac app and direct README download, with Gatekeeper a
 
 ## Three-download layout and macOS export fix — 2026-12-10
 Owner requests Windows standalone EXE, Mac .app and one combined ZIP containing both. README now uses a three-row availability table; public Mac and combined links gated on notarization and successful tests, while old Windows EXE remains unsigned. Initial Mac run 48534650264 passed source smoke 593/593 but failed export because ETC2/ASTC import was disabled. Enabled Godot texture import setting for Universal export and added combined archive job with original Windows EXE hash and re-extracted Mac signature validation. Verify new CI before claiming binary availability. No stable release overwrite.
+
+## Mac runnable preview — 2026-12-10
+Owner prioritizes a working .app over waiting for notarization. Run 48537241194 completed native export but failed on lipo argument order; corrected both invocations. Enable public ad-hoc-signed preview release v1.5.0-macos-preview.1 and combined ZIP after exported native smoke tests and package checks; disclose Gatekeeper limitations, retain optional separate notarized release path. No stable Windows overwrite or security bypass. CI results pending.
