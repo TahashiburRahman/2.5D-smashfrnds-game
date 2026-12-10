@@ -11,4 +11,4 @@ Read [AGENTS.md](AGENTS.md) for the working contract, [the project skill](.agent
 | QA and balance | tests/, runtime_probe.gd | exact CI logs; 45 pairings, seeded diagnostics |
 | Windows release engineering | .github/workflows/final-release.yml | strict assets, exact source/export checks, SHA256 |
 
-Use the existing repo-specific skill instead of installing arbitrary external skills. Read only needed files. Preserve 1.25x fighter scale, control bindings, existing artwork, original backup and release history. Never force push, overwrite a release or call a mockup a real screenshot. Stable release promotion requires all gates at the exact integrated commit. No unneeded assets in the runtime export.
+Use the existing repo-specific skill instead of installing arbitrary external skills. Read only needed files. Preserve 1.25x fighter scale, control bindings, existing artwork, release history. Never force-update active branches, overwrite a release or call a mockup a real screenshot. Stable release promotion requires all gates at the exact integrated commit. No unneeded assets in the runtime export.

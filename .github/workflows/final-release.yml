@@ -148,10 +148,11 @@ jobs:
           New-Item -ItemType Directory -Force release | Out-Null
           Compress-Archive -Path builds/SmashFrnds-v1.5.0.exe -DestinationPath release/SmashFrnds-v1.5.0-windows-x64.zip
           $hash = (Get-FileHash release/SmashFrnds-v1.5.0-windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  SmashFrnds-v1.5.0-windows-x64.zip" | Set-Content -Encoding ascii release/SHA256SUMS.txt
           Copy-Item builds/SmashFrnds-v1.5.0.exe release/SmashFrnds-v1.5.0.exe
           $exeHash = (Get-FileHash release/SmashFrnds-v1.5.0.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$exeHash  SmashFrnds-v1.5.0.exe" | Add-Content -Encoding ascii release/SHA256SUMS.txt
+          # Cross-platform checksum manifest: ASCII, LF only, no BOM.
+          $sums = "$hash  SmashFrnds-v1.5.0-windows-x64.zip`n$exeHash  SmashFrnds-v1.5.0.exe`n"
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path release).Path 'SHA256SUMS.txt'), $sums, [System.Text.Encoding]::ASCII)
           Copy-Item "$env:RUNNER_TEMP/source-smoke.log" release/source-smoke.log
           Copy-Item "$env:RUNNER_TEMP/export-smoke.log" release/export-smoke.log
 
@@ -192,6 +193,8 @@ jobs:
         run: |
           set -euo pipefail
           cd release
+          # Normalize any Windows CRLF before strict verification.
+          sed -i 's/\r$//' SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           if gh release view v1.5.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'v1.5.0 already exists; refusing to overwrite an immutable published version'
@@ -206,3 +209,16 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           cd release
           gh release create v1.5.0 SmashFrnds-v1.5.0.exe SmashFrnds-v1.5.0-windows-x64.zip SHA256SUMS.txt source-smoke.log export-smoke.log --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SmashFrnds v1.5.0" --notes "First stable SmashFrnds release. Ten HD fighters, three arenas, signature combat, redesigned UI, cinematic loading artwork and three graphics presets. Standalone unsigned Windows x64 EXE; Godot is not required. Final asset, Linux, Windows source/export, 45-pair graphical collision, UI and animation regression gates passed. Read README.md for controls and limitations."
+      - name: Retire duplicate legacy branch after successful stable publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Explicitly requested by owner. Only delete the exact known legacy tip.
+          legacy=$(git ls-remote origin refs/heads/backup/v0.1.0-core | cut -f1)
+          if [ -z "$legacy" ]; then exit 0; fi
+          test "$legacy" = "5b4e3a4f63ad0cee02294d4f4e7ae2e965af0fac"
+          git merge-base --is-ancestor "$legacy" "$GITHUB_SHA"
+          git push --force-with-lease=refs/heads/backup/v0.1.0-core:"$legacy" origin :refs/heads/backup/v0.1.0-core
+          test -z "$(git ls-remote origin refs/heads/backup/v0.1.0-core)"
