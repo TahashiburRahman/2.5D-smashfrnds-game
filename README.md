@@ -12,6 +12,12 @@ An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three
 
 The supported game version is v1.5.0. Double-click the EXE; no Godot installation is needed. The executable is unsigned. Both download links are active. No installer or additional assets are required.
 
+## macOS download
+
+<!-- macos-download:start -->
+The Universal 2 macOS app is in build validation. Public download is pending Apple Developer ID signing and notarization. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml).
+<!-- macos-download:end -->
+
 ## In-game screenshots
 
 Actual viewport captures; the loading-screen illustration is promotional artwork, not a gameplay scene.

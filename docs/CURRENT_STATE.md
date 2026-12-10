@@ -27,3 +27,6 @@ Owner explicitly authorized GPL-3.0-only for all original SmashFrnds artwork cre
 
 ## Unsigned Windows diagnostic — 2026-12-10
 Owner reports SignPath application submitted; approval and certificate not yet available. Added an artifact-only Windows test workflow on main, using the verified Godot 4.3 CI export procedure with separate PCK, source and EXE smoke tests and SHA256 manifest. The diagnostic is explicitly unsigned, does not change the game version or stable export preset in Git, and cannot establish SmartScreen reputation or OS compatibility. No public release publication step. Check exact workflow results before downloading; do not disable Windows security. Existing v1.5.0 tag remains immutable.
+
+## macOS port — 2026-12-10
+Owner requests Universal 2 Mac app and direct README download, with Gatekeeper acceptance. Added macOS preset and artifact-only default workflow on main, with optional manually authorized Apple Developer ID signing/notarization, native smoke checks on both Intel and Apple Silicon runners, and publish/update README only after verification. Apple credentials and notarization are not available yet. Existing Windows tag/EXE unaffected. See docs/MACOS_DISTRIBUTION.md. Verify exact CI before claiming a Mac build exists; do not publish ad-hoc signed test as a warning-free release.

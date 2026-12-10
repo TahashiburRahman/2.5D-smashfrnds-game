@@ -1,0 +1,11 @@
+# macOS distribution
+
+The existing game version 1.5.0 and Windows stable tag remain unchanged. New platform-specific release tag v1.5.0-macos.1 is reserved for the first verified notarized Mac build. Universal 2 includes x86_64 and arm64. The workflow defaults to an ad-hoc signed test artifact only; it may trigger Gatekeeper on download and is not a public release. CI runs source smoke and exported-app smoke on Intel and Apple Silicon runners; this does not prove real-device graphical performance or all macOS versions.
+
+Bundle ID chosen: io.github.tahashiburrahman.smashfrnds. Export preset: macOS, official Godot 4.3 template. No extra gameplay or assets. ZIP preserves the app bundle, executable modes, and license notices.
+
+For normal Gatekeeper acceptance outside the Mac App Store, enroll in the Apple Developer Program and obtain a Developer ID Application certificate. Apple's regular annual fee is USD 99. Do not share credentials in chat or commit them. Repository Settings > Secrets and variables > Actions: configure APPLE_DEVELOPER_ID_P12_BASE64, APPLE_DEVELOPER_ID_P12_PASSWORD, APPLE_SIGNING_IDENTITY (Developer ID Application common name), APPLE_TEAM_ID, APPLE_ID and APPLE_APP_SPECIFIC_PASSWORD. Review the workflow and identity before enabling. Developer ID notarization is independent of Windows SignPath.
+
+After owner authorizes the Apple account/certificate, manually run macOS Universal build and notarized distribution on main with publish_notarized=true. The workflow imports the certificate into a temporary keychain, signs with Godot's Xcode codesign export, checks Developer ID/team/runtime, uses notarytool, staples and validates the app, checks Gatekeeper, tests both architectures and publishes only on success. The README receives the direct download link after publication. Never overwrite an existing tag. If README push fails due to concurrent changes or protections, update the link separately only after confirming the release.
+
+References: https://docs.godotengine.org/en/4.3/tutorials/export/exporting_for_macos.html ; https://developer.apple.com/help/account/certificates/create-developer-id-certificates ; https://developer.apple.com/help/account/membership/program-enrollment/ .

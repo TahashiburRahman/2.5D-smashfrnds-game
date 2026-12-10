@@ -1,0 +1,239 @@
+name: macOS Universal build and notarized distribution
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-build.yml'
+  workflow_dispatch:
+    inputs:
+      publish_notarized:
+        description: 'Sign, notarize and publish Mac release (requires Apple Developer credentials)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smashfrnds-macos-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: v1.5.0-macos.1
+      PACKAGE: SmashFrnds-v1.5.0-macos-universal.zip
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_notarized }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate approved 1.5.0 assets and configuration
+        run: |
+          set -euo pipefail
+          python3 tests/check_assets.py
+          python3 tests/check_release_ready.py
+      - name: Install matching Godot 4.3 editor and templates
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          dir="$RUNNER_TEMP/godot43"
+          mkdir -p "$dir"
+          curl --fail --location --retry 3 "$base/Godot_v4.3-stable_macos.universal.zip" -o "$dir/editor.zip"
+          ditto -x -k "$dir/editor.zip" "$dir/editor"
+          godot="$dir/editor/Godot.app/Contents/MacOS/Godot"
+          test -x "$godot"
+          "$godot" --version
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+          curl --fail --location --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$dir/templates.zip"
+          unzip -q "$dir/templates.zip" -d "$dir/extracted"
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$dest"
+          cp "$dir/extracted/templates/macos.zip" "$dest/"
+          test -s "$dest/macos.zip"
+      - name: Import and test source
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --editor --import --log-file "$RUNNER_TEMP/import.log"
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/import.log"
+          "$GODOT" --headless --path . --fixed-fps 60 --script tests/smoke_test.gd --log-file "$RUNNER_TEMP/source-smoke.log"
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/source-smoke.log"
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/source-smoke.log"
+      - name: Import Developer ID certificate for authorized release
+        if: env.PUBLISH == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          : "${CERTIFICATE:?Missing Developer ID certificate}" "${CERTIFICATE_PASSWORD:?Missing certificate password}" "${APPLE_SIGNING_IDENTITY:?Missing signing identity}" "${APPLE_TEAM_ID:?Missing Apple team ID}"
+          [[ "$APPLE_SIGNING_IDENTITY" == 'Developer ID Application:'* ]]
+          keychain="$RUNNER_TEMP/smashfrnds-signing.keychain-db"
+          keypass=$(openssl rand -hex 32)
+          printf '%s' "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$keypass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keypass" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keypass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain"
+          security find-identity -v -p codesigning "$keychain" | grep -F "$APPLE_SIGNING_IDENTITY"
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          python3 - <<'PY'
+          import os, json
+          from pathlib import Path
+          p = Path("export_presets.cfg")
+          s = p.read_text()
+          assert s.count("codesign/codesign=1") == 1
+          s = s.replace("codesign/codesign=1", "codesign/codesign=3\ncodesign/identity=" + json.dumps(os.environ["APPLE_SIGNING_IDENTITY"]) + "\ncodesign/apple_team_id=" + json.dumps(os.environ["APPLE_TEAM_ID"]))
+          p.write_text(s)
+          PY
+      - name: Export and verify universal app
+        run: |
+          set -euo pipefail
+          mkdir -p builds
+          "$GODOT" --headless --path . --export-release macOS builds/SmashFrnds.app --log-file "$RUNNER_TEMP/export.log"
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/export.log"
+          app=builds/SmashFrnds.app
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          test -x "$app/Contents/MacOS/$binary"
+          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/$binary"
+          test -s "$app/Contents/Resources/$binary.pck" || find "$app/Contents/Resources" -name '*.pck' -size +0c | grep -q .
+          codesign --verify --deep --strict --verbose=2 "$app"
+      - name: Apple notarization and Gatekeeper verification
+        if: env.PUBLISH == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          : "${APPLE_ID:?Missing Apple ID}" "${APPLE_APP_PASSWORD:?Missing app-specific password}" "${APPLE_TEAM_ID:?Missing Apple team ID}"
+          app=builds/SmashFrnds.app
+          codesign -dv --verbose=4 "$app" 2>&1 | tee "$RUNNER_TEMP/codesign.log"
+          grep -F 'Authority=Developer ID Application:' "$RUNNER_TEMP/codesign.log"
+          grep -F "TeamIdentifier=$APPLE_TEAM_ID" "$RUNNER_TEMP/codesign.log"
+          grep -E 'flags=.*runtime' "$RUNNER_TEMP/codesign.log"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --timeout 20m --output-format json > "$RUNNER_TEMP/notarization.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d); assert d["status"]=="Accepted"' "$RUNNER_TEMP/notarization.json"
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+          codesign --verify --deep --strict "$app"
+          spctl --assess --type execute --verbose=4 "$app"
+      - name: Package macOS app and notices
+        run: |
+          set -euo pipefail
+          mkdir -p payload release
+          ditto builds/SmashFrnds.app payload/SmashFrnds.app
+          cp LICENSE LICENSING.md payload/
+          cp -R licenses payload/
+          printf 'Source: https://github.com/%s/tree/%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" > payload/SOURCE.txt
+          if [[ "$PUBLISH" != true ]]; then
+            printf 'TEST BUILD ONLY: ad-hoc signed; not Apple notarized. Gatekeeper may block downloaded copies. Do not disable macOS security.\n' > payload/TEST-README.txt
+          fi
+          ditto -c -k --sequesterRsrc payload "release/$PACKAGE"
+          (cd release && shasum -a 256 "$PACKAGE" > SHA256SUMS-macos.txt)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-build-logs
+          path: |
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/notarization.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmashFrnds-macOS-Universal
+          path: release/
+          if-no-files-found: error
+      - name: Clean signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/smashfrnds-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notarize.zip"
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-macOS-Universal
+          path: release
+      - name: Verify extracted app and run exported game smoke test
+        env:
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_notarized }}
+        run: |
+          set -euo pipefail
+          (cd release && shasum -a 256 -c SHA256SUMS-macos.txt)
+          mkdir extracted
+          ditto -x -k release/SmashFrnds-v1.5.0-macos-universal.zip extracted
+          app=extracted/SmashFrnds.app
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          codesign --verify --deep --strict "$app"
+          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/$binary"
+          if [[ "$PUBLISH" == true ]]; then
+            xcrun stapler validate "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+          fi
+          "$app/Contents/MacOS/$binary" --headless --fixed-fps 60 --log-file "$RUNNER_TEMP/mac-smoke.log" -- --smashfrnds-smoke
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mac-smoke.log"
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-smoke.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-smoke-${{ matrix.runner }}
+          path: ${{ runner.temp }}/mac-smoke.log
+          if-no-files-found: ignore
+
+  publish:
+    needs: [build, test]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_notarized && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-macOS-Universal
+          path: release
+      - name: Publish only verified notarized Mac build and update README
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.5.0-macos.1
+          (cd release && sha256sum -c SHA256SUMS-macos.txt)
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite'
+            exit 1
+          fi
+          gh release create "$tag" release/SmashFrnds-v1.5.0-macos-universal.zip release/SHA256SUMS-macos.txt --target "$GITHUB_SHA" --latest=false --title 'SmashFrnds v1.5.0 — macOS Universal' --notes 'Apple Developer ID signed and notarized Universal 2 app, with native smoke checks on Intel and Apple Silicon. Extract the ZIP and move SmashFrnds.app to Applications. Existing Windows release is unchanged.'
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("README.md")
+          s = p.read_text()
+          old = "<!-- macos-download:start -->\nThe Universal 2 macOS app is in build validation. Public download is pending Apple Developer ID signing and notarization. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml).\n<!-- macos-download:end -->"
+          new = "<!-- macos-download:start -->\n- [Download SmashFrnds for Mac (Universal ZIP)](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0-macos.1/SmashFrnds-v1.5.0-macos-universal.zip) — Apple Developer ID signed and notarized, Intel and Apple Silicon. Extract and move SmashFrnds.app to Applications.\n- [SHA-256 checksum](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0-macos.1/SHA256SUMS-macos.txt)\n<!-- macos-download:end -->"
+          assert old in s
+          p.write_text(s.replace(old,new))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md
+          git commit -m 'Link verified notarized macOS release'
+          git push origin HEAD:main
