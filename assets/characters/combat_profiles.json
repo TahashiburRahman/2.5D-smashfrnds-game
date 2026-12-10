@@ -1,0 +1,324 @@
+{
+  "version": 1,
+  "notes": "Initial balance values; damage is percentage, not HP. Effects do not stack. All ranges are logical pixels.",
+  "fighters": {
+    "aegis": {
+      "speed": 270,
+      "weight": 1.25,
+      "guard": 0.16,
+      "dodge_speed": 385,
+      "dodge_cd": 0.9,
+      "tint": "78caff",
+      "jump": 780,
+      "damage_taken": 0.92,
+      "ground_resist": 1,
+      "recovery": 0.11,
+      "preferred_range": 0,
+      "light": {
+        "name": "Radiant Fist",
+        "kind": "melee",
+        "damage": 9,
+        "reach": 95,
+        "vertical": 80,
+        "knockback": 1
+      },
+      "heavy": {
+        "name": "Guardian's Judgment",
+        "kind": "area",
+        "damage": 16,
+        "reach": 145,
+        "vertical": 58,
+        "knockback": 1.12
+      }
+    },
+    "blaze": {
+      "speed": 325,
+      "weight": 1,
+      "guard": 0.25,
+      "dodge_speed": 500,
+      "dodge_cd": 0.72,
+      "tint": "ff7138",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.11,
+      "preferred_range": 0,
+      "light": {
+        "name": "Flame Jab",
+        "kind": "melee",
+        "damage": 8,
+        "reach": 91,
+        "vertical": 80,
+        "knockback": 1
+      },
+      "heavy": {
+        "name": "Inferno Punch",
+        "kind": "melee",
+        "damage": 16,
+        "reach": 128,
+        "vertical": 80,
+        "knockback": 1,
+        "effect": "burn",
+        "duration": 2,
+        "dot": 2
+      }
+    },
+    "dune": {
+      "speed": 315,
+      "weight": 0.94,
+      "guard": 0.27,
+      "dodge_speed": 490,
+      "dodge_cd": 0.73,
+      "tint": "ffd071",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.11,
+      "preferred_range": 300,
+      "light": {
+        "name": "Sandshot",
+        "kind": "projectile",
+        "damage": 7,
+        "reach": 570,
+        "vertical": 80,
+        "knockback": 0.72,
+        "speed": 680,
+        "shape": "arrow"
+      },
+      "heavy": {
+        "name": "Sandstorm Arrow",
+        "kind": "projectile",
+        "damage": 14,
+        "reach": 680,
+        "vertical": 80,
+        "knockback": 1.08,
+        "speed": 790,
+        "shape": "arrow"
+      }
+    },
+    "frost": {
+      "speed": 280,
+      "weight": 0.96,
+      "guard": 0.25,
+      "dodge_speed": 410,
+      "dodge_cd": 0.83,
+      "tint": "85e8ff",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.11,
+      "preferred_range": 250,
+      "light": {
+        "name": "Ice Shard",
+        "kind": "projectile",
+        "damage": 6,
+        "reach": 500,
+        "vertical": 80,
+        "knockback": 0.65,
+        "speed": 480,
+        "shape": "shard",
+        "effect": "slow",
+        "duration": 1.6
+      },
+      "heavy": {
+        "name": "Glacial Prison",
+        "kind": "area",
+        "damage": 12,
+        "reach": 175,
+        "vertical": 75,
+        "knockback": 0.55,
+        "effect": "freeze",
+        "duration": 0.6
+      }
+    },
+    "meilin": {
+      "speed": 345,
+      "weight": 0.93,
+      "guard": 0.25,
+      "dodge_speed": 530,
+      "dodge_cd": 0.64,
+      "tint": "62f2d0",
+      "jump": 830,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.11,
+      "preferred_range": 0,
+      "light": {
+        "name": "Gale Palm",
+        "kind": "melee",
+        "damage": 7,
+        "reach": 115,
+        "vertical": 80,
+        "knockback": 1.12
+      },
+      "heavy": {
+        "name": "Cyclone Strike",
+        "kind": "melee",
+        "damage": 14,
+        "reach": 140,
+        "vertical": 80,
+        "knockback": 1.38
+      }
+    },
+    "nyx": {
+      "speed": 365,
+      "weight": 0.84,
+      "guard": 0.3,
+      "dodge_speed": 565,
+      "dodge_cd": 0.6,
+      "tint": "a2ef66",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.07,
+      "preferred_range": 0,
+      "light": {
+        "name": "Venom Slash",
+        "kind": "melee",
+        "damage": 6,
+        "reach": 82,
+        "vertical": 80,
+        "knockback": 1,
+        "effect": "poison",
+        "duration": 2.5,
+        "dot": 2
+      },
+      "heavy": {
+        "name": "Toxic Crossstrike",
+        "kind": "melee",
+        "damage": 12,
+        "reach": 110,
+        "vertical": 80,
+        "knockback": 0.92,
+        "effect": "poison",
+        "duration": 3,
+        "dot": 3
+      }
+    },
+    "shade": {
+      "speed": 300,
+      "weight": 1,
+      "guard": 0.25,
+      "dodge_speed": 535,
+      "dodge_cd": 0.82,
+      "tint": "df456b",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.11,
+      "preferred_range": 245,
+      "drain": 1.5,
+      "light": {
+        "name": "Cursed Orb",
+        "kind": "projectile",
+        "damage": 8,
+        "reach": 490,
+        "vertical": 80,
+        "knockback": 0.85,
+        "speed": 430,
+        "shape": "orb"
+      },
+      "heavy": {
+        "name": "Abyss Eruption",
+        "kind": "area",
+        "damage": 16,
+        "reach": 165,
+        "vertical": 80,
+        "knockback": 1.1
+      }
+    },
+    "thorn": {
+      "speed": 290,
+      "weight": 1.12,
+      "guard": 0.23,
+      "dodge_speed": 430,
+      "dodge_cd": 0.81,
+      "tint": "8ed666",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 0.85,
+      "recovery": 0.11,
+      "preferred_range": 0,
+      "light": {
+        "name": "Briar Lash",
+        "kind": "melee",
+        "damage": 8,
+        "reach": 145,
+        "vertical": 80,
+        "knockback": 1
+      },
+      "heavy": {
+        "name": "Root Breaker",
+        "kind": "area",
+        "damage": 13,
+        "reach": 170,
+        "vertical": 65,
+        "knockback": 0.55,
+        "effect": "root",
+        "duration": 0.8
+      }
+    },
+    "titan": {
+      "speed": 240,
+      "weight": 1.43,
+      "guard": 0.2,
+      "dodge_speed": 370,
+      "dodge_cd": 0.96,
+      "tint": "e2aa65",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.19,
+      "preferred_range": 0,
+      "light": {
+        "name": "Boulder Fist",
+        "kind": "melee",
+        "damage": 11,
+        "reach": 100,
+        "vertical": 80,
+        "knockback": 1.15
+      },
+      "heavy": {
+        "name": "Seismic Cataclysm",
+        "kind": "area",
+        "damage": 20,
+        "reach": 165,
+        "vertical": 62,
+        "knockback": 1.3
+      }
+    },
+    "volt": {
+      "speed": 350,
+      "weight": 0.92,
+      "guard": 0.27,
+      "dodge_speed": 560,
+      "dodge_cd": 0.55,
+      "tint": "ffe45f",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.11,
+      "preferred_range": 260,
+      "light": {
+        "name": "Arc Shot",
+        "kind": "projectile",
+        "damage": 7,
+        "reach": 500,
+        "vertical": 80,
+        "knockback": 0.75,
+        "speed": 740,
+        "shape": "bolt"
+      },
+      "heavy": {
+        "name": "EMP Overload",
+        "kind": "area",
+        "damage": 13,
+        "reach": 170,
+        "vertical": 80,
+        "knockback": 0.65,
+        "effect": "stun",
+        "duration": 0.65
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@ extends Node2D
 ## Main menu, stage setup, match loop, combat resolution and HUD.
 const Catalog = preload("res://scripts/catalog.gd")
 const Fighter = preload("res://scripts/fighter.gd")
+const Projectile = preload("res://scripts/projectile.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("78e2ff")
@@ -185,7 +186,7 @@ func show_menu() -> void:
 	var shell := panel(menu,Rect2(48,36,1184,648),Color(0.035,0.06,0.11,0.95))
 	var title := text_at(shell,"SMASHFRNDS",Vector2(28,12),46)
 	title.add_theme_color_override("font_color",ACCENT)
-	text_at(shell,"CORE PROTOTYPE  /  V0.1.0",Vector2(32,72),17)
+	text_at(shell,"SIGNATURE COMBAT  /  "+str(ProjectSettings.get_setting("application/config/version")),Vector2(32,72),17)
 	text_at(shell,"MATCH MODE",Vector2(32,115),17)
 	mode = option_at(shell,Rect2(32,143,330,42),["Player vs CPU","Local 1 vs 1"],selection[0])
 	var names: Array = []
@@ -398,14 +399,55 @@ func resolve_strike(attacker, heavy: bool) -> void:
 	var target = attacker.opponent
 	if not is_instance_valid(target) or not target.active:
 		return
+	var move: Dictionary = attacker.profile["heavy" if heavy else "light"]
 	var dx: float = target.position.x-attacker.position.x
 	var dy: float = target.position.y-attacker.position.y
-	var reach := 128.0 if heavy else 91.0
-	if dx*attacker.facing>=-12 and absf(dx)<=reach and absf(dy)<=80:
-		var before: float = target.damage
-		if target.receive_hit(16.0 if heavy else 8.0,attacker.facing,heavy):
-			impact(target.position+Vector2(0,-50),heavy)
-			damage_popup(target.position+Vector2(0,-92),target.damage-before,heavy)
+	var kind := str(move["kind"])
+	var reach := float(move["reach"])
+	if kind=="projectile":
+		var projectile = Projectile.new()
+		projectile.setup(attacker,target,move,heavy,apply_combat_hit)
+		stage_root.add_child(projectile)
+		return
+	if kind=="area":
+		area_flash(attacker.position,reach,Color(str(attacker.profile["tint"])))
+		if absf(dx)<=reach and absf(dy)<=float(move["vertical"]):
+			apply_combat_hit(attacker,target,move,heavy,1 if dx>=0 else -1)
+	elif dx*attacker.facing>=-12 and absf(dx)<=reach and absf(dy)<=float(move["vertical"]):
+		apply_combat_hit(attacker,target,move,heavy,attacker.facing)
+
+func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: int) -> void:
+	if not running or paused or ended or not is_instance_valid(attacker) or not is_instance_valid(target) or not attacker.active or not target.active:
+		return
+	var blocked: bool = target.guard and target.facing == -direction
+	var before: float = target.damage
+	if not target.receive_hit(float(move["damage"]),direction,heavy,float(move.get("knockback",1.0))):
+		return
+	if not blocked:
+		var effect := str(move.get("effect",""))
+		if not effect.is_empty():
+			target.statuses.apply(effect,float(move.get("duration",0)),float(move.get("dot",0)))
+		attacker.damage = maxf(0,float(attacker.damage)-float(attacker.profile.get("drain",0)))
+	impact(target.position+Vector2(0,-50),heavy)
+	damage_popup(target.position+Vector2(0,-92),target.damage-before,heavy)
+
+func area_flash(point: Vector2,reach: float,tint: Color) -> void:
+	var ring := Line2D.new()
+	var points := PackedVector2Array()
+	for i in range(49):
+		var angle := TAU*i/48.0
+		points.append(Vector2(cos(angle)*reach,sin(angle)*18))
+	ring.points = points
+	ring.width = 4
+	ring.default_color = tint
+	ring.position = point
+	ring.z_index = 16
+	stage_root.add_child(ring)
+	ring.scale = Vector2(0.35,0.35)
+	var tween := ring.create_tween().set_parallel(true)
+	tween.tween_property(ring,"scale",Vector2.ONE,0.24)
+	tween.tween_property(ring,"modulate:a",0.0,0.30)
+	tween.chain().tween_callback(ring.queue_free)
 
 func impact(point: Vector2, heavy: bool) -> void:
 	var flash := Polygon2D.new()
@@ -512,6 +554,10 @@ func finish_match() -> void:
 		return
 	ended = true
 	running = false
+	for projectile in get_tree().get_nodes_in_group("match_projectile"):
+		projectile.set_physics_process(false)
+		projectile.hide()
+		projectile.queue_free()
 	set_guide(false)
 	if is_instance_valid(guide_button):
 		guide_button.hide()

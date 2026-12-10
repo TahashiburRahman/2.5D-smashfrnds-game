@@ -152,6 +152,7 @@ func run(game) -> int:
 		check(not a.is_physics_processing() and not b.is_physics_processing(),"fighters freeze during FINISH")
 		await ticks(game,65)
 		check(game.finish_banner==null and is_instance_valid(game.overlay),"FINISH transitions to results")
+	await test_signature_combat(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -178,3 +179,88 @@ func run(game) -> int:
 	check(game.health_bars.is_empty() and game.finish_banner==null,"menu clears health and finish references")
 	print("SMASHFRNDS_SMOKE_RESULT checks=%d failures=%d" % [checks,failures])
 	return 0 if failures==0 else 1
+
+func roster_index(game,id: String) -> int:
+	for i in range(game.catalog.roster.size()):
+		if game.catalog.roster[i]["id"]==id:
+			return i
+	return -1
+
+func test_signature_combat(game) -> void:
+	check(game.catalog.combat_profiles.size()==10,"ten unique combat profiles loaded")
+	for id in ["dune","frost","shade","volt"]:
+		game.selection = [1,roster_index(game,id),roster_index(game,"meilin"),0]
+		game.start_match()
+		await ticks(game,25)
+		var a = game.fighters[0]
+		var b = game.fighters[1]
+		a.position.x = 330
+		b.position.x = 630
+		a.facing = 1
+		game.resolve_strike(a,false)
+		check(is_equal_approx(float(b.damage),0.0),id+" projectile is not instant damage")
+		check(game.get_tree().get_nodes_in_group("match_projectile").size()==1,id+" projectile spawned")
+		var shot = game.get_tree().get_nodes_in_group("match_projectile")[0]
+		var shot_pos: Vector2 = shot.position
+		game.toggle_pause()
+		await ticks(game,4)
+		check(shot.position==shot_pos,id+" projectile pauses")
+		game.toggle_pause()
+		await ticks(game,56)
+		check(float(b.damage)>0,id+" ranged attack reaches target")
+		check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),id+" projectile removed after hit")
+		if id=="frost":
+			check(b.statuses.has("slow"),"ice shard applies slow")
+	# One direct hit per projectile, and wrong-facing projectile expires without damage.
+	game.selection = [1,roster_index(game,"dune"),roster_index(game,"meilin"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 420
+	b.position.x = 720
+	a.facing = -1
+	game.resolve_strike(a,false)
+	await ticks(game,65)
+	check(is_equal_approx(float(b.damage),0.0),"wrong-facing projectile misses")
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"missed projectile expires")
+	a.facing = 1
+	game.resolve_strike(a,false)
+	b.lose_stock()
+	await ticks(game,2)
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"respawn cancels stale projectile")
+	# Real move effects, block behavior and nonstacking hard crowd control.
+	game.selection = [1,roster_index(game,"frost"),roster_index(game,"meilin"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 550
+	a.facing = 1
+	game.resolve_strike(a,true)
+	check(b.statuses.has("freeze"),"glacial prison applies freeze")
+	check(not b.statuses.apply("stun",0.6),"hard CC lock prevents stacking")
+	b.lose_stock()
+	check(b.statuses.effects.is_empty(),"respawn clears statuses")
+	game.selection = [1,roster_index(game,"nyx"),roster_index(game,"meilin"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = b.position.x-65
+	a.facing = 1
+	b.guard = true
+	b.facing = -1
+	game.resolve_strike(a,false)
+	check(not b.statuses.has("poison"),"front guard prevents poison")
+	b.invuln = 0
+	b.guard = false
+	game.resolve_strike(a,true)
+	check(b.statuses.has("poison"),"toxic crossstrike applies poison")
+	var before: float = b.damage
+	await ticks(game,20)
+	check(b.damage>before,"poison ticks damage")
+	game.show_menu()
+	await ticks(game,2)
+	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"menu clears projectiles")

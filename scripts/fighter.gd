@@ -35,6 +35,11 @@ var move_speed := 310.0
 var weight := 1.0
 var art: AnimatedSprite2D
 var shield: Polygon2D
+const StatusEffects = preload("res://scripts/status_effects.gd")
+var profile: Dictionary = {}
+var fighter_id := ""
+var statuses = StatusEffects.new()
+var status_label: Label
 
 func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, point: Vector2, ground: float, visual: Dictionary) -> void:
 	fighter_name = data["name"]
@@ -43,12 +48,10 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	spawn = point
 	floor_y = ground
 	facing = 1 if player == 1 else -1
-	if data["id"] in ["titan","aegis"]:
-		weight = 1.25
-		move_speed = 270.0
-	elif data["id"] in ["nyx","shade"]:
-		weight = 0.88
-		move_speed = 350.0
+	fighter_id = str(data["id"])
+	profile = data["combat"]
+	weight = float(profile["weight"])
+	move_speed = float(profile["speed"])
 	collision_layer = 2
 	collision_mask = 5
 	floor_snap_length = 3.0
@@ -80,7 +83,8 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	for i in range(32):
 		points.append(Vector2(cos(TAU*i/32.0)*43,sin(TAU*i/32.0)*58-50))
 	shield.polygon = points
-	shield.color = Color(0.3,0.75,1.0,0.27)
+	var tint := Color(str(profile["tint"]))
+	shield.color = Color(tint.r,tint.g,tint.b,0.27)
 	shield.hide()
 	add_child(shield)
 	var marker := Label.new()
@@ -92,6 +96,15 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	marker.add_theme_color_override("font_outline_color",Color("101624"))
 	marker.add_theme_constant_override("outline_size",6)
 	add_child(marker)
+	status_label = Label.new()
+	status_label.position = Vector2(-100,-151)
+	status_label.size = Vector2(200,20)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.add_theme_font_size_override("font_size",12)
+	status_label.add_theme_color_override("font_color",Color("fff5b8"))
+	status_label.add_theme_color_override("font_outline_color",Color("101624"))
+	status_label.add_theme_constant_override("outline_size",5)
+	add_child(status_label)
 	position = spawn
 
 func clip(name: StringName) -> void:
@@ -118,20 +131,30 @@ func bot_controls() -> float:
 		return signf(640-position.x)
 	if attack_left <= 0 and stun <= 0 and absf(dx) > 4:
 		facing = 1 if dx >= 0 else -1
+	var preferred := float(profile["preferred_range"])
+	var light: Dictionary = profile["light"]
+	var heavy: Dictionary = profile["heavy"]
 	if bot_tick <= 0:
 		bot_tick = 0.18+randf()*0.18
-		if absf(dx) < 100 and absf(dy) < 65:
-			facing = 1 if dx >= 0 else -1
-			bot_heavy = randf() < 0.35
-			bot_light = not bot_heavy
+		if absf(dy)<65:
+			var can_light := absf(dx)<float(light["reach"])*0.88
+			var can_heavy := absf(dx)<float(heavy["reach"])*0.85
+			bot_heavy = can_heavy and (not can_light or randf()<0.35)
+			bot_light = can_light and not bot_heavy
 		elif dy < -70 and jumps > 0:
 			bot_jump = true
 	bot_guard = opponent.attack_left > 0 and absf(dx) < 100 and not (bot_light or bot_heavy)
-	return signf(dx) if absf(dx) > 54 else 0.0
+	if bot_light or bot_heavy or bot_guard:
+		return 0.0
+	if preferred > 0 and absf(dx)<preferred*0.62:
+		return -signf(dx)
+	return signf(dx) if absf(dx)>maxf(54,preferred) else 0.0
 
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
+	damage += statuses.tick(delta)
+	status_label.text = statuses.label_text()
 	invuln = maxf(0,invuln-delta)
 	stun = maxf(0,stun-delta)
 	attack_cd = maxf(0,attack_cd-delta)
@@ -169,15 +192,22 @@ func _physics_process(delta: float) -> void:
 		dodge_now = action("dodge")
 		guard_now = action("block",true)
 		down_now = action("down",true)
+	if statuses.has("root") or statuses.locked():
+		jump_now = false
+		jump_buffer = 0.0
+		axis = 0.0
+		dodge_now = false
 	if jump_now:
 		jump_buffer = 0.12
 	guard = false
-	if stun > 0:
+	if stun > 0 or statuses.locked():
+		attack_left = 0.0
+		dodge_left = 0.0
 		velocity.x = move_toward(velocity.x,0,180*delta)
 		clip(&"hit")
 	elif dodge_left > 0:
 		dodge_left = maxf(0,dodge_left-delta)
-		velocity.x = facing*460
+		velocity.x = facing*float(profile["dodge_speed"])
 		clip(&"dodge")
 	elif attack_left > 0:
 		attack_left = maxf(0,attack_left-delta)
@@ -194,22 +224,24 @@ func _physics_process(delta: float) -> void:
 		if dodge_now and dodge_cd <= 0:
 			guard = false
 			dodge_left = 0.22
-			dodge_cd = 0.75
+			dodge_cd = float(profile["dodge_cd"])
 			invuln = maxf(invuln,0.22)
-			velocity.x = facing*460
+			velocity.x = facing*float(profile["dodge_speed"])
 			art.play(&"dodge")
 		elif guard:
 			velocity.x = move_toward(velocity.x,0,2200*delta)
 			clip(&"block")
 		elif (light_now or heavy_now) and attack_cd <= 0:
+			if cpu and is_instance_valid(opponent):
+				facing = 1 if opponent.position.x>=position.x else -1
 			attack_heavy = heavy_now
 			attack_left = 0.46 if heavy_now else 0.30
-			attack_cd = attack_left+0.11
+			attack_cd = attack_left+float(profile["recovery"])
 			attack_elapsed = 0
 			attack_fired = false
 			art.play(&"heavy_attack" if heavy_now else &"light_attack")
 		else:
-			velocity.x = move_toward(velocity.x,axis*move_speed,2200*delta)
+			velocity.x = move_toward(velocity.x,axis*move_speed*statuses.speed_factor(),2200*delta)
 			if jump_buffer > 0 and down_now and is_on_floor() and position.y < floor_y-35:
 				jump_buffer = 0
 				coyote = 0
@@ -222,7 +254,7 @@ func _physics_process(delta: float) -> void:
 				jump_buffer = 0
 				coyote = 0
 				jumps -= 1
-				velocity.y = -780
+				velocity.y = -float(profile["jump"])
 			if not is_on_floor() or velocity.y < 0:
 				clip(&"jump" if velocity.y < 0 else &"fall")
 			elif absf(velocity.x) > 30:
@@ -235,12 +267,15 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	shadow.visible = is_on_floor()
 
-func receive_hit(amount: float, direction: int, heavy: bool) -> bool:
+func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
 	if not active or invuln > 0:
 		return false
 	var blocked := guard and facing == -direction
-	damage += amount*(0.25 if blocked else 1.0)
+	damage += amount*float(profile["damage_taken"])*(float(profile["guard"]) if blocked else 1.0)
 	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
+	power *= multiplier
+	if is_on_floor():
+		power *= float(profile["ground_resist"])
 	if blocked:
 		power *= 0.30
 	velocity = Vector2(direction*power,-power*0.47)
@@ -255,6 +290,8 @@ func receive_hit(amount: float, direction: int, heavy: bool) -> bool:
 	return true
 
 func lose_stock() -> void:
+	statuses.clear()
+	status_label.text = ""
 	stocks -= 1
 	if stocks <= 0:
 		active = false

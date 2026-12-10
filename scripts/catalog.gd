@@ -15,6 +15,7 @@ var problems: Array[String] = []
 var cache: Dictionary = {}
 var sheet_paths: Dictionary = {}
 var fighter_visuals: Dictionary = {}
+var combat_profiles: Dictionary = {}
 const LEGACY_DISPLAY_HEIGHT := 172.8
 const MAX_ATLAS_SIZE := 4096
 
@@ -35,6 +36,9 @@ func initialize() -> bool:
 	fighter_visuals.clear()
 	roster = read_json(ROOT + "roster.json").get("characters", [])
 	metadata = read_json(ANIM + "animations.json")
+	combat_profiles = read_json(ROOT + "combat_profiles.json").get("fighters",{})
+	if combat_profiles.size()!=10:
+		problems.append("Expected ten combat profiles")
 	if roster.size() != 10:
 		problems.append("Expected 10 roster entries")
 	for fighter in metadata.get("fighters",[]):
@@ -43,6 +47,10 @@ func initialize() -> bool:
 		fighter_visuals[id] = fighter
 	for fighter in roster:
 		var id: String = fighter["id"]
+		if not combat_profiles.has(id):
+			problems.append("Missing combat profile for "+id)
+		else:
+			fighter["combat"] = combat_profiles[id]
 		var portrait: String = ROOT + str(fighter["sprite"])
 		if not ResourceLoader.exists(portrait):
 			problems.append("Missing " + portrait)
