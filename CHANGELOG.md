@@ -2,6 +2,9 @@
 
 ## V2 development candidate (not released)
 
+- Added dedicated Windows, macOS and Android Wi-Fi preview exports and host-authoritative local-network matches. Cross-device tests gate promotion.
+- Arena falls still cost 25 HP. Surviving fighters now respawn on the opposite side; 0 HP never respawns.
+
 - Added movable mobile controls, clearer health cards, and consistent Frost ice effects across platforms.
 - Added Easy, Normal and Hard CPU behavior and fixed a cooldown issue that could prevent edge recovery.
 

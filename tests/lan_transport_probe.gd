@@ -36,7 +36,7 @@ func run() -> void:
 	check(client.send_input(2, 256) == ERR_INVALID_PARAMETER, "Invalid mask rejected")
 	host.handle_packet(host.remote_id, PackedByteArray([3,99,2,0,0,0,255]))
 	check(host.remote_tick == 1 and host.remote_mask == 18, "Wrong protocol rejected")
-	host.handle_packet(host.remote_id, PackedByteArray([3,1,0,0,0,0,255]))
+	host.handle_packet(host.remote_id, PackedByteArray([Transport.INPUT_FRAME,Transport.VERSION,0,0,0,0,255]))
 	check(host.remote_tick == 1 and host.remote_mask == 18, "Stale input rejected")
 	client.close()
 	host.close()

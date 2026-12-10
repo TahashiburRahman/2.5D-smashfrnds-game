@@ -213,14 +213,46 @@ func _exit_tree() -> void:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
+	var grabbed: Array = drag_fingers.values()
 	for button in BUTTONS:
 		var center := button_center(button)
 		var radius := button_radius(button)
 		var action: String = button["action"]
-		var pressed := held.has(action) or drag_fingers.values().has(action)
-		draw_circle(center,radius,Color(0.15,0.38,0.49,0.92) if pressed else Color(0.035,0.065,0.10,float(OPACITIES[opacity_index])))
-		draw_arc(center,radius-2.0,0.0,TAU,48,Color(0.88,0.79,0.58,0.92),2.0,true)
 		var caption: String = button["label"]
-		var size := roundi((34.0 if caption.length()==1 else 21.0)*float(SIZES[size_index]))
-		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
-		draw_string(font,center+Vector2(-width/2.0,size*0.34),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color("f3eee4"))
+		var directional := caption.length() == 1
+		var pressed := held.has(action) or grabbed.has(action)
+		var accent := Color("9ae5ee") if directional or action == "p1_down" else Color("f4d29a")
+		var ink := Color("101725")
+		var paper := Color("fff9ec")
+		var fill := Color(0.035,0.065,0.10,float(OPACITIES[opacity_index]))
+		if pressed:
+			fill = accent.darkened(0.08)
+		# Two thin contrasting strokes stay readable over dark and bright stages.
+		# All pixels remain inside the existing target; idle fill retains its opacity setting.
+		draw_circle(center,radius,fill,true,-1.0,true)
+		draw_arc(center,radius-2.0,0.0,TAU,48,ink,3.0,true)
+		draw_arc(center,radius-5.0,0.0,TAU,48,accent if pressed else accent.darkened(0.17),2.0,true)
+		var content := center+Vector2(0.0,1.5 if pressed else 0.0)
+		if directional:
+			draw_direction(content,radius,caption == ">",ink if pressed else paper,ink)
+		else:
+			var size := roundi(23.0*float(SIZES[size_index]))
+			var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+			var baseline := (font.get_ascent(size)-font.get_descent(size))*0.5
+			var anchor := content+Vector2(-width*0.5,baseline)
+			if not pressed:
+				draw_string_outline(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,3,ink)
+			draw_string(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink if pressed else paper)
+
+func draw_direction(center: Vector2, radius: float, right: bool, glyph: Color, ink: Color) -> void:
+	var direction := 1.0 if right else -1.0
+	var tip := center+Vector2(direction*radius*0.22,0)
+	var points := PackedVector2Array([
+		center+Vector2(-direction*radius*0.18,-radius*0.31),
+		tip,
+		center+Vector2(-direction*radius*0.18,radius*0.31),
+	])
+	var width := maxf(4.0,radius*0.080)
+	if glyph != ink:
+		draw_polyline(points,ink,width+4.0,true)
+	draw_polyline(points,glyph,width,true)

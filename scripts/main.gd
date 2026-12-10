@@ -8,6 +8,8 @@ const Geometry = preload("res://scripts/combat_geometry.gd")
 const Graphics = preload("res://scripts/graphics_quality.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const MobileControls = preload("res://scripts/mobile_controls.gd")
+const LanGame = preload("res://scripts/network/lan_game.gd")
+var lan: RefCounted
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("dfb975")
 const INK := Color("10171f")
@@ -76,6 +78,8 @@ var graphics_config := ConfigFile.new()
 const GRAPHICS_PATH := "user://graphics.cfg"
 
 func _ready() -> void:
+	if OS.has_feature("lan_preview") or "--smashfrnds-lan-preview" in OS.get_cmdline_user_args():
+		lan = LanGame.new(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	install_inputs()
 	load_graphics_settings()
@@ -284,7 +288,7 @@ func ui_style(fill: Color,border: Color) -> StyleBoxFlat:
 	return style
 
 func style_button(node: Button,primary: bool = false) -> void:
-	node.add_theme_stylebox_override("normal",ui_style(ACCENT if primary else Color("27313b"),Color("806c4f") if primary else Color("48535e")))
+	node.add_theme_stylebox_override("normal",ui_style(ACCENT if primary else Color("27313b"),Color("806c4f") if primary else Color("84909b")))
 	node.add_theme_stylebox_override("hover",ui_style(Color("f2cd91") if primary else Color("364450"),ACCENT))
 	node.add_theme_stylebox_override("pressed",ui_style(Color("b89760") if primary else Color("1a232c"),ACCENT))
 	var focus := ui_style(Color.TRANSPARENT,ACCENT)
@@ -382,6 +386,8 @@ func clear_match() -> void:
 	guide_right = null
 
 func show_menu() -> void:
+	if lan:
+		lan.clear_connection()
 	clear_match()
 	menu = screen()
 	var bg := texture_at(menu,Rect2(Vector2.ZERO,VIEW),load(Catalog.MAP_ROOT+"sunset_neon_rooftop_arena.png"))
@@ -454,6 +460,8 @@ func show_menu() -> void:
 	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = index != 0)
 	button_at(shell,"FIGHT",Rect2(811,559,267,55),start_selected)
 	button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
+	if lan:
+		lan.add_menu_button(shell)
 	rule(shell,Rect2(24,629,1172,1),Color("414a50"))
 	if OS.has_feature("android"):
 		muted_at(shell,"Pause to customize controls. Wi-Fi / online 1v1 are in development.",Vector2(24,640),13)
@@ -889,6 +897,10 @@ func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
 	tween.chain().tween_callback(popup.queue_free)
 
 func _physics_process(delta: float) -> void:
+	if lan:
+		lan.tick()
+		if lan.is_guest_match():
+			return
 	if running and not paused and not ended and is_instance_valid(stage_root):
 		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash,reflect_flash,defense_flash)
 
@@ -956,7 +968,7 @@ func _process(delta: float) -> void:
 	if not OS.has_feature("android") and Input.is_action_just_pressed("debug_platforms"):
 		stage_debug = not stage_debug
 		debug_lines.visible = stage_debug
-	if paused:
+	if paused or (lan and lan.is_guest_match()):
 		return
 	time_left = maxf(0,time_left-delta)
 	for f in fighters:
@@ -983,6 +995,9 @@ func show_ko_pose(fighter) -> void:
 func toggle_pause() -> void:
 	if is_instance_valid(mobile_edit_overlay):
 		finish_mobile_layout_edit()
+		return
+	if lan and lan.is_lan_match():
+		lan.toggle_leave_prompt()
 		return
 	if ended:
 		return
@@ -1033,7 +1048,7 @@ func show_finish_banner() -> Label:
 	tween.tween_property(banner,"modulate:a",1.0,0.12)
 	return banner
 
-func finish_match() -> void:
+func finish_match(authority_winner: int = -2) -> void:
 	if ended or not running:
 		return
 	ended = true
@@ -1054,6 +1069,10 @@ func finish_match() -> void:
 	var b = fighters[1]
 	if not is_equal_approx(a.health(),b.health()):
 		winner = 0 if a.health()>b.health() else 1
+	if authority_winner != -2:
+		winner = authority_winner
+	if lan:
+		lan.publish_finish(winner)
 	for f in fighters:
 		f.clear_shadow_echo()
 		f.active = false
@@ -1082,5 +1101,9 @@ func finish_match() -> void:
 	var title := text_at(p,result,Vector2(35,87),42)
 	title.add_theme_color_override("font_color",ACCENT)
 	text_at(p,"%s: %d / 100 HP\n%s: %d / 100 HP" % [a.fighter_name,ceili(a.health()),b.fighter_name,ceili(b.health())],Vector2(35,161),24)
-	button_at(p,"REMATCH",Rect2(35,272,510,48),request_match)
+	if lan and lan.is_lan_match():
+		var rematch := button_at(p,"REMATCH",Rect2(35,272,510,48),func(): pass)
+		rematch.pressed.connect(lan.request_rematch.bind(rematch))
+	else:
+		button_at(p,"REMATCH",Rect2(35,272,510,48),request_match)
 	button_at(p,"MAIN MENU",Rect2(35,332,510,48),show_menu)

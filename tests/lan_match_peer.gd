@@ -1,0 +1,123 @@
+extends SceneTree
+
+const Session = preload("res://scripts/network/lan_session.gd")
+var game
+var adapter
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(condition: bool, reason: String) -> bool:
+	checks += 1
+	if not condition:
+		failures += 1
+		push_error(reason)
+	return condition
+
+func wait_until(checkpoint: Callable, seconds: float = 4.0) -> bool:
+	var deadline := Time.get_ticks_msec() + int(1000 * seconds)
+	while Time.get_ticks_msec() < deadline:
+		if checkpoint.call():
+			return true
+		await process_frame
+	return false
+
+func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var mode := args[0]
+	if mode not in ["host","client"] or args.size() != 3:
+		quit(2)
+		return
+	var port := int(args[1])
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	adapter = game.lan
+	if not check(adapter != null, "main loads opt-in LAN adapter"):
+		quit(1)
+		return
+	if mode == "host":
+		await run_host(port)
+	else:
+		await run_client(port)
+	game.show_menu()
+	print("SMASHFRNDS_LAN_SESSION_RESULT role=%s checks=%d failures=%d" % [mode, checks, failures])
+	quit(0 if failures == 0 else 1)
+
+func roster_index(id: String) -> int:
+	for i in range(game.catalog.roster.size()):
+		if game.catalog.roster[i].id == id:
+			return i
+	return -1
+
+func run_host(port: int) -> void:
+	game.pick1.select(roster_index("volt"))
+	game.pick2.select(roster_index("blaze"))
+	adapter.open_lobby()
+	if not check(adapter.open_connection(true,"127.0.0.1",port) == OK, "host lobby starts"):
+		return
+	print("SMASHFRNDS_LAN_LISTENING")
+	if not check(await wait_until(func(): return not adapter.start_button.disabled), "host start activates after handshake"):
+		return
+	adapter.start_button.pressed.emit()
+	if not check(await wait_until(func(): return game.running and game.fighters.size() == 2), "host enters real game scene"):
+		return
+	var first = game.fighters[0]
+	var second = game.fighters[1]
+	var lane: float = first.floor_y
+	first.position = Vector2(585,lane-8)
+	second.position = Vector2(635,lane-8)
+	first.damage = 98.0
+	check(not first.cpu and not second.cpu and second.external_input.is_valid(), "remote fighter uses dedicated input, not CPU or host keys")
+	if not check(await wait_until(func(): return game.ended), "remote P1 light causes real host KO"):
+		return
+	check(first.health() == 0.0 and adapter.session.result == 2, "host authoritatively records P2 win")
+	if not check(await wait_until(func(): return is_instance_valid(game.overlay)), "host shows results"):
+		return
+	press_rematch()
+	if not check(await wait_until(func(): return adapter.active_epoch == 2 and game.running), "mutual rematch enters new gameplay"):
+		return
+	check(game.fighters[0].health() == 100.0 and game.fighters[1].health() == 100.0, "rematch restores both health bars")
+	check(await wait_until(func(): return is_instance_valid(game.menu) and not game.running and adapter.session == null), "guest leaves and host returns to menu")
+
+func run_client(port: int) -> void:
+	adapter.open_lobby()
+	if not check(adapter.open_connection(false,"127.0.0.1",port) == OK, "guest lobby connects"):
+		return
+	if not check(await wait_until(func(): return adapter.active_epoch == 1 and game.fighters.size() == 2 and game.fighters[0].health() < 3.0), "guest renders actual host HP and position"):
+		return
+	check(not game.fighters[0].is_physics_processing() and not game.fighters[1].is_physics_processing(), "guest does not simulate fighter combat")
+	# Wait for host staging positions to settle, then tap using the actual shared binding.
+	await create_timer(0.20).timeout
+	Input.action_press("p1_light")
+	for i in range(3):
+		await physics_frame
+	Input.action_release("p1_light")
+	if not check(await wait_until(func(): return game.ended and is_instance_valid(game.overlay)), "guest receives host KO and opens actual results"):
+		return
+	check(game.fighters[0].health() == 0.0 and adapter.session.result == 2, "guest mirrors exact host result and final HP")
+	press_rematch()
+	if not check(await wait_until(func(): return adapter.active_epoch == 2 and game.running), "guest rematch starts"):
+		return
+	check(game.fighters[0].health() == 100.0 and game.fighters[1].health() == 100.0, "guest rematch resets displayed HP")
+	check(game.fighters[0].fighter_name == "Volt" and game.fighters[1].fighter_name == "Blaze", "match config preserved")
+	game.toggle_pause()
+	check(is_instance_valid(adapter.leave_prompt) and not game.paused, "leave dialog does not pause remote match")
+	var leave := find_button(adapter.leave_prompt,"LEAVE")
+	if check(leave != null, "guest can select Leave"):
+		leave.pressed.emit()
+
+func press_rematch() -> void:
+	var button := find_button(game.overlay,"REMATCH")
+	if check(button != null, "result scene has rematch button"):
+		button.pressed.emit()
+
+func find_button(node: Node, caption: String) -> Button:
+	if node is Button and node.text == caption:
+		return node
+	for child in node.get_children():
+		var found := find_button(child,caption)
+		if found != null:
+			return found
+	return null

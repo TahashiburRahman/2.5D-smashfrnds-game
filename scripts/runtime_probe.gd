@@ -182,13 +182,22 @@ func run(game) -> int:
 	await ticks(game,50)
 	check(player.damage>0,"CPU lands an attack")
 	player.damage = 75.0
+	var epoch_before_ko_fall: int = player.respawn_epoch
 	player.position.y = 900
 	await game.get_tree().process_frame
 	await game.get_tree().process_frame
 	check(game.ended and player.health()==0.0 and is_instance_valid(game.finish_banner),"lethal fall shows FINISH")
-	check(game.health_bars[0].value==0.0,"eliminated fighter HP is empty")
+	check(game.health_bars[0].value==0.0 and player.respawn_epoch==epoch_before_ko_fall,"lethal fall leaves zero HP without respawning")
 	await ticks(game,65)
 	check(is_instance_valid(game.overlay),"KO results shown")
+	# A vertical center fall with no horizontal travel has a deterministic safe side.
+	game.start_match()
+	await ticks(game,25)
+	player = game.fighters[0]
+	player.position = Vector2((player.stage_floor.x+player.stage_floor.y)*0.5,900)
+	player.velocity = Vector2.ZERO
+	player.fall_out()
+	check(player.health()==75.0 and player.position.x>640.0 and player.facing==-1,"center fall respawns opposite to starting side")
 	# Reproduce the reported Frost vs Volt case: damage must end the match.
 	game.selection = [1,roster_index(game,"frost"),roster_index(game,"volt"),1]
 	game.start_match()

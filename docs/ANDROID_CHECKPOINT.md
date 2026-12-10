@@ -50,3 +50,9 @@ Frost's freeze cue now uses the same ice crystals on every platform, rather than
 ## V2 CPU settings
 
 Easy, Normal and Hard change CPU decisions rather than fighter stats. A separate recovery cooldown avoids an attack timer blocking a jump back toward the stage. See [CPU difficulty](CPU_DIFFICULTY.md). Combined V2 source passed Godot 4.3 Linux checks: 17 CPU, 609 gameplay, 54 touch, 13 transport, 31 HUD and 270 platform/edge checks. Physical-device experience and playable V2 cross-platform multiplayer are still pending.
+
+## V2 integration gate
+
+The owner kept one HP ruleset: 0 HP ends the round; a fall out of the arena deducts 25 HP once and respawns the fighter opposite the exit if still alive. Dropping between platforms costs no HP. Match authority stays on the host during the opt-in Wi-Fi preview. The existing health-only bundle is an earlier test build, not the V2 artifact. Verify the current [V2 preview workflow](../.github/workflows/v2-preview-validation.yml), recorded logs and exported artifacts before promoting. See [LAN setup and remaining gates](V2_LAN_PREVIEW.md). Do not substitute older binaries, and don't claim publicly hosted multiplayer.
+
+Local combined preview (Godot 4.3 Linux): 610 gameplay, 17 CPU, 54 touch, 13 basic transport, 31 HUD and 420 platform checks passed; LAN protocol 37 and playable host/guest loopback 24 passed. This is not yet exported cross-device play. All 23 PNGs passed existing asset validation without adding art.

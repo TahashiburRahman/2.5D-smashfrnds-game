@@ -10,7 +10,7 @@ var spawn := Vector2.ZERO
 var floor_y := 0.0
 var stage_floor := Vector3(45,1235,470)
 var damage := 0.0
-# Invalidates in-flight attacks after a fall without using lives or stocks.
+# Invalidates in-flight attacks when a fighter respawns.
 var respawn_epoch := 0
 const MAX_HP := 100.0
 const FALL_DAMAGE := 25.0
@@ -145,7 +145,11 @@ func clip(name: StringName) -> void:
 	if art.animation != name or (art.sprite_frames.get_animation_loop(name) and not art.is_playing()):
 		art.play(name)
 
+var external_input := Callable()
+
 func action(name: String, held: bool = false) -> bool:
+	if external_input.is_valid():
+		return external_input.call(name, held)
 	var key := "p%d_%s" % [player,name]
 	return Input.is_action_pressed(key) if held else Input.is_action_just_pressed(key)
 
@@ -286,7 +290,7 @@ func _physics_process(delta: float) -> void:
 		guard_now = bot_guard
 		dodge_now = bot_dodge
 	else:
-		axis = Input.get_axis("p%d_left" % player,"p%d_right" % player)
+		axis = float(action("right", true)) - float(action("left", true)) if external_input.is_valid() else Input.get_axis("p%d_left" % player,"p%d_right" % player)
 		jump_now = action("jump")
 		light_now = action("light")
 		heavy_now = action("heavy")
@@ -575,9 +579,23 @@ func fall_out() -> void:
 	damage = minf(MAX_HP,damage+FALL_DAMAGE)
 	if health() <= 0.0:
 		return
-	reset_after_fall()
+	reset_after_fall(true)
 
-func reset_after_fall() -> void:
+func reset_after_fall(cross_arena: bool = false) -> void:
+	var respawn_x := spawn.x
+	var respawn_facing := 1 if player == 1 else -1
+	if cross_arena:
+		var mid := (stage_floor.x+stage_floor.y)*0.5
+		var half_width := (stage_floor.y-stage_floor.x)*0.5
+		var exit_side := signf(position.x-mid)
+		# Vertical center exits use travel direction, then the fighter's starting side.
+		if is_zero_approx(exit_side):
+			exit_side = signf(velocity.x)
+		if is_zero_approx(exit_side):
+			exit_side = -1.0 if player == 1 else 1.0
+		var offset := clampf(absf(spawn.x-mid),half_width*0.25,half_width*0.65)
+		respawn_x = mid-exit_side*offset
+		respawn_facing = int(exit_side)
 	respawn_epoch += 1
 	clear_shadow_echo()
 	reflect_left = 0.0
@@ -587,9 +605,9 @@ func reset_after_fall() -> void:
 	rush_ready = false
 	statuses.clear()
 	status_label.text = ""
-	position = spawn+Vector2(0,-100)
+	position = Vector2(respawn_x,spawn.y-100)
 	velocity = Vector2.ZERO
-	facing = 1 if player == 1 else -1
+	facing = respawn_facing
 	jump_buffer = 0
 	coyote = 0
 	attack_elapsed = 0

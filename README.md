@@ -14,7 +14,7 @@ Start with the [current checkpoint](docs/ANDROID_CHECKPOINT.md), then read [AGEN
 
 ## Source and downloads
 
-Current source uses 100 HP, a knockout at zero HP, and a 25 HP fall penalty. At timeout the higher HP wins; equal HP is a draw. Local play and CPU matches are available; Wi-Fi and online play are not ready. The historical v1.5.0 downloads and screenshots below still use the original stock rules. For current test builds see the [development checkpoint](docs/ANDROID_CHECKPOINT.md).
+Current V2 preview source uses 100 HP and a knockout at zero HP. A fall out of the arena costs 25 HP; a surviving fighter respawns on the opposite side. At timeout the higher HP wins; equal HP is a draw. Local play and Easy/Normal/Hard CPU matches are available. Wi-Fi 1v1 is an opt-in preview; see [LAN preview and validation](docs/V2_LAN_PREVIEW.md). Online matchmaking is not implemented. The historical v1.5.0 downloads and screenshots below still use the original stock rules. For current test builds see the [development checkpoint](docs/ANDROID_CHECKPOINT.md).
 
 ## Historical v1.5.0 downloads
 

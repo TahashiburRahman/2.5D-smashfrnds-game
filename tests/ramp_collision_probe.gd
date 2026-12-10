@@ -67,16 +67,25 @@ func run() -> void:
 				Input.action_release(action)
 				await frames(40)
 				ck(landed(f,floor_seg.z) and f.health()==100.0,tag+"walk off reaches solid floor")
-			set_pose(f,Vector2(floor_seg.x+25.0,floor_seg.z-14.0))
-			await frames(20)
-			var old_epoch: int = f.respawn_epoch
-			Input.action_press("p1_left")
-			for _tick in range(145):
-				await frames(1)
-				if f.respawn_epoch!=old_epoch: break
-			Input.action_release("p1_left")
-			await frames(12)
-			ck(f.health()==75.0 and f.respawn_epoch==old_epoch+1,prefix+"lower edge falls once and respawns -25HP")
+			var floor_center := (floor_seg.x+floor_seg.y)*0.5
+			for edge in [-1,1]:
+				var start_x := floor_seg.x+25.0 if edge<0 else floor_seg.y-25.0
+				set_pose(f,Vector2(start_x,floor_seg.z-14.0))
+				await frames(20)
+				var old_epoch: int = f.respawn_epoch
+				var old_hp: float = f.health()
+				var action := "p1_left" if edge<0 else "p1_right"
+				Input.action_press(action)
+				for _tick in range(145):
+					await frames(1)
+					if f.respawn_epoch!=old_epoch: break
+				Input.action_release(action)
+				var expected_x: float = floor_center+absf(f.spawn.x-floor_center)*-edge
+				var where := "left" if edge<0 else "right"
+				ck(f.health()==old_hp-25.0 and f.respawn_epoch==old_epoch+1,prefix+where+" lower edge deducts 25 HP once")
+				ck(absf(f.position.x-expected_x)<24.0 and signf(f.position.x-floor_center)==-edge and f.facing==edge,prefix+where+" lower edge respawns opposite and faces in")
+				await frames(24)
+				ck(landed(f,floor_seg.z) and not game.ended,prefix+where+" respawn lands safely")
 			print("AUDITED ",prefix)
 	print("SMASHFRNDS_RAMP_RESULT checks=%d failures=%d" % [checks,failed])
 	game.queue_free()

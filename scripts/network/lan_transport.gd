@@ -1,10 +1,13 @@
 extends RefCounted
 ## Transport only: no combat authority, public matchmaking or UI.
 const PORT := 27842
-const VERSION := 1
+signal message_received(data: PackedByteArray)
+const VERSION := 2
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3
+const REJECT := 4
+const SESSION_MESSAGE_MIN := 16
 const ACTION_MASK := 255
 var peer := ENetMultiplayerPeer.new()
 var hosting := false
@@ -14,6 +17,7 @@ var last_tick := -1
 var remote_tick := -1
 var remote_mask := 0
 var hello_sent := false
+var incompatible := false
 
 func host(port: int = PORT, bind_ip: String = "*") -> Error:
 	close()
@@ -33,9 +37,14 @@ func join(address: String, port: int = PORT) -> Error:
 	return peer.create_client(address, port)
 
 func close() -> void:
+	if remote_id > 0 and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		var enet := peer.get_peer(remote_id)
+		if enet:
+			enet.peer_disconnect_now()
 	peer.close()
 	peer = ENetMultiplayerPeer.new()
 	hosting = false
+	incompatible = false
 	reset_remote()
 
 func reset_remote() -> void:
@@ -51,7 +60,7 @@ func poll() -> void:
 		reset_remote()
 		return
 	peer.poll()
-	if not hosting and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not hello_sent:
+	if not hosting and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not hello_sent and not incompatible:
 		hello_sent = send_packet(1, PackedByteArray([HELLO, VERSION]), true) == OK
 	# Bounded work per tick; no object deserialization of remote packets.
 	for i in range(mini(peer.get_available_packet_count(), 64)):
@@ -71,7 +80,15 @@ func send_packet(target: int, data: PackedByteArray, reliable: bool) -> Error:
 	return peer.put_packet(data)
 
 func handle_packet(sender: int, data: PackedByteArray) -> void:
-	if data.size() < 2 or data[1] != VERSION:
+	if data.size() < 2:
+		return
+	if hosting and not ready and data.size() == 2 and data[0] == HELLO and sender > 1 and data[1] != VERSION:
+		send_packet(sender, PackedByteArray([REJECT, VERSION]), true)
+		return
+	if not hosting and not ready and data.size() == 2 and data[0] == REJECT and sender == 1:
+		incompatible = true
+		return
+	if data[1] != VERSION:
 		return
 	if hosting and not ready and data.size() == 2 and data[0] == HELLO and sender > 1:
 		if send_packet(sender, PackedByteArray([ACCEPT, VERSION]), true) == OK:
@@ -86,6 +103,13 @@ func handle_packet(sender: int, data: PackedByteArray) -> void:
 			return
 		remote_tick = tick
 		remote_mask = int(data[6])
+	elif ready and sender == remote_id and data[0] >= SESSION_MESSAGE_MIN:
+		message_received.emit(data)
+
+func send_message(data: PackedByteArray, reliable: bool) -> Error:
+	if not ready or data.size() < 2 or data[0] < SESSION_MESSAGE_MIN or data[1] != VERSION:
+		return ERR_INVALID_PARAMETER
+	return send_packet(remote_id, data, reliable)
 
 func send_input(tick: int, mask: int) -> Error:
 	if not ready or tick <= last_tick or tick < 0 or tick > 0xffffffff or mask < 0 or mask > ACTION_MASK:
