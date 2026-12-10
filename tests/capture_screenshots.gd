@@ -67,6 +67,8 @@ func run() -> void:
 		quit(1)
 		return
 	await capture("01-character-selection")
+	game.show_loading()
+	await capture("00-loading-screen")
 	game.selection = [0,0,2,1]
 	game.start_match()
 	await frames(30)

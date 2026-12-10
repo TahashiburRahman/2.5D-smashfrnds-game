@@ -8,7 +8,18 @@ const Geometry = preload("res://scripts/combat_geometry.gd")
 const Graphics = preload("res://scripts/graphics_quality.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const VIEW := Vector2(1280,720)
-const ACCENT := Color("78e2ff")
+const ACCENT := Color("dfb975")
+const INK := Color("10171f")
+const PAPER := Color("f3eee4")
+const MUTED := Color("aab7bf")
+const LOADING_ART := "res://assets/ui/loading_roster.webp"
+var loading_screen: Control
+var match_loading := false
+var loading_portraits := 0
+var fighter_name1: Label
+var fighter_name2: Label
+var fighter_role1: Label
+var fighter_role2: Label
 var catalog = Catalog.new()
 var stage_root: Node2D
 var projectile_platforms: Array = []
@@ -132,18 +143,18 @@ func make_label(value: String, font_size: int = 20) -> Label:
 	node.text = value
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	node.add_theme_font_size_override("font_size",font_size)
-	node.add_theme_color_override("font_color",Color("f4f7fc"))
+	node.add_theme_color_override("font_color",PAPER)
 	node.add_theme_color_override("font_outline_color",Color("121622"))
-	node.add_theme_constant_override("outline_size",4)
+	node.add_theme_constant_override("outline_size",2)
 	return node
 
 func panel(parent: Control, rect: Rect2, color: Color = Color("172435")) -> Panel:
 	var node := Panel.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.border_color = Color(0.5,0.8,1.0,0.25)
+	style.border_color = Color(0.57,0.60,0.63,0.20)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(14)
+	style.set_corner_radius_all(6)
 	node.add_theme_stylebox_override("panel",style)
 	node.position = rect.position
 	node.size = rect.size
@@ -157,19 +168,59 @@ func text_at(parent: Control, value: String, point: Vector2, font_size: int = 20
 	parent.add_child(node)
 	return node
 
+func ui_style(fill: Color,border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
+
+func style_button(node: Button,primary: bool = false) -> void:
+	node.add_theme_stylebox_override("normal",ui_style(ACCENT if primary else Color("27313b"),Color("806c4f") if primary else Color("48535e")))
+	node.add_theme_stylebox_override("hover",ui_style(Color("f2cd91") if primary else Color("364450"),ACCENT))
+	node.add_theme_stylebox_override("pressed",ui_style(Color("b89760") if primary else Color("1a232c"),ACCENT))
+	var focus := ui_style(Color.TRANSPARENT,ACCENT)
+	focus.set_border_width_all(2)
+	node.add_theme_stylebox_override("focus",focus)
+	node.add_theme_color_override("font_color",INK if primary else PAPER)
+	node.add_theme_color_override("font_hover_color",INK if primary else PAPER)
+	node.add_theme_color_override("font_pressed_color",INK if primary else PAPER)
+	node.add_theme_color_override("font_focus_color",INK if primary else PAPER)
+
+func rule(parent: Control,rect: Rect2,tint: Color) -> void:
+	var line := ColorRect.new()
+	line.position = rect.position
+	line.size = rect.size
+	line.color = tint
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(line)
+
+func muted_at(parent: Control,value: String,point: Vector2,size: int = 15) -> Label:
+	var label := text_at(parent,value,point,size)
+	label.add_theme_color_override("font_color",MUTED)
+	label.add_theme_constant_override("outline_size",0)
+	return label
+
 func button_at(parent: Control, value: String, rect: Rect2, callback: Callable) -> Button:
 	var node := Button.new()
 	node.text = value
 	node.position = rect.position
 	node.size = rect.size
-	node.add_theme_font_size_override("font_size",22)
+	node.add_theme_font_size_override("font_size",19)
+	style_button(node,value in ["START MATCH","FIGHT","RESUME","REMATCH"])
 	node.pressed.connect(callback)
 	parent.add_child(node)
 	return node
 
 func option_at(parent: Control, rect: Rect2, entries: Array, selected: int) -> OptionButton:
 	var node := OptionButton.new()
-	node.add_theme_font_size_override("font_size",19)
+	node.add_theme_font_size_override("font_size",17)
+	style_button(node)
 	for entry in entries:
 		node.add_item(str(entry))
 	node.select(clampi(selected,0,entries.size()-1))
@@ -200,13 +251,15 @@ func clear_match() -> void:
 		stage_root.process_mode = Node.PROCESS_MODE_DISABLED
 		stage_root.queue_free()
 		stage_root = null
-	for control in [hud,overlay,menu]:
+	for control in [hud,overlay,menu,loading_screen]:
 		if is_instance_valid(control):
 			control.hide()
 			control.queue_free()
 	hud = null
 	overlay = null
 	menu = null
+	loading_screen = null
+	match_loading = false
 	quality_option = null
 	projectile_platforms.clear()
 	fighters.clear()
@@ -223,51 +276,128 @@ func show_menu() -> void:
 	menu = screen()
 	var bg := texture_at(menu,Rect2(Vector2.ZERO,VIEW),load(Catalog.MAP_ROOT+"sunset_neon_rooftop_arena.png"))
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.modulate = Color(0.34,0.4,0.48)
-	var shell := panel(menu,Rect2(48,36,1184,648),Color(0.035,0.06,0.11,0.95))
-	var title := text_at(shell,"SMASHFRNDS",Vector2(28,12),46)
-	title.add_theme_color_override("font_color",ACCENT)
-	text_at(shell,"SIGNATURE COMBAT  /  "+str(ProjectSettings.get_setting("application/config/version")),Vector2(32,72),17)
-	text_at(shell,"GRAPHICS",Vector2(758,20),15)
-	quality_option = option_at(shell,Rect2(758,43,394,40),Graphics.NAMES,Graphics.preset)
-	quality_option.item_selected.connect(set_graphics_quality)
-	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
-	text_at(shell,"MATCH MODE",Vector2(32,115),17)
-	mode = option_at(shell,Rect2(32,143,330,42),["Player vs CPU","Local 1 vs 1"],selection[0])
+	bg.modulate = Color(0.25,0.27,0.29)
+	rule(menu,Rect2(0,0,1280,720),Color(0.035,0.055,0.078,0.62))
+	var shell := panel(menu,Rect2(30,24,1220,672),Color(0.045,0.065,0.085,0.95))
+	rule(shell,Rect2(24,22,5,63),ACCENT)
+	text_at(shell,"SMASHFRNDS",Vector2(42,12),40)
+	muted_at(shell,"SELECT YOUR FIGHTER",Vector2(44,65),16)
+	var version := muted_at(shell,"VERSION  "+str(ProjectSettings.get_setting("application/config/version")),Vector2(920,28),15)
+	version.size.x = 272
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rule(shell,Rect2(24,98,1172,1),Color("414a50"))
 	var names: Array = []
 	for fighter in catalog.roster:
-		names.append(str(fighter["name"])+" / "+str(fighter["role"]))
-	text_at(shell,"PLAYER 1",Vector2(32,201),18)
-	text_at(shell,"OPPONENT",Vector2(395,201),18)
-	pick1 = option_at(shell,Rect2(32,232,330,42),names,selection[1])
-	pick2 = option_at(shell,Rect2(395,232,330,42),names,selection[2])
-	panel(shell,Rect2(32,285,330,270),Color("111d30"))
-	panel(shell,Rect2(395,285,330,270),Color("111d30"))
-	portrait1 = texture_at(shell,Rect2(57,290,280,260))
-	portrait2 = texture_at(shell,Rect2(420,290,280,260))
-	text_at(shell,"BATTLE ARENA",Vector2(758,115),18)
+		names.append(str(fighter["name"]))
+	# Two spacious portrait cards, color-coded by player, with clean selectors.
+	var left := panel(shell,Rect2(24,118,371,425),Color("19242e"))
+	var right := panel(shell,Rect2(420,118,371,425),Color("221f25"))
+	rule(left,Rect2(0,0,371,3),Color("79bfc1"))
+	rule(right,Rect2(0,0,371,3),Color("d58f77"))
+	var ltag := muted_at(left,"01  /  PLAYER ONE",Vector2(15,13),14)
+	ltag.add_theme_color_override("font_color",Color("9bd0d1"))
+	var rtag := muted_at(right,"02  /  OPPONENT",Vector2(15,13),14)
+	rtag.add_theme_color_override("font_color",Color("dfac98"))
+	pick1 = option_at(left,Rect2(15,41,341,36),names,selection[1])
+	pick2 = option_at(right,Rect2(15,41,341,36),names,selection[2])
+	portrait1 = texture_at(left,Rect2(17,89,337,256))
+	portrait2 = texture_at(right,Rect2(17,89,337,256))
+	fighter_name1 = text_at(left,"",Vector2(16,349),28)
+	fighter_name2 = text_at(right,"",Vector2(16,349),28)
+	fighter_role1 = muted_at(left,"",Vector2(18,389),15)
+	fighter_role2 = muted_at(right,"",Vector2(18,389),15)
+	var vs := text_at(shell,"VS",Vector2(397,310),16)
+	vs.add_theme_color_override("font_color",ACCENT)
+	# Match setup: consistent label/control alignment and stage preview.
+	var setup := panel(shell,Rect2(811,118,385,425),Color("192128"))
+	muted_at(setup,"MATCH SETTINGS",Vector2(16,12),14)
+	mode = option_at(setup,Rect2(16,36,353,36),["Player vs CPU","Local 1 vs 1"],selection[0])
+	muted_at(setup,"ARENA",Vector2(16,83),14)
 	var map_names: Array = []
 	for stage in Catalog.MAPS:
 		map_names.append(stage["name"])
-	pickmap = option_at(shell,Rect2(758,143,394,42),map_names,selection[3])
-	stage_preview = texture_at(shell,Rect2(758,201,394,222))
-	text_at(shell,"3 STOCKS / 3 MINUTES",Vector2(758,435),20)
-	text_at(shell,"P1: A D / W S / F G H R\nP2: Arrows / J K L U\nP: Guide  |  Esc: Pause",Vector2(758,474),17)
+	pickmap = option_at(setup,Rect2(16,108,353,36),map_names,selection[3])
+	stage_preview = texture_at(setup,Rect2(16,154,353,199))
+	muted_at(setup,"GRAPHICS QUALITY",Vector2(16,362),14)
+	quality_option = option_at(setup,Rect2(16,384,353,32),Graphics.NAMES,Graphics.preset)
+	quality_option.item_selected.connect(set_graphics_quality)
+	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
 	pick1.item_selected.connect(refresh_previews)
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
 	refresh_previews(0)
-	button_at(shell,"START MATCH",Rect2(32,574,693,48),start_selected)
-	button_at(shell,"EXIT",Rect2(758,574,394,48),func(): get_tree().quit())
+	muted_at(shell,"3 STOCKS   /   3 MINUTES   /   RING-OUT",Vector2(24,555),15)
+	muted_at(shell,"P1  A/D  W/S  F/G/H/R      P2  ARROWS  J/K/L/U",Vector2(24,579),14)
+	button_at(shell,"FIGHT",Rect2(811,559,267,55),start_selected)
+	button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
+	rule(shell,Rect2(24,629,1172,1),Color("414a50"))
+	muted_at(shell,"P  Controls       ESC  Pause       F3  Collision       F4  FPS",Vector2(24,640),13)
 
 func refresh_previews(_index: int) -> void:
-	portrait1.texture = load(Catalog.ROOT+str(catalog.roster[pick1.selected]["sprite"]))
-	portrait2.texture = load(Catalog.ROOT+str(catalog.roster[pick2.selected]["sprite"]))
+	var a: Dictionary = catalog.roster[pick1.selected]
+	var b: Dictionary = catalog.roster[pick2.selected]
+	portrait1.texture = load(Catalog.ROOT+str(a["sprite"]))
+	portrait2.texture = load(Catalog.ROOT+str(b["sprite"]))
+	fighter_name1.text = str(a["name"]).to_upper()
+	fighter_name2.text = str(b["name"]).to_upper()
+	fighter_role1.text = str(a["role"])
+	fighter_role2.text = str(b["role"])
 	stage_preview.texture = load(Catalog.MAP_ROOT+str(Catalog.MAPS[pickmap.selected]["file"]))
 
+func show_loading() -> void:
+	if is_instance_valid(loading_screen):
+		return
+	loading_screen = screen()
+	loading_screen.z_index = 80
+	loading_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	rule(loading_screen,Rect2(0,0,1280,720),INK)
+	loading_portraits = 0
+	if ResourceLoader.exists(LOADING_ART):
+		var art := texture_at(loading_screen,Rect2(Vector2.ZERO,VIEW),load(LOADING_ART))
+		art.stretch_mode = TextureRect.STRETCH_SCALE
+		loading_portraits = 10
+	else:
+		# Development fallback reuses existing portraits. Stable release requires the composed image.
+		var order := ["aegis","frost","titan","thorn","dune","shade","nyx","blaze","meilin","volt"]
+		for i in range(order.size()):
+			var x := 18.0+(i%5)*248.0
+			var y := 132.0+floori(i/5.0)*252.0
+			texture_at(loading_screen,Rect2(x,y,236,244),load(Catalog.ROOT+order[i]+".png"))
+			loading_portraits += 1
+	rule(loading_screen,Rect2(38,28,5,80),ACCENT)
+	text_at(loading_screen,"SMASHFRNDS",Vector2(56,23),49)
+	muted_at(loading_screen,"TEN FIGHTERS  /  THREE ARENAS",Vector2(59,91),16)
+	var v := muted_at(loading_screen,str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,36),16)
+	v.size.x = 160
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rule(loading_screen,Rect2(0,644,1280,76),Color(0.025,0.04,0.055,0.93))
+	text_at(loading_screen,"PREPARING MATCH",Vector2(40,660),15)
+	var arena := muted_at(loading_screen,str(Catalog.MAPS[selection[3]]["name"]).to_upper(),Vector2(740,660),15)
+	arena.size.x = 500
+	arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rule(loading_screen,Rect2(40,693,1200,3),Color("3b4148"))
+	rule(loading_screen,Rect2(40,693,1200,3),ACCENT)
+
 func start_selected() -> void:
+	if match_loading:
+		return
 	selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
-	start_match()
+	request_match()
+
+func request_match() -> void:
+	if match_loading:
+		return
+	match_loading = true
+	show_loading()
+	if is_instance_valid(stage_root):
+		stage_root.process_mode = Node.PROCESS_MODE_DISABLED
+	# Let the loading composition render before loading the match.
+	if DisplayServer.get_name()!="headless":
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		await get_tree().create_timer(0.35,true).timeout
+	if match_loading and is_instance_valid(loading_screen):
+		start_match()
 
 func start_match() -> void:
 	clear_match()
@@ -336,10 +466,12 @@ func create_hud(stage_name: String) -> void:
 	for i in range(2):
 		var x := 22 if i==0 else 930
 		var card := panel(hud,Rect2(x,16,328,104),Color(0.025,0.045,0.075,0.90))
+		rule(card,Rect2(0,0,328,3),Color("79bfc1") if i==0 else Color("d58f77"))
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		texture_at(card,Rect2(8,6,78,90),load(Catalog.ROOT+str(data["sprite"])))
 		stats.append(text_at(card,"",Vector2(94,5),23))
-		var hp_label := text_at(card,"HP",Vector2(94,76),13)
+		var hp_label := text_at(card,"RES",Vector2(94,76),12)
+		hp_label.tooltip_text = "Visual resilience indicator only; knockouts are determined by stocks and ring-outs."
 		hp_label.add_theme_color_override("font_color",Color("b8c7d8"))
 		health_bars.append(make_health_bar(card,Rect2(122,78,186,13)))
 	var center := panel(hud,Rect2(500,16,280,104),Color(0.025,0.045,0.075,0.90))
@@ -362,10 +494,10 @@ func make_health_bar(parent: Control, rect: Rect2) -> ProgressBar:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color("263244")
-	track.set_corner_radius_all(6)
+	track.set_corner_radius_all(2)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color("58d46b")
-	fill.set_corner_radius_all(6)
+	fill.set_corner_radius_all(2)
 	bar.add_theme_stylebox_override("background",track)
 	bar.add_theme_stylebox_override("fill",fill)
 	parent.add_child(bar)
@@ -438,7 +570,7 @@ func update_hud() -> void:
 		clock_label.text = clock_text
 	for i in range(2):
 		var f = fighters[i]
-		var stat_text := "%s  %s\n%d%%  |  %d stocks" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,roundi(f.damage),f.stocks]
+		var stat_text := "%s  %s\n%d%%  /  %d stocks" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name,roundi(f.damage),f.stocks]
 		if stats[i].text!=stat_text:
 			stats[i].text = stat_text
 		var stat_color := Color("ff987d") if f.damage>=100 else Color("f4f7fc")
@@ -662,7 +794,7 @@ func _process(delta: float) -> void:
 		if fps_elapsed>=0.5:
 			fps_elapsed = 0.0
 			fps_label.text = "%d FPS | %s" % [Engine.get_frames_per_second(),Graphics.NAMES[Graphics.preset]]
-	if not running or ended:
+	if not running or ended or match_loading:
 		return
 	if Input.is_action_just_pressed("match_pause"):
 		toggle_pause()
@@ -707,7 +839,7 @@ func toggle_pause() -> void:
 		var p := panel(overlay,Rect2(420,206,440,300),Color(0.035,0.06,0.11,0.98))
 		text_at(p,"MATCH PAUSED",Vector2(50,28),34)
 		button_at(p,"RESUME",Rect2(36,98,368,48),toggle_pause)
-		button_at(p,"RESTART",Rect2(36,156,368,48),start_match)
+		button_at(p,"RESTART",Rect2(36,156,368,48),request_match)
 		button_at(p,"MAIN MENU",Rect2(36,214,368,48),show_menu)
 	elif is_instance_valid(overlay):
 		overlay.hide()
@@ -777,5 +909,5 @@ func finish_match() -> void:
 	var title := text_at(p,result,Vector2(35,87),42)
 	title.add_theme_color_override("font_color",ACCENT)
 	text_at(p,"%s: %d stocks / %d%%\n%s: %d stocks / %d%%" % [a.fighter_name,a.stocks,roundi(a.damage),b.fighter_name,b.stocks,roundi(b.damage)],Vector2(35,161),24)
-	button_at(p,"REMATCH",Rect2(35,272,510,48),start_match)
+	button_at(p,"REMATCH",Rect2(35,272,510,48),request_match)
 	button_at(p,"MAIN MENU",Rect2(35,332,510,48),show_menu)
