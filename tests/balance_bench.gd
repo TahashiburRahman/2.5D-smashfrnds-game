@@ -15,7 +15,7 @@ func run_bench() -> void:
 		push_error("Balance catalog failed")
 		quit(1)
 		return
-	var baseline = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/balance_v5.json"))
+	var baseline = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/balance_v6.json"))
 	if not baseline is Dictionary or baseline.get("fighters",{}).size()!=10:
 		push_error("Balance baseline missing")
 		quit(1)

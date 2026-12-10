@@ -161,6 +161,7 @@ func run(game) -> int:
 	await test_regression_edges(game)
 	await test_scaled_combat(game)
 	await test_ember_rush(game)
+	await test_balance_v7(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -743,5 +744,49 @@ func test_ember_rush(game) -> void:
 	b.invuln = 0
 	await ticks(game,8)
 	check(is_equal_approx(float(b.damage),4.0),"Ember Rush cannot repeatedly hit an overlapping target")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_balance_v7(game) -> void:
+	game.selection = [1,roster_index(game,"thorn"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 580
+	a.facing = 1
+	game.resolve_strike(a,true)
+	check(b.statuses.has("root") and is_equal_approx(float(b.damage),15.0),"Thorn extended bind reaches target")
+	b.invuln = 0
+	game.resolve_strike(a,false)
+	check(is_equal_approx(float(b.damage),28.0),"Thorn bound-target lash gains three damage points")
+	b.invuln = 0
+	b.guard = true
+	b.facing = -1
+	var before: float = b.damage
+	game.resolve_strike(a,false)
+	check(is_equal_approx(float(b.damage)-before,10.0*float(b.profile["guard"])),"guard prevents Thorn bound-target bonus")
+	game.selection = [1,roster_index(game,"nyx"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 510
+	a.facing = 1
+	game.resolve_strike(a,false)
+	check(is_equal_approx(float(b.damage),6.0) and b.statuses.has("poison"),"Nyx extended light reach preserves poison")
+	game.selection = [1,roster_index(game,"volt"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	a = game.fighters[0]
+	b = game.fighters[1]
+	a.position.x = 400
+	b.position.x = 532
+	a.facing = 1
+	game.resolve_strike(a,true)
+	check(is_equal_approx(float(b.damage),14.0) and b.statuses.has("stun"),"Volt improved close-range overload")
+	check(not b.apply_status("freeze",0.6),"buffed overload preserves shared control immunity")
 	game.show_menu()
 	await ticks(game,2)

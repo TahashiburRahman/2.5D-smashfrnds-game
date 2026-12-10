@@ -482,6 +482,8 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 	var amount := float(move["damage"])
 	if target.statuses.has("burn") and not blocked:
 		amount += float(move.get("burning_bonus",0.0))
+	if target.statuses.has("root") and not blocked:
+		amount += float(move.get("bound_bonus",0.0))
 	if not target.receive_hit(amount,direction,heavy,float(move.get("knockback",1.0))):
 		return
 	if not blocked:

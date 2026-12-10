@@ -205,7 +205,7 @@ func bot_controls() -> float:
 				bot_guard = false
 				return 0.0
 	# Blaze can spend his longer dodge cooldown to enter melee range.
-	if profile.has("rush") and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
+	if (profile.has("rush") or bool(profile.get("approach_dash",false))) and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
 		facing = 1 if dx>0 else -1
 		bot_dodge = true
 		bot_light = false

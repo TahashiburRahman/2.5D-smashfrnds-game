@@ -1,11 +1,11 @@
 {
-  "version": 6,
-  "notes": "First balance candidate. Damage is percentage, not HP. Effects do not stack. All ranges are logical pixels.",
+  "version": 7,
+  "notes": "Second balance candidate: targeted low-performing fighters. Damage is percentage, not HP. All ranges are logical pixels. Provisional tuning pending human playtest.",
   "fighters": {
     "aegis": {
       "speed": 270,
-      "weight": 1.25,
-      "guard": 0.16,
+      "weight": 1.2,
+      "guard": 0.19,
       "dodge_speed": 385,
       "dodge_cd": 0.9,
       "tint": "78caff",
@@ -31,20 +31,20 @@
         "knockback": 1.12
       },
       "reflect_window": 0.22,
-      "reflect_cooldown": 1.2,
+      "reflect_cooldown": 1.45,
       "reflect_damage": 0.8
     },
     "blaze": {
       "speed": 350,
       "weight": 1.05,
       "guard": 0.25,
-      "dodge_speed": 650,
-      "dodge_cd": 1,
+      "dodge_speed": 610,
+      "dodge_cd": 1.15,
       "tint": "ff7138",
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.085,
+      "recovery": 0.1,
       "preferred_range": 0,
       "light": {
         "name": "Flame Jab",
@@ -71,7 +71,7 @@
       },
       "rush": {
         "duration": 0.3,
-        "invuln": 0.2,
+        "invuln": 0.18,
         "damage": 4,
         "reach": 70,
         "vertical": 55,
@@ -115,11 +115,11 @@
       }
     },
     "frost": {
-      "speed": 280,
-      "weight": 0.96,
+      "speed": 295,
+      "weight": 1,
       "guard": 0.25,
-      "dodge_speed": 410,
-      "dodge_cd": 0.83,
+      "dodge_speed": 465,
+      "dodge_cd": 0.75,
       "tint": "85e8ff",
       "jump": 780,
       "damage_taken": 1,
@@ -188,8 +188,8 @@
       "deflect_start": 0.035
     },
     "nyx": {
-      "speed": 365,
-      "weight": 0.84,
+      "speed": 380,
+      "weight": 0.92,
       "guard": 0.3,
       "dodge_speed": 565,
       "dodge_cd": 0.6,
@@ -197,15 +197,15 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.07,
+      "recovery": 0.045,
       "preferred_range": 0,
       "light": {
         "name": "Venom Slash",
         "kind": "melee",
         "damage": 6,
-        "reach": 82,
+        "reach": 102,
         "vertical": 80,
-        "knockback": 1,
+        "knockback": 1.05,
         "effect": "poison",
         "duration": 2.5,
         "dot": 2
@@ -213,10 +213,10 @@
       "heavy": {
         "name": "Toxic Crossstrike",
         "kind": "melee",
-        "damage": 12,
-        "reach": 110,
+        "damage": 14,
+        "reach": 125,
         "vertical": 80,
-        "knockback": 0.92,
+        "knockback": 1.04,
         "effect": "poison",
         "duration": 3,
         "dot": 3
@@ -230,7 +230,8 @@
         "spacing": 18,
         "base_count": 2,
         "chain_count": 3
-      }
+      },
+      "approach_dash": true
     },
     "shade": {
       "speed": 300,
@@ -266,30 +267,31 @@
       "blink_distance": 155
     },
     "thorn": {
-      "speed": 290,
-      "weight": 1.12,
+      "speed": 315,
+      "weight": 1.2,
       "guard": 0.23,
-      "dodge_speed": 430,
-      "dodge_cd": 0.81,
+      "dodge_speed": 470,
+      "dodge_cd": 0.75,
       "tint": "8ed666",
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 0.85,
-      "recovery": 0.11,
+      "recovery": 0.075,
       "preferred_range": 0,
       "light": {
         "name": "Briar Lash",
         "kind": "melee",
-        "damage": 8,
-        "reach": 145,
+        "damage": 10,
+        "reach": 165,
         "vertical": 80,
-        "knockback": 1
+        "knockback": 1,
+        "bound_bonus": 3
       },
       "heavy": {
         "name": "Briar Binding",
         "kind": "area",
-        "damage": 13,
-        "reach": 170,
+        "damage": 15,
+        "reach": 190,
         "vertical": 65,
         "knockback": 0.4,
         "effect": "root",
@@ -341,8 +343,8 @@
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.11,
-      "preferred_range": 220,
+      "recovery": 0.09,
+      "preferred_range": 112,
       "light": {
         "name": "Arc Shot",
         "kind": "projectile",
@@ -356,10 +358,10 @@
       "heavy": {
         "name": "Contact Overload",
         "kind": "melee",
-        "damage": 13,
-        "reach": 105,
+        "damage": 14,
+        "reach": 120,
         "vertical": 70,
-        "knockback": 0.65,
+        "knockback": 0.78,
         "effect": "stun",
         "duration": 0.7
       },
