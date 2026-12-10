@@ -7,6 +7,7 @@ const ProjectileSystem = preload("res://scripts/projectile_system.gd")
 const Geometry = preload("res://scripts/combat_geometry.gd")
 const Graphics = preload("res://scripts/graphics_quality.gd")
 const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
+const MobileControls = preload("res://scripts/mobile_controls.gd")
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("dfb975")
 const INK := Color("10171f")
@@ -26,6 +27,8 @@ var projectile_platforms: Array = []
 var ui: CanvasLayer
 var menu: Control
 var hud: Control
+var mobile_controls: Node2D
+var mobile_pause: Button
 var overlay: Control
 var debug_lines: Node2D
 var fighters: Array = []
@@ -242,6 +245,10 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	return node
 
 func clear_match() -> void:
+	if is_instance_valid(mobile_controls):
+		mobile_controls.set_active(false)
+	mobile_controls = null
+	mobile_pause = null
 	get_tree().paused = false
 	running = false
 	paused = false
@@ -311,7 +318,11 @@ func show_menu() -> void:
 	# Match setup: consistent label/control alignment and stage preview.
 	var setup := panel(shell,Rect2(811,118,385,425),Color("192128"))
 	muted_at(setup,"MATCH SETTINGS",Vector2(16,12),14)
-	mode = option_at(setup,Rect2(16,36,353,36),["Player vs CPU","Local 1 vs 1"],selection[0])
+	if OS.has_feature("android"):
+		selection[0] = 0
+		mode = option_at(setup,Rect2(16,36,353,36),["Player vs CPU"],0)
+	else:
+		mode = option_at(setup,Rect2(16,36,353,36),["Player vs CPU","Local 1 vs 1"],selection[0])
 	muted_at(setup,"ARENA",Vector2(16,83),14)
 	var map_names: Array = []
 	for stage in Catalog.MAPS:
@@ -327,11 +338,17 @@ func show_menu() -> void:
 	pickmap.item_selected.connect(refresh_previews)
 	refresh_previews(0)
 	muted_at(shell,"3 STOCKS   /   3 MINUTES   /   RING-OUT",Vector2(24,555),15)
-	muted_at(shell,"P1  A/D  W/S  F/G/H/R      P2  ARROWS  J/K/L/U",Vector2(24,579),14)
+	if OS.has_feature("android"):
+		muted_at(shell,"TOUCH CONTROLS  /  OFFLINE CPU BATTLES",Vector2(24,579),14)
+	else:
+		muted_at(shell,"P1  A/D  W/S  F/G/H/R      P2  ARROWS  J/K/L/U",Vector2(24,579),14)
 	button_at(shell,"FIGHT",Rect2(811,559,267,55),start_selected)
 	button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
 	rule(shell,Rect2(24,629,1172,1),Color("414a50"))
-	muted_at(shell,"P  Controls       ESC  Pause       F3  Collision       F4  FPS",Vector2(24,640),13)
+	if OS.has_feature("android"):
+		muted_at(shell,"Move + jump + attack together. Online and LAN are not available in this build.",Vector2(24,640),13)
+	else:
+		muted_at(shell,"P  Controls       ESC  Pause       F3  Collision       F4  FPS",Vector2(24,640),13)
 
 func refresh_previews(_index: int) -> void:
 	var a: Dictionary = catalog.roster[pick1.selected]
@@ -492,8 +509,15 @@ func create_hud(stage_name: String) -> void:
 	var name_label := text_at(center,stage_name,Vector2(0,43),18)
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS",Vector2(20,682),16)
-	create_guide(center)
+	if OS.has_feature("android"):
+		mobile_controls = MobileControls.new()
+		hud.add_child(mobile_controls)
+		mobile_controls.set_active(true)
+		mobile_pause = button_at(center,"PAUSE",Rect2(74,73,132,32),toggle_pause)
+		mobile_pause.focus_mode = Control.FOCUS_NONE
+	else:
+		text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS",Vector2(20,682),16)
+		create_guide(center)
 
 func make_health_bar(parent: Control, rect: Rect2) -> ProgressBar:
 	var bar := ProgressBar.new()
@@ -841,6 +865,10 @@ func toggle_pause() -> void:
 	if ended:
 		return
 	paused = not paused
+	if is_instance_valid(mobile_controls):
+		mobile_controls.set_active(not paused)
+	if is_instance_valid(mobile_pause):
+		mobile_pause.visible = not paused
 	set_guide(false)
 	if is_instance_valid(guide_button):
 		guide_button.visible = not paused
@@ -881,6 +909,10 @@ func finish_match() -> void:
 		return
 	ended = true
 	running = false
+	if is_instance_valid(mobile_controls):
+		mobile_controls.set_active(false)
+	if is_instance_valid(mobile_pause):
+		mobile_pause.hide()
 	for projectile in get_tree().get_nodes_in_group("match_projectile"):
 		projectile.set_physics_process(false)
 		projectile.hide()
