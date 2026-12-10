@@ -1,14 +1,16 @@
 # SmashFrnds v1.5.0
 
+**Stable release — December 10, 2026.** [Release notes](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Passing release CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898)
+
 An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three arenas, local two-player combat and a single-player CPU opponent. Fight with signature abilities, build damage percentage and knock opponents out of the arena.
 
 ## Windows download
 
-- [Download SmashFrnds-v1.5.0.exe](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0.exe) — standalone Windows x64 executable.
-- [Download ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0-windows-x64.zip) — extract and run the same EXE.
+- [Download SmashFrnds-v1.5.0.exe](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0.exe) — standalone Windows x64 executable (107.85 MB).
+- [Download ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0-windows-x64.zip) — smaller download (54.67 MB); extract and run the same EXE.
 - [SHA-256 checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SHA256SUMS.txt) and [release history](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases).
 
-The supported game version is v1.5.0. Double-click the EXE; no Godot installation is needed. The executable is unsigned. Download links become active when the release publication job succeeds.
+The supported game version is v1.5.0. Double-click the EXE; no Godot installation is needed. The executable is unsigned. Both download links are active. No installer or additional assets are required.
 
 ## In-game screenshots
 
@@ -44,8 +46,14 @@ Actual viewport captures; the loading-screen illustration is promotional artwork
 
 P toggles controls, Esc pauses, F3 displays collision geometry, F4 displays FPS. The resilience meter is visual only: knockouts depend on stocks and ring-outs.
 
+## Verified release quality
+
+Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c2843d095c9c78cc. [Release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Successful release workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898). All ten HD atlas hashes and final asset gate passed; Linux source, Windows source and Windows standalone EXE each passed 593/593 checks; 45/45 graphical crossmatches (1,413/1,413 checks), 38/38 UI checks, 57/57 animation render checks and 180/180 balance simulations completed. Both downloadable executable and ZIP SHA-256 verified. Legacy branch deletion succeeded.
+
 ## Development and validation
 
 Open `project.godot` with Godot 4.3 or later (Compatibility renderer). Run `python tests/check_assets.py` and `python tests/check_release_ready.py`. Run the Godot headless smoke probe and graphical tests before changing gameplay or artwork. See [current checkpoint](docs/CURRENT_STATE.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
+
+Only `main` and `develop/v0.1.1-hd-visuals` remain. Main is the stable baseline; development is available for future work. A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
 
 Graphical CI uses software rendering. It cannot certify pixel-perfect artwork or FPS on every GPU. Earlier development history is retained in Git, not required as an active branch; source documentation and development screenshots are excluded from exported builds.

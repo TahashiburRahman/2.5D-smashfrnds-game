@@ -8,5 +8,7 @@
 - Three graphics presets, FPS indicator, rendering efficiency improvements and compact runtime asset inventory.
 - Comprehensive source, graphical, collision and Windows executable regression checks.
 - All ten 1024×1024 HD atlases, compressed cinematic banner and four actual viewport captures integrated at 9b7c93b.
-- Final integrated Windows export, Linux regression, UI, animation and 45-pair graphical audit passed. Fixed release checksum CRLF handling; stable publication retried with LF-only checksums.
-- Main and development are the only supported branches; retire the obsolete rollback branch after successful publication. Older development details remain in Git history.
+- Final integrated Windows export, Linux regression, UI, animation and 45-pair graphical audit passed. Fixed release checksum CRLF handling; stable publication succeeded with LF-only checksums.
+- Main and development are the only supported branches; the obsolete rollback branch has been retired. Older development details remain in Git history.
+
+- Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c2843d095c9c78cc. [Release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Successful release workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898). All ten HD atlas hashes and final asset gate passed; Linux source, Windows source and Windows standalone EXE each passed 593/593 checks; 45/45 graphical crossmatches (1,413/1,413 checks), 38/38 UI checks, 57/57 animation render checks and 180/180 balance simulations completed. Both downloadable executable and ZIP SHA-256 verified. Legacy branch deletion succeeded.

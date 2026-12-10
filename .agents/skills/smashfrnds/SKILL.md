@@ -1,6 +1,6 @@
 ---
 name: smashfrnds
-description: Resume and maintain the SmashFrnds Godot 4 fighting game. Use for combat, animations, graphics, balance, regression tests, GitHub changes, Windows builds and beta promotion.
+description: Resume and maintain the SmashFrnds Godot 4 fighting game. Use for combat, animations, graphics, balance, regression tests, GitHub changes, Windows builds and stable releases.
 ---
 
 # SmashFrnds project skill
@@ -25,7 +25,7 @@ Read [current checkpoint](../../../docs/CURRENT_STATE.md) first. It supersedes d
 Godot GL Compatibility, 1280x720 logical coordinates, 60 physics ticks/s; no renderer switch for old Intel GPU without measured reason. Render presets are cosmetic only. No damage from clone VFX. One reflection per projectile. Shared hard-control immunity, no stacking DOT. Area/melee and projectile muzzle terrain checks, swept projectile collisions, no rear hits. 3 stocks, 3 min, percent/knockback/ring-out; HP bars visual only. Local 1v1 and CPU mode, pause/guide/debug preserved.
 
 ## Asset/release discipline
-Ten portraits and three maps already committed. Verify actual local and remote atlas bytes/dimensions before release; 1024x1024 4x4 RGBA replacements require per-fighter 256-cell grid and correct anchor. Do not copy metadata blindly; Titan display override differs. Preserve Git history; obsolete legacy branch is authorized for retirement after v1.5.0 publishes. Avoid staging .godot/, builds/, .vscode/, *.png.import or *.gd.uid unintentionally. Main stays stable; verify exact integrated release gates before promotion. Do not promise future background work or fabricate performance measurements. Use verified current paths only for download links.
+Ten portraits, ten HD atlases, cinematic banner and three maps are integrated. Verify actual local and remote atlas bytes/dimensions before release; 1024x1024 4x4 RGBA replacements require per-fighter 256-cell grid and correct anchor. Do not copy metadata blindly; Titan display override differs. Preserve Git history; obsolete legacy branch retirement is complete. Avoid staging .godot/, builds/, .vscode/, *.png.import or *.gd.uid unintentionally. Main stays stable; verify exact integrated release gates before promotion. Do not promise future background work or fabricate performance measurements. Use verified current paths only for download links.
 
 ## Token discipline
 Use this skill and the checkpoint instead of full historical handover. Fetch small targeted functions and summaries from logs. For each update report changed files/commit, observed test counts, pending gates, and concise pull/run commands. If a prior context is missing, retrieve the exact relevant file or commit rather than guessing.
@@ -34,4 +34,6 @@ Use this skill and the checkpoint instead of full historical handover. Fetch sma
 Owner authorized v1.5.0 promotion. Read root SKILLS.md and docs/FINAL_RELEASE.md. Final workflow performs strict integrated asset and screenshot validation, all regression jobs and Windows export before a non-force fast-forward to main and publishing raw EXE/ZIP. Do not manually bypass it or rerun an existing stable tag. If protected branch or Actions permissions block promotion, report the precise failure. The current cinematic banner is promotional artwork, not gameplay; use actual captured screenshots for README.
 
 ## Current v1.5.0 state
-All ten HD sheets, banner, screenshots and version files are now committed. Do not regenerate or reinstall. The integrated workflow passed all tests; publication alone failed due to Windows CRLF checksum filenames. Fixed in release workflow. Owner wants main and development on v1.5.0, no active legacy branch. Verify actual publication and branch state from GitHub.
+Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c2843d095c9c78cc. [Release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Successful release workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898). All ten HD atlas hashes and final asset gate passed; Linux source, Windows source and Windows standalone EXE each passed 593/593 checks; 45/45 graphical crossmatches (1,413/1,413 checks), 38/38 UI checks, 57/57 animation render checks and 180/180 balance simulations completed. Both downloadable executable and ZIP SHA-256 verified. Legacy branch deletion succeeded.
+
+No pending installation or publication work. Keep the published tag and binary assets immutable. Adapt the release workflow to a new version for future public releases. Owner can direct work on main; normally test changes on the remaining development branch first.
