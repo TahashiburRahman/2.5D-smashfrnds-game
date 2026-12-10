@@ -13,7 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check asset contracts
-        run: python tests/check_assets.py
+        run: |
+          python tests/check_assets.py
+          if grep -Fq 'config/version="1.5.0"' project.godot; then
+            python tests/check_release_ready.py
+          fi
       - name: Install Godot 4.3
         run: |
           set -euo pipefail

@@ -22,7 +22,13 @@ jobs:
 
       - name: Validate PNGs and JSON
         shell: pwsh
-        run: python tests/check_assets.py
+        run: |
+          python tests/check_assets.py
+          if ($LASTEXITCODE -ne 0) { throw 'Asset validation failed' }
+          if (Select-String -Path project.godot -SimpleMatch 'config/version="1.5.0"' -Quiet) {
+            python tests/check_release_ready.py
+            if ($LASTEXITCODE -ne 0) { throw 'Final release asset gate failed' }
+          }
 
       - name: Install Godot 4.3 and matching templates
         shell: pwsh
