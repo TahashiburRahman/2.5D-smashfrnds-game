@@ -116,11 +116,11 @@ func run(game) -> int:
 		var low_power: float = b.velocity.x
 		check(low_power>0,"knockback away")
 		b.invuln = 0
-		b.damage = 100.0
+		b.damage = 90.0
 		game.resolve_strike(a,false)
 		check(b.velocity.x>low_power,"percent increases knockback")
 		game.update_hud()
-		check(game.health_bars[1].value==0.0 and b.stocks==3 and b.active,"HP display clamps to zero without changing stock rules")
+		check(game.health_bars[1].value==2.0 and b.active,"low health stays alive until zero")
 		b.invuln = 0
 		b.damage = 0
 		b.guard = true
@@ -130,10 +130,10 @@ func run(game) -> int:
 		b.invuln = 0.2
 		game.resolve_strike(a,true)
 		check(is_equal_approx(b.damage,4.0),"invulnerability ignores hits")
-		b.lose_stock()
-		check(b.stocks==2 and b.damage==0.0 and b.invuln>0,"stock reset and protection")
+		b.fall_out()
+		check(b.damage==29.0 and b.invuln>0,"fall costs 25 HP and grants respawn protection")
 		game.update_hud()
-		check(game.health_bars[1].value==100.0,"respawn refills HP indicator")
+		check(game.health_bars[1].value==71.0,"fall does not refill health")
 		game.guide_button.pressed.emit()
 		game.toggle_pause()
 		check(not game.guide_open and not game.guide_button.visible,"pause closes and hides guide")
@@ -179,14 +179,39 @@ func run(game) -> int:
 	cpu.bot_tick = 0
 	await ticks(game,50)
 	check(player.damage>0,"CPU lands an attack")
-	player.stocks = 1
+	player.damage = 75.0
 	player.position.y = 900
 	await game.get_tree().process_frame
 	await game.get_tree().process_frame
-	check(game.ended and player.stocks==0 and is_instance_valid(game.finish_banner),"final-stock KO shows FINISH")
+	check(game.ended and player.health()==0.0 and is_instance_valid(game.finish_banner),"lethal fall shows FINISH")
 	check(game.health_bars[0].value==0.0,"eliminated fighter HP is empty")
 	await ticks(game,65)
 	check(is_instance_valid(game.overlay),"KO results shown")
+	# Reproduce the reported Frost vs Volt case: damage must end the match.
+	game.selection = [1,roster_index(game,"frost"),roster_index(game,"volt"),1]
+	game.start_match()
+	await ticks(game,25)
+	var frost = game.fighters[0]
+	var volt = game.fighters[1]
+	frost.position.x = 400
+	volt.position.x = 550
+	frost.facing = 1
+	volt.damage = 95.0
+	game.resolve_strike(frost,true)
+	check(volt.health()==0.0 and volt.damage==100.0,"Frost heavy drains remaining HP without overflow")
+	check(not volt.receive_hit(1.0,1,false),"zero-HP fighter rejects further damage")
+	await ticks(game,2)
+	check(game.ended and game.health_bars[1].value==0.0 and not volt.active,"zero HP finishes match without ring-out")
+	await ticks(game,65)
+	check(is_instance_valid(game.overlay),"health KO shows results")
+	game.start_match()
+	await ticks(game,25)
+	check(game.fighters[0].health()==100.0 and game.fighters[1].health()==100.0,"rematch resets both health bars")
+	var poisoned = game.fighters[1]
+	poisoned.damage = 99.9
+	poisoned.apply_status("poison",1.0,20.0)
+	await ticks(game,5)
+	check(game.ended and poisoned.health()==0.0,"damage over time causes knockout")
 	game.show_menu()
 	await game.get_tree().process_frame
 	check(game.fighters.is_empty() and not game.running,"menu clears match")
@@ -241,7 +266,7 @@ func test_signature_combat(game) -> void:
 	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"missed projectile expires")
 	a.facing = 1
 	game.resolve_strike(a,false)
-	b.lose_stock()
+	b.reset_after_fall()
 	await ticks(game,2)
 	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"respawn cancels stale projectile")
 	# Real move effects, block behavior and nonstacking hard crowd control.
@@ -256,7 +281,7 @@ func test_signature_combat(game) -> void:
 	game.resolve_strike(a,true)
 	check(b.statuses.has("freeze"),"glacial prison applies freeze")
 	check(not b.statuses.apply("stun",0.6),"hard CC lock prevents stacking")
-	b.lose_stock()
+	b.reset_after_fall()
 	check(b.statuses.effects.is_empty(),"respawn clears statuses")
 	game.selection = [1,roster_index(game,"nyx"),roster_index(game,"meilin"),0]
 	game.start_match()
@@ -412,7 +437,7 @@ func test_paladin_reflect(game) -> void:
 	check(b.damage>5.0 and a.damage==0.0,"rear projectile bypasses reflector")
 	Input.action_release("p2_block")
 	await ticks(game,2)
-	b.lose_stock()
+	b.reset_after_fall()
 	check(b.reflect_left==0.0 and b.reflect_cd==0.0,"respawn clears parry state")
 	# Distinct defensive affinities shorten matching status effects only.
 	for spec in [["blaze","burn",0.5],["frost","slow",0.6],["nyx","poison",0.5],["thorn","root",0.6],["volt","stun",0.7]]:
@@ -562,8 +587,8 @@ func test_nyx_echo(game) -> void:
 	await ticks(game,8)
 	check(a.shadow_echo.echoes.size()==3,"rapid successive light creates three echoes")
 	check(float(b.damage)>=6.0 and float(b.damage)<7.0 and b.statuses.has("poison"),"rapid strike deals ordinary single-hit damage and poison")
-	a.lose_stock()
-	check(a.shadow_echo.echoes.is_empty() and a.shadow_echo.chain_left==0.0,"stock loss clears Nyx echoes and streak")
+	a.reset_after_fall()
+	check(a.shadow_echo.echoes.is_empty() and a.shadow_echo.chain_left==0.0,"respawn clears Nyx echoes and streak")
 	game.show_menu()
 	await ticks(game,2)
 
