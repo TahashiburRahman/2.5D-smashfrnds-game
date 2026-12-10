@@ -14,3 +14,5 @@ Audit starting point: bf2bb0d8ee838a968108945b68e5f092b7d2eb0c. Verified run [48
 
 ## Follow-up
 Audit commit 4076a0a passed Linux 442 checks and 180 matchup simulations, Windows source and exported executable 442 checks each. Full v7 extended audit passed all 540 simulations; only 3 finished naturally in the 30s window. v8 targeted balancing is provisional pending its own regression and expanded short/full-round CI. HD asset integration, actual graphical alignment, release metadata and owner promotion approval remain open.
+
+Animation freeze reported by owner; source/render mitigations added. Exact graphics driver cause unconfirmed. Verify new headless, Windows and graphical regression results and owner retest before promotion. v8 preceding commit 97f213d passed 447/447 checks on Linux, Windows source and Windows export; all nine balance jobs completed. No HD atlas integration or main promotion.

@@ -131,7 +131,7 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	position = spawn
 
 func clip(name: StringName) -> void:
-	if art.animation != name:
+	if art.animation != name or (art.sprite_frames.get_animation_loop(name) and not art.is_playing()):
 		art.play(name)
 
 func action(name: String, held: bool = false) -> bool:
@@ -332,8 +332,9 @@ func _physics_process(delta: float) -> void:
 			attack_cd = attack_left+float(profile["recovery"])
 			attack_elapsed = 0
 			attack_fired = false
-			art.play(&"heavy_attack" if heavy_now else &"light_attack")
-			art.pause()
+			# Assign the manual clip without briefly starting its automatic playback.
+			art.stop()
+			art.animation = attack_clip(heavy_now)
 			art.set_frame_and_progress(0,0.0)
 		else:
 			velocity.x = move_toward(velocity.x,axis*move_speed*statuses.speed_factor(),2200*delta)
@@ -416,7 +417,9 @@ func update_attack_pose() -> void:
 		var weight_of_frame := float(weights[i])
 		if cursor<weight_of_frame or i==weights.size()-1:
 			var frame := maxi(i,minimum)
-			art.set_frame_and_progress(frame,0.0 if frame>i else clampf(cursor/maxf(weight_of_frame,0.00001),0.0,1.0))
+			# Identical pose writes every tick are unnecessary rendering work.
+			if art.frame!=frame:
+				art.set_frame_and_progress(frame,0.0)
 			return
 		cursor -= weight_of_frame
 

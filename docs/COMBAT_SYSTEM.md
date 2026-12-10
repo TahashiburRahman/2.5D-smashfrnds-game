@@ -69,3 +69,6 @@ Area attacks now honor terrain occlusion, projectile muzzle release checks the s
 
 ## Profile v8 targeted balance polish
 See [BALANCE_AUDIT.md](BALANCE_AUDIT.md) for the verified 540-match evidence, exact profile changes and 630-match follow-up plan. Keep all signature abilities and 1.25x scale. All six other profiles unchanged. No source geometry, atlas or release version changes.
+
+## Animation stall mitigation
+Reported Meilin attack pause/freeze on owner's PC; no hardware reproduction or exact cause established. Manual attack pose clock no longer starts/pauses AnimatedSprite2D at each attack or rewrites the same pose every tick. Loop clips explicitly recover playback if stopped. Wind crescent geometry is built once, retained while translating, regenerated on reflection; simpler non-antialiased curves, retained trail instead of per-tick moving sparks. Heavy colored hit uses a single impact flash instead of duplicate nodes/tweens. No combat stats, frame timing, damage, collision or artwork changes. Headless repeated-attack recovery checks for all ten fighters plus Meilin hit interruption, deliberate pause/resume. Graphical Xvfb software GL regression exercises Meilin light/heavy hits on all three maps in both directions, checks rendered frames, timer and recovery. Software renderer is not the user's GPU; real PC retest and logs remain required.

@@ -498,9 +498,10 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 			if applied and effect in ["root","stun"]:
 				defense_flash(target.position+Geometry.BODY_CENTER,"BOUND!" if effect=="root" else "PARALYZED!")
 		attacker.damage = maxf(0,float(attacker.damage)-float(attacker.profile.get("drain",0)))
-		if heavy and attacker.fighter_id in ["blaze","meilin"]:
-			projectile_flash(target.position+Geometry.BODY_CENTER,Color(str(attacker.profile["tint"])),false)
-	impact(target.position+Geometry.BODY_CENTER,heavy)
+	var hit_tint := Color.WHITE
+	if heavy and not blocked and attacker.fighter_id in ["blaze","meilin"]:
+		hit_tint = Color(str(attacker.profile["tint"]))
+	impact(target.position+Geometry.BODY_CENTER,heavy,hit_tint)
 	damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,heavy)
 
 func area_flash(point: Vector2,reach: float,tint: Color) -> void:
@@ -521,7 +522,7 @@ func area_flash(point: Vector2,reach: float,tint: Color) -> void:
 	tween.tween_property(ring,"modulate:a",0.0,0.30)
 	tween.chain().tween_callback(ring.queue_free)
 
-func impact(point: Vector2, heavy: bool) -> void:
+func impact(point: Vector2, heavy: bool,tint: Color = Color.WHITE) -> void:
 	var flash := Polygon2D.new()
 	var vertices := PackedVector2Array()
 	for i in range(16):
@@ -529,7 +530,7 @@ func impact(point: Vector2, heavy: bool) -> void:
 		vertices.append(Vector2.from_angle(i*TAU/16.0)*radius)
 	flash.polygon = vertices
 	flash.position = point
-	flash.color = Color("ffdb76") if heavy else Color("e5faff")
+	flash.color = (Color("ffdb76") if heavy else Color("e5faff")) if tint==Color.WHITE else tint.lerp(Color.WHITE,0.28)
 	flash.z_index = 20
 	stage_root.add_child(flash)
 	var tween := flash.create_tween()

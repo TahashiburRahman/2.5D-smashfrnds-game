@@ -164,6 +164,7 @@ func run(game) -> int:
 	await test_balance_v7(game)
 	await test_release_audit_edges(game)
 	await test_balance_v8(game)
+	await test_animation_recovery(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -891,5 +892,62 @@ func test_balance_v8(game) -> void:
 	await ticks(game,2)
 	check(b.position.x<490 and b.dodge_cd>0,"CPU Shade uses existing blink to close gap")
 	check(b.position.x>a.position.x+44,"CPU Shade blink keeps safe separation")
+	game.show_menu()
+	await ticks(game,2)
+
+func test_animation_recovery(game) -> void:
+	for entry in game.catalog.roster:
+		var id: String = entry["id"]
+		game.selection = [1,roster_index(game,id),roster_index(game,"dune"),0]
+		game.start_match()
+		await ticks(game,25)
+		var a = game.fighters[0]
+		var b = game.fighters[1]
+		b.set_physics_process(false)
+		var strikes: Array = []
+		a.strike.connect(func(who,heavy: bool): strikes.append([heavy,who.art.frame]))
+		for n in range(4):
+			a.position = Vector2(500,470)
+			a.velocity = Vector2.ZERO
+			b.position = Vector2(1050,470)
+			a.facing = 1
+			var action := "p1_light" if n%2==0 else "p1_heavy"
+			Input.action_press(action)
+			await ticks(game,2)
+			Input.action_release(action)
+			await ticks(game,12)
+			if n==0:
+				var before: float = a.attack_left
+				var pose: int = a.art.frame
+				var time_before: float = game.time_left
+				game.toggle_pause()
+				await ticks(game,4)
+				check(a.attack_left==before and a.art.frame==pose and game.time_left==time_before,id+" attack pauses only with intentional pause")
+				game.toggle_pause()
+			await ticks(game,38)
+			check(a.attack_left<=0 and a.art.animation==&"idle" and a.art.is_playing() and not game.get_tree().paused,id+" repeated attack returns to playing idle")
+			check(strikes.size()==n+1,id+" repeated attack releases exactly once")
+			var start_x: float = a.position.x
+			Input.action_press("p1_right")
+			await ticks(game,8)
+			Input.action_release("p1_right")
+			check(a.position.x>start_x+5 and a.art.animation==&"run",id+" movement resumes after attack")
+			await ticks(game,8)
+		game.show_menu()
+		await ticks(game,2)
+	game.selection = [1,roster_index(game,"meilin"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	a.position.x = 500
+	b.position.x = 1000
+	Input.action_press("p1_heavy")
+	await ticks(game,2)
+	Input.action_release("p1_heavy")
+	a.receive_hit(1.0,1,false)
+	check(a.attack_left==0.0 and a.art.animation==&"hit","Meilin interrupted heavy leaves attack pose")
+	await ticks(game,60)
+	check(a.art.animation==&"idle" and a.art.is_playing() and not game.get_tree().paused,"Meilin recovers from interrupted attack")
 	game.show_menu()
 	await ticks(game,2)
