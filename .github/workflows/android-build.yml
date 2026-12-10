@@ -28,7 +28,22 @@ jobs:
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:?Android SDK not found}"
-          sdkmanager --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          manager="$(command -v sdkmanager || true)"
+          if [[ -z "$manager" && -d "$sdk/cmdline-tools" ]]; then
+            manager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          fi
+          if [[ -z "$manager" ]]; then
+            curl -fL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-cli.zip"
+            unzip -q "$RUNNER_TEMP/android-cli.zip" -d "$RUNNER_TEMP/android-cli"
+            mkdir -p "$sdk/cmdline-tools"
+            mv "$RUNNER_TEMP/android-cli/cmdline-tools" "$sdk/cmdline-tools/smashfrnds"
+            manager="$sdk/cmdline-tools/smashfrnds/bin/sdkmanager"
+          fi
+          test -x "$manager"
+          set +o pipefail
+          yes | "$manager" --sdk_root="$sdk" --licenses
+          set -o pipefail
+          "$manager" --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
           dir="$RUNNER_TEMP/godot43"
           mkdir -p "$dir"
