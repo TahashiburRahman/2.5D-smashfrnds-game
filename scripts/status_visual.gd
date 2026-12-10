@@ -36,3 +36,8 @@ func _draw() -> void:
 			draw_circle(Vector2(sin(float(i)*2.1+elapsed*4)*21,-12-fade*88),3.0*(1-fade)+1,Color(tint.r,tint.g,tint.b,1-fade))
 	if fighter.charge_ready and fighter.dodge_left>0:
 		draw_arc(Vector2(0,-43),41,-1.3 if fighter.facing>0 else 1.84,1.3 if fighter.facing>0 else 4.44,20,Color(0.95,0.67,0.31,0.8),4,true)
+	if fighter.profile.has("rush") and fighter.dodge_left>0:
+		for i in range(6):
+			var phase := fmod(elapsed*7.0+float(i)/6.0,1.0)
+			var point := Vector2(-fighter.facing*(18+64*phase),-15-float(i%3)*13)
+			draw_circle(point,6*(1-phase)+2,Color(1.0,0.30+phase*0.45,0.06,(1-phase)*0.75))

@@ -1,6 +1,7 @@
 extends CharacterBody2D
 ## Physics and animation state machine. Origin is at the fighter's feet.
 signal strike(attacker, heavy: bool)
+signal rush_contact(attacker)
 signal defense_fx(point: Vector2,kind: String)
 var fighter_name := "Fighter"
 var player := 1
@@ -47,6 +48,7 @@ var reflect_left := 0.0
 var reflect_cd := 0.0
 var deflect_cd := 0.0
 var charge_ready := false
+var rush_ready := false
 var bot_dodge := false
 var status_fx: Node2D
 var shadow_echo
@@ -202,6 +204,14 @@ func bot_controls() -> float:
 				bot_heavy = false
 				bot_guard = false
 				return 0.0
+	# Blaze can spend his longer dodge cooldown to enter melee range.
+	if profile.has("rush") and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
+		facing = 1 if dx>0 else -1
+		bot_dodge = true
+		bot_light = false
+		bot_heavy = false
+		bot_guard = false
+		return 0.0
 	if bot_light or bot_heavy or bot_guard:
 		return 0.0
 	if preferred > 0 and absf(dx)<preferred*0.62:
@@ -269,12 +279,14 @@ func _physics_process(delta: float) -> void:
 		attack_left = 0.0
 		dodge_left = 0.0
 		charge_ready = false
+		rush_ready = false
 		velocity.x = move_toward(velocity.x,0,180*delta)
 		clip(&"hit")
 	elif dodge_left > 0:
 		dodge_left = maxf(0,dodge_left-delta)
 		if dodge_left<=0:
 			charge_ready = false
+			rush_ready = false
 		velocity.x = 0.0 if profile.has("blink_distance") else facing*float(profile["dodge_speed"])
 		clip(&"dodge")
 	elif attack_left > 0:
@@ -296,10 +308,12 @@ func _physics_process(delta: float) -> void:
 		guard = guard_now and is_on_floor()
 		if dodge_now and dodge_cd <= 0:
 			guard = false
-			dodge_left = float(profile.get("charge_duration",0.22))
+			var rush: Dictionary = profile.get("rush",{})
+			dodge_left = float(rush.get("duration",profile.get("charge_duration",0.22)))
 			dodge_cd = float(profile["dodge_cd"])
 			charge_ready = profile.has("charge_duration")
-			invuln = maxf(invuln,float(profile.get("charge_invuln",0.22)))
+			rush_ready = not rush.is_empty()
+			invuln = maxf(invuln,float(rush.get("invuln",profile.get("charge_invuln",0.22))))
 			if profile.has("blink_distance"):
 				velocity.x = 0.0
 				shadow_step()
@@ -363,6 +377,8 @@ func _physics_process(delta: float) -> void:
 	shield.visible = guard
 	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
 	move_and_slide()
+	if rush_ready and dodge_left>0:
+		rush_contact.emit(self)
 	shadow.visible = is_on_floor()
 
 # Physics is the authoritative attack clock. Frame index 1 is the strike pose
@@ -496,6 +512,7 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	attack_left = 0
 	dodge_left = 0
 	charge_ready = false
+	rush_ready = false
 	jump_buffer = 0
 	coyote = 0
 	guard = false
@@ -514,6 +531,7 @@ func lose_stock() -> void:
 	reflect_cd = 0.0
 	deflect_cd = 0.0
 	charge_ready = false
+	rush_ready = false
 	statuses.clear()
 	status_label.text = ""
 	stocks -= 1

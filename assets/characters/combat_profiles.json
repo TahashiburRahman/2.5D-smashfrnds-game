@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "notes": "Initial balance values; damage is percentage, not HP. Effects do not stack. All ranges are logical pixels.",
+  "version": 6,
+  "notes": "First balance candidate. Damage is percentage, not HP. Effects do not stack. All ranges are logical pixels.",
   "fighters": {
     "aegis": {
       "speed": 270,
@@ -35,16 +35,16 @@
       "reflect_damage": 0.8
     },
     "blaze": {
-      "speed": 325,
-      "weight": 1,
+      "speed": 350,
+      "weight": 1.05,
       "guard": 0.25,
-      "dodge_speed": 500,
-      "dodge_cd": 0.72,
+      "dodge_speed": 650,
+      "dodge_cd": 1,
       "tint": "ff7138",
       "jump": 780,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.11,
+      "recovery": 0.085,
       "preferred_range": 0,
       "light": {
         "name": "Flame Jab",
@@ -68,6 +68,17 @@
       },
       "status_resist": {
         "burn": 0.5
+      },
+      "rush": {
+        "duration": 0.3,
+        "invuln": 0.2,
+        "damage": 4,
+        "reach": 70,
+        "vertical": 55,
+        "knockback": 0.35,
+        "effect": "burn",
+        "duration_status": 1.2,
+        "dot": 2
       }
     },
     "dune": {
@@ -151,15 +162,15 @@
       "jump": 830,
       "damage_taken": 1,
       "ground_resist": 1,
-      "recovery": 0.11,
+      "recovery": 0.16,
       "preferred_range": 155,
       "light": {
         "name": "Gale Palm",
         "kind": "projectile",
         "damage": 7,
-        "reach": 320,
+        "reach": 300,
         "vertical": 80,
-        "knockback": 1.05,
+        "knockback": 0.9,
         "speed": 590,
         "shape": "wind"
       },
@@ -169,7 +180,7 @@
         "damage": 14,
         "reach": 140,
         "vertical": 80,
-        "knockback": 1.38
+        "knockback": 1.24
       },
       "deflect_range": 92,
       "deflect_cooldown": 1,

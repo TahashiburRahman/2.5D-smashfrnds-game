@@ -32,8 +32,8 @@ jobs:
       - name: CPU balance diagnostics
         run: |
           set -euo pipefail
-          timeout 180 "$GODOT" --headless --path . --fixed-fps 60 --script tests/balance_bench.gd 2>&1 | tee "$RUNNER_TEMP/balance-bench.log"
-          grep -q 'BALANCE_BENCH_RESULT matches=36' "$RUNNER_TEMP/balance-bench.log"
+          timeout 300 "$GODOT" --headless --path . --fixed-fps 60 --script tests/balance_bench.gd 2>&1 | tee "$RUNNER_TEMP/balance-bench.log"
+          grep -q 'BALANCE_BENCH_RESULT matches=180' "$RUNNER_TEMP/balance-bench.log"
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/balance-bench.log"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()

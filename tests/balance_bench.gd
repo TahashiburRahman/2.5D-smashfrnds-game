@@ -1,18 +1,11 @@
 extends SceneTree
-## Short, deterministic CPU-vs-CPU balance diagnostics, not a human tier list.
-const SUBJECTS = ["blaze","meilin"]
+## Paired diagnostic, not a human competitive tier list.
+## Baseline profiles use the same engine and seed; all new mechanics are profile gated.
 const SECONDS := 20
 var game
-var totals: Dictionary = {}
 
 func _initialize() -> void:
 	call_deferred("run_bench")
-
-func index_for(id: String) -> int:
-	for i in range(game.catalog.roster.size()):
-		if game.catalog.roster[i]["id"]==id:
-			return i
-	return -1
 
 func run_bench() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
@@ -22,19 +15,32 @@ func run_bench() -> void:
 		push_error("Balance catalog failed")
 		quit(1)
 		return
-	for subject in SUBJECTS:
-		totals[subject] = {"win":0,"loss":0,"draw":0,"stock_margin":0,"damage_margin":0.0}
+	var baseline = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/balance_v5.json"))
+	if not baseline is Dictionary or baseline.get("fighters",{}).size()!=10:
+		push_error("Balance baseline missing")
+		quit(1)
+		return
+	var candidate: Dictionary = game.catalog.combat_profiles.duplicate(true)
+	for phase in ["baseline","candidate"]:
+		var profiles: Dictionary = baseline["fighters"] if phase=="baseline" else candidate
 		for entry in game.catalog.roster:
-			var rival := str(entry["id"])
-			if rival==subject:
-				continue
+			entry["combat"] = profiles[entry["id"]]
+		await tournament(phase)
+	print("BALANCE_BENCH_RESULT matches=180")
+	game.queue_free()
+	await process_frame
+	quit(0)
+
+func tournament(phase: String) -> void:
+	var totals: Dictionary = {}
+	for entry in game.catalog.roster:
+		totals[entry["id"]] = {"win":0,"loss":0,"draw":0,"stock_margin":0}
+	for i in range(10):
+		for j in range(i+1,10):
 			for side in range(2):
-				# Same map/seed per mirrored pair; use all three maps across rivals.
-				var arena := (index_for(rival)+index_for(subject))%3
-				seed(6100+index_for(rival)*31+index_for(subject)*17)
-				var left := index_for(subject) if side==0 else index_for(rival)
-				var right := index_for(rival) if side==0 else index_for(subject)
-				game.selection = [0,left,right,arena]
+				var arena := (i+j)%3
+				seed(6100+i*31+j*17)
+				game.selection = [0,i if side==0 else j,j if side==0 else i,arena]
 				game.start_match()
 				game.fighters[0].cpu = true
 				for frame in range(SECONDS*60):
@@ -42,24 +48,21 @@ func run_bench() -> void:
 					if game.ended:
 						break
 				await process_frame
-				var a = game.fighters[side]
-				var b = game.fighters[1-side]
-				var stock_margin: int = a.stocks-b.stocks
+				var a = game.fighters[0]
+				var b = game.fighters[1]
+				var margin: int = a.stocks-b.stocks
 				var damage_margin: float = b.damage-a.damage
-				var result := "draw"
-				if stock_margin>0 or (stock_margin==0 and damage_margin>0.01):
-					result = "win"
-				elif stock_margin<0 or (stock_margin==0 and damage_margin< -0.01):
-					result = "loss"
-				totals[subject][result] += 1
-				totals[subject]["stock_margin"] += stock_margin
-				totals[subject]["damage_margin"] += damage_margin
-				print("BALANCE_MATCH ",JSON.stringify({"subject":subject,"rival":rival,"side":side+1,"arena":arena,"result":result,"stocks":[a.stocks,b.stocks],"damage":[snappedf(a.damage,0.1),snappedf(b.damage,0.1)]}))
+				var winner := 0
+				if margin>0 or (margin==0 and damage_margin>0.01):
+					winner = 1
+				elif margin<0 or (margin==0 and damage_margin< -0.01):
+					winner = -1
+				totals[a.fighter_id]["win" if winner==1 else ("loss" if winner==-1 else "draw")] += 1
+				totals[b.fighter_id]["win" if winner==-1 else ("loss" if winner==1 else "draw")] += 1
+				totals[a.fighter_id]["stock_margin"] += margin
+				totals[b.fighter_id]["stock_margin"] -= margin
+				print("BALANCE_MATCH ",phase," ",JSON.stringify({"left":a.fighter_id,"right":b.fighter_id,"winner":winner,"arena":arena,"stocks":[a.stocks,b.stocks],"damage":[snappedf(a.damage,0.1),snappedf(b.damage,0.1)]}))
 				game.show_menu()
 				await process_frame
-	for subject in SUBJECTS:
-		print("BALANCE_SUMMARY ",subject," ",JSON.stringify(totals[subject]))
-	print("BALANCE_BENCH_RESULT matches=36")
-	game.queue_free()
-	await process_frame
-	quit(0)
+	for id in totals:
+		print("BALANCE_SUMMARY ",phase," ",id," ",JSON.stringify(totals[id]))

@@ -260,6 +260,7 @@ func start_match() -> void:
 		fighter.setup(data,catalog.frames_for(data["id"]),i+1,i==1 and selection[0]==0,Vector2(365 if i==0 else 915,floor_line.z-8),floor_line.z,catalog.visual_settings(data["id"]))
 		fighter.stage_floor = floor_line
 		fighter.strike.connect(resolve_strike)
+		fighter.rush_contact.connect(resolve_rush)
 		stage_root.add_child(fighter)
 		fighters.append(fighter)
 	fighters[0].opponent = fighters[1]
@@ -402,6 +403,25 @@ func update_hud() -> void:
 		var fill := health_bars[i].get_theme_stylebox("fill") as StyleBoxFlat
 		fill.bg_color = Color("58d46b") if hp>60 else (Color("f0c34f") if hp>30 else Color("eb5d5d"))
 
+# Ember Rush consumes its hit on first frontal contact, even if guarded/dodged.
+func resolve_rush(attacker) -> void:
+	if not running or paused or ended or not attacker.active or not attacker.rush_ready:
+		return
+	var target = attacker.opponent
+	if not is_instance_valid(target) or not target.active:
+		return
+	var rush: Dictionary = attacker.profile["rush"]
+	var dx: float = (target.position.x-attacker.position.x)*attacker.facing
+	if dx<0 or dx>float(rush["reach"]) or absf(target.position.y-attacker.position.y)>float(rush["vertical"]):
+		return
+	if not ProjectileSystem.path_clear(attacker.position+Geometry.BODY_CENTER,target.position+Geometry.BODY_CENTER,0.0,projectile_platforms):
+		return
+	attacker.rush_ready = false
+	var move := rush.duplicate()
+	move["duration"] = float(rush["duration_status"])
+	defense_flash(target.position+Geometry.BODY_CENTER,"EMBER RUSH")
+	apply_combat_hit(attacker,target,move,false,attacker.facing)
+
 func resolve_strike(attacker, heavy: bool) -> void:
 	if not running or paused or ended or not attacker.active:
 		return
@@ -471,6 +491,8 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 			if applied and effect in ["root","stun"]:
 				defense_flash(target.position+Geometry.BODY_CENTER,"BOUND!" if effect=="root" else "PARALYZED!")
 		attacker.damage = maxf(0,float(attacker.damage)-float(attacker.profile.get("drain",0)))
+		if heavy and attacker.fighter_id in ["blaze","meilin"]:
+			projectile_flash(target.position+Geometry.BODY_CENTER,Color(str(attacker.profile["tint"])),false)
 	impact(target.position+Geometry.BODY_CENTER,heavy)
 	damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,heavy)
 
@@ -528,6 +550,7 @@ func defense_flash(point: Vector2,kind: String) -> void:
 	var tint := Color("62f2d0")
 	match kind:
 		"SHATTER": tint = Color("e2aa65")
+		"EMBER RUSH": tint = Color("ff7138")
 		"BOUND!": tint = Color("8ed666")
 		"PARALYZED!": tint = Color("ffe45f")
 	projectile_flash(point,tint,false)

@@ -160,6 +160,7 @@ func run(game) -> int:
 	await test_nyx_echo(game)
 	await test_regression_edges(game)
 	await test_scaled_combat(game)
+	await test_ember_rush(game)
 	await test_roster_sweep(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
@@ -722,3 +723,25 @@ func test_scaled_combat(game) -> void:
 	check(not geometry.melee_hits(Vector2(400,470),1,Vector2(516,470),sample),"scaled melee misses beyond edge")
 	check(not geometry.melee_hits(Vector2(400,470),1,Vector2(360,470),sample),"scaled melee rejects rear contact")
 	check(not geometry.melee_hits(Vector2(400,470),1,Vector2(430,350),sample),"scaled melee rejects vertical miss")
+
+func test_ember_rush(game) -> void:
+	game.selection = [1,roster_index(game,"blaze"),roster_index(game,"dune"),0]
+	game.start_match()
+	await ticks(game,25)
+	var a = game.fighters[0]
+	var b = game.fighters[1]
+	b.set_physics_process(false)
+	a.position.x = 400
+	b.position.x = 550
+	a.facing = 1
+	Input.action_press("p1_dodge")
+	await ticks(game,2)
+	Input.action_release("p1_dodge")
+	await ticks(game,14)
+	check(is_equal_approx(float(b.damage),4.0) and b.statuses.has("burn"),"Ember Rush closes gap and applies one contact hit")
+	check(not a.rush_ready and a.dodge_cd>0,"Ember Rush consumes contact and starts cooldown")
+	b.invuln = 0
+	await ticks(game,8)
+	check(is_equal_approx(float(b.damage),4.0),"Ember Rush cannot repeatedly hit an overlapping target")
+	game.show_menu()
+	await ticks(game,2)
