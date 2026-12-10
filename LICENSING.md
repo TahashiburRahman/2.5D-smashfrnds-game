@@ -1,11 +1,11 @@
 # Licensing scope
 
-The project owner's own SmashFrnds source code, game logic, scripts, build scripts and original code/configuration contributions are licensed under GNU GPL version 3 only (SPDX: GPL-3.0-only). See [LICENSE](LICENSE). This grant is limited to rights the owner holds and does not relicense third-party components.
+The project owner's own SmashFrnds source code, game logic, scripts, build scripts and original code/configuration contributions are licensed under GNU GPL version 3 only (SPDX: GPL-3.0-only). See [LICENSE](LICENSE).
 
-Artwork, portraits, animation sprites, map backgrounds, loading illustrations, screenshots, logos, fonts, audio and other non-code media are **not included in this GPL grant**. No new license or redistribution permission is granted for those files by this change. Their rights and provenance are being reviewed; see [asset audit](docs/ASSET_LICENSE_AUDIT.md). Existing valid third-party license terms, if any, remain applicable. Do not assume the entire repository is GPL-licensed merely because a GPL text is present.
+On 2026-12-10, the owner expressly authorized GNU GPL version 3 only for all original SmashFrnds artwork created by the owner with Google Gemini, to the extent the owner holds the relevant rights. This covers original character portraits, animation sprites, arena backgrounds and loading artwork fitting that description. The same GPL terms apply to the owner's rights in these original assets, including reuse, modification and redistribution subject to GPL conditions. No copyright is asserted in material not protected by law, and no rights belonging to third parties are granted.
 
-Godot Engine and its bundled dependencies retain their own upstream licenses. Notices copied from Godot 4.3-stable are in [licenses/](licenses/); the actual export template version must be verified and matching notices shipped with future distributions. The GPL source obligations for future distributed game builds must be met, including corresponding source and build instructions for the exact released revision.
+Godot Engine and its bundled dependencies retain their upstream licenses. See [licenses/](licenses/). Other third-party assets, fonts, audio, marks, or reference material, if any, retain applicable terms; the grant does not imply that these have been independently cleared. See [asset audit](docs/ASSET_LICENSE_AUDIT.md). Screenshots are subject to the underlying material's rights; no separate blanket grant for unrelated media is implied.
 
-This change does not replace or modify the published v1.5.0 tag or executable.
+Future GPL-covered distributions must meet applicable GPL source and notice obligations, including corresponding source and build instructions for the exact distributed revision. Verify the exact Godot export template version and ship matching upstream notices.
 
-The owner reports AI-assisted creation of the whole game; this is provenance information, not a new license grant for media. See the asset audit for outstanding rights checks.
+This licensing update does not replace or modify the published v1.5.0 tag or executable.

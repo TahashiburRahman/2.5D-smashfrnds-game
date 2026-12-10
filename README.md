@@ -60,6 +60,6 @@ Graphical CI uses software rendering. It cannot certify pixel-perfect artwork or
 
 ## Licensing and code signing policy
 
-Owner-authored code is GPL-3.0-only; see [licensing scope](LICENSING.md) and [asset rights audit](docs/ASSET_LICENSE_AUDIT.md). The project owner reports AI-assisted development and artwork created by the owner with Google Gemini; media licensing is not yet cleared. [Code signing policy (proposed)](docs/CODE_SIGNING_POLICY.md) and [SignPath setup](docs/SIGNPATH_SETUP.md). v1.5.0 remains unsigned; no SignPath approval yet.
+Owner-authored code and original artwork created by the owner with Google Gemini are licensed under [GPL-3.0-only](LICENSE), to the extent the owner holds the relevant rights. Godot and other third-party materials retain their applicable licenses. See [licensing scope](LICENSING.md) and [asset rights audit](docs/ASSET_LICENSE_AUDIT.md) for details and remaining independent rights checks. [Code signing policy (proposed)](docs/CODE_SIGNING_POLICY.md) and [SignPath setup](docs/SIGNPATH_SETUP.md). v1.5.0 remains unsigned; no SignPath approval yet.
 
 See [SignPath application brief](docs/SIGNPATH_APPLICATION.md) for the proposed future signed Windows distribution. The currently published standalone EXE remains unsigned.

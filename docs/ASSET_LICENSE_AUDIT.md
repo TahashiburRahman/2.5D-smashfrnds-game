@@ -1,27 +1,17 @@
 # Asset licensing audit — 2026-12-10
 
-Status: **AI provenance reported by owner / licensing clearance pending**. On 2026-12-10 the owner stated that the whole game was built with AI, in response to the question about the character designs, animation sheets, maps and loading art. This is recorded as an owner statement, not independent verification of each asset, provider, reference image or license. Owner approved GPL-3.0-only for own code, not a separate media license. Files and hashes establish inventory/integrity, not ownership.
+Status: **Owner authorization recorded; independent rights and provider eligibility review pending.** The owner reports the whole game was built with AI and the artwork was created by the owner with Google Gemini. On 2026-12-10 the owner expressly authorized GPL-3.0-only licensing for all such original artwork to the extent they hold the rights. See [LICENSING.md](../LICENSING.md) and [LICENSE](../LICENSE). This supersedes earlier pending media-license notes. No image bytes were changed.
 
 | Component | Evidence | Rights status |
 | --- | --- | --- |
-| Ten portraits (assets/characters/*.png) | roster.json | Creator, source and redistribution license unverified |
-| Ten HD atlases (assets/characters/animations/*_animations.png) | animations.json, beta_manifest.json, animation README | Processing and hashes documented; original source/rights unverified |
-| Forest Ruins, Golden Bazaar, Neon Rooftop backgrounds | scripts/catalog.gd and tests/check_assets.py | Creator and license unverified |
-| Cinematic loading art (assets/ui/loading_roster.webp) | release documentation | Creator and license unverified |
-| Four screenshots (docs/screenshots/) | README gallery | Derived from game artwork; underlying rights unverified |
-| Other media/fonts/audio, if present | full local git inventory still required | Not verified |
-| Godot 4.3 export template | existing CI downloads official templates | Upstream MIT and third-party notices retained; ask SignPath about signing Godot-based export |
+| Ten portraits (assets/characters/*.png) | roster.json; owner provenance statement | GPL-3.0-only for owner-created Gemini-assisted originals, to extent rights held |
+| Ten HD atlases (assets/characters/animations/*_animations.png) | animations.json, beta_manifest.json, animation README; owner statement | Same GPL grant; processing and hashes documented |
+| Forest Ruins, Golden Bazaar, Neon Rooftop backgrounds | scripts/catalog.gd, tests/check_assets.py; owner statement | Same GPL grant |
+| Cinematic loading art (assets/ui/loading_roster.webp) | release documentation; owner statement | Same GPL grant |
+| Four screenshots (docs/screenshots/) | README gallery | Derived from game; underlying material's rights apply |
+| Other media/fonts/audio, if present | full tracked inventory still required | Not independently verified; no blanket third-party grant |
+| Godot 4.3 export template | official upstream CI template | MIT and third-party notices retained; SignPath export eligibility pending |
 
-Reviewed available asset records, README, roster, animation metadata and manifest; no asset license or author attribution found in the retrieved records. This is a partial audit, not a legal clearance or finding of infringement.
+The authorization is a grant of rights held by the owner, not proof that every asset is copyrightable, that third-party inputs were cleared, or that the entire repository is exclusively GPL. Google does not claim ownership of original generated content under its general Terms of Service (https://policies.google.com/terms?hl=en-US); applicable Gemini product terms and input/reference rights should still be checked. ChatGPT was used for development, not assumed to be the artwork provider. Retain generation records and original editable inputs where available; identify any third-party references and applicable licenses. Files and hashes establish inventory/integrity, not ownership.
 
-For each asset or batch record: exact path, creator/provider, original URL or generation record, reference inputs and their rights, license text/version, attribution requirements, permission to modify and redistribute (including commercial redistribution), and evidence retained. For AI-generated assets record provider, generation date/terms and whether third-party references were supplied; do not claim copyright or exclusive rights without evidence. If the owner holds appropriate rights, ask them to expressly choose an eligible asset license; otherwise obtain permission or replace assets with compatible originals. Confirm SignPath accepts the chosen media license and the Godot-derived executable before asserting all-component eligibility.
-
-Check full tracked inventory with git ls-files, audit networking/telemetry and dependencies, confirm contributors and MFA, and obtain owner approval before updating the readiness flag. Do not submit a misleading eligibility claim. No artwork has been relicensed or changed.
-
-## AI provenance update
-
-The owner previously identified ChatGPT as a development tool. For outputs created through ChatGPT, see the applicable OpenAI Terms of Use (https://openai.com/policies/terms-of-use/), which allocate output rights as between the user and OpenAI to the extent permitted by law. This does not establish third-party rights clearance or copyrightability. Confirm any other AI tools, input/reference rights and the owner's permission to apply an eligible media license. SignPath requires an eligible license covering all components (https://signpath.org/terms); do not assert full eligibility until the remaining conditions are met. Owner directs this preparation to main; published v1.5.0 remains untouched.
-
-## Owner clarification — artwork
-
-The owner states that the artwork was made by the owner with Google Gemini AI. This supersedes any earlier inference that the artwork was generated with ChatGPT. The owner identified ChatGPT for development of the game. Google Terms of Service (https://policies.google.com/terms?hl=en-US, section Content in Google services) state that Google does not claim ownership of original content generated by its services; this does not independently establish copyrightability or the rights to third-party inputs or outputs. Confirm applicable Gemini product terms, any third-party references, and the express license grant for media before claiming whole-project eligibility. No media license has been applied. The owner requests a trusted Windows release via SignPath from main.
+Before asserting SignPath eligibility, review full tracked inventory, corresponding-source availability, dependencies and networking/telemetry; confirm maintainer roles and MFA; ask SignPath about artwork license acceptance, project reputation and Godot-derived executable/installer eligibility. Do not assert approval or sign until provider requirements are met. Published v1.5.0 remains unchanged.
