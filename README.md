@@ -57,3 +57,7 @@ Open `project.godot` with Godot 4.3 or later (Compatibility renderer). Run `pyth
 Only `main` and `develop/v0.1.1-hd-visuals` remain. Main is the stable baseline; development is available for future work. A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
 
 Graphical CI uses software rendering. It cannot certify pixel-perfect artwork or FPS on every GPU. Earlier development history is retained in Git, not required as an active branch; source documentation and development screenshots are excluded from exported builds.
+
+## Licensing and code signing policy
+
+Owner-authored code is GPL-3.0-only; see [licensing scope](LICENSING.md) and [asset rights audit](docs/ASSET_LICENSE_AUDIT.md). Media licensing is not yet cleared. [Code signing policy (proposed)](docs/CODE_SIGNING_POLICY.md) and [SignPath setup](docs/SIGNPATH_SETUP.md). v1.5.0 remains unsigned; no SignPath approval yet.

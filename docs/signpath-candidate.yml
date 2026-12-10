@@ -1,0 +1,111 @@
+# REVIEW TEMPLATE: not installed under .github/workflows; no automatic execution.
+# Before activation: clear asset/privacy/engine eligibility, pin action SHAs and tools,
+# implement version-specific full regression gates, set exact version metadata
+# using Godot resource editing (or reviewed rcedit before signing), and validate
+# the signature + timestamp and PCK package on Windows.
+name: SignPath candidate (non-publishing)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Guard approved configuration and validate assets
+        shell: pwsh
+        env:
+          SIGNPATH_READY: ${{ vars.SIGNPATH_READY }}
+        run: |
+          if ($env:SIGNPATH_READY -ne 'true') { throw 'Signing eligibility not cleared' }
+          if ('${{ github.ref }}' -ne 'refs/heads/main') { throw 'Reviewed main revision required' }
+          python tests/check_assets.py
+          if ($LASTEXITCODE -ne 0) { throw 'Asset validation failed' }
+          $version = [regex]::Match((Get-Content project.godot -Raw), 'config/version="([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+          if (!$version -or $version -eq '1.5.0') { throw 'New release version required' }
+          "GAME_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Install matching Godot 4.3 and templates (review hashes before activation)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.3-stable'
+          $dir = Join-Path $env:RUNNER_TEMP 'godot43'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest "$base/Godot_v4.3-stable_win64.exe.zip" -OutFile "$dir/editor.zip"
+          Expand-Archive "$dir/editor.zip" "$dir/editor"
+          $godot = Get-ChildItem "$dir/editor" -Recurse -Filter '*_console.exe' | Select-Object -First 1
+          if (!$godot) { throw 'Godot console missing' }
+          "GODOT=$($godot.FullName)" >> $env:GITHUB_ENV
+          Invoke-WebRequest "$base/Godot_v4.3-stable_export_templates.tpz" -OutFile "$dir/templates.zip"
+          Expand-Archive "$dir/templates.zip" "$dir/extracted"
+          $dest = Join-Path $env:APPDATA 'Godot/export_templates/4.3.stable'
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item "$dir/extracted/templates/*" $dest -Recurse -Force
+      - name: Import and source smoke
+        shell: pwsh
+        run: |
+          & $env:GODOT --headless --path . --editor --import --log-file "$env:RUNNER_TEMP/import.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
+          & $env:GODOT --headless --path . --fixed-fps 60 --script tests/smoke_test.gd --log-file "$env:RUNNER_TEMP/source-smoke.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke failed' }
+          if (!(Select-String "$env:RUNNER_TEMP/source-smoke.log" -Pattern 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' -Quiet)) { throw 'Missing smoke success' }
+      - name: Export separate PCK and validate required metadata
+        shell: pwsh
+        run: |
+          $preset = Get-Content export_presets.cfg -Raw
+          # The reviewed future preset must enable resource editing and set product
+          # and file version; fail closed until that work is complete.
+          if ($preset -notmatch 'application/modify_resources=true') { throw 'Configure resource editing and version metadata first' }
+          $preset = $preset.Replace('binary_format/embed_pck=true','binary_format/embed_pck=false')
+          Set-Content export_presets.cfg $preset -Encoding utf8
+          New-Item -ItemType Directory -Force unsigned | Out-Null
+          & $env:GODOT --headless --path . --export-release 'Windows Desktop' unsigned/SmashFrnds.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
+          if (!(Test-Path unsigned/SmashFrnds.pck)) { throw 'PCK missing' }
+          $v = (Get-Item unsigned/SmashFrnds.exe).VersionInfo
+          if ($v.ProductName -ne 'SmashFrnds' -or $v.ProductVersion -ne "$env:GAME_VERSION.0" -or $v.FileVersion -ne "$env:GAME_VERSION.0") { throw 'Incorrect product metadata' }
+          $log = Join-Path $env:RUNNER_TEMP 'unsigned-smoke.log'
+          $p = Start-Process (Resolve-Path unsigned/SmashFrnds.exe).Path -ArgumentList @('--headless','--fixed-fps','60','--log-file',('"' + $log + '"'),'--','--smashfrnds-smoke') -PassThru
+          if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw 'Unsigned export timed out' }
+          if ($p.ExitCode -ne 0 -or !(Select-String $log -Pattern 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' -Quiet)) { throw 'Unsigned export failed' }
+      - uses: actions/upload-artifact@v4
+        id: unsigned
+        with:
+          name: unsigned-exe
+          path: unsigned/SmashFrnds.exe
+          if-no-files-found: error
+      # This is a preparation template: deliberately prevent submission until
+      # full exact-SHA release gates and reviewed metadata tooling are implemented.
+      - name: Stop before live signing
+        run: exit 1
+      - name: Submit trusted artifact for manual approval
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - name: Verify signed export before any packaging
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path signed/SmashFrnds.exe).Path
+          $sig = Get-AuthenticodeSignature $exe
+          if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate) { throw 'Invalid or untimestamped signature' }
+          # Check approved signer certificate and full metadata in final workflow.
+          Copy-Item unsigned/SmashFrnds.pck signed/SmashFrnds.pck
+          $log = Join-Path $env:RUNNER_TEMP 'signed-smoke.log'
+          $p = Start-Process $exe -ArgumentList @('--headless','--fixed-fps','60','--log-file',('"' + $log + '"'),'--','--smashfrnds-smoke') -PassThru
+          if (!$p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw 'Signed export timed out' }
+          if ($p.ExitCode -ne 0 -or !(Select-String $log -Pattern 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' -Quiet)) { throw 'Signed export failed' }
+          Get-FileHash signed/SmashFrnds.exe,signed/SmashFrnds.pck -Algorithm SHA256
+      # No publish step. Future release workflow must package matching notices,
+      # source links and final hashes, and require explicit owner approval.
