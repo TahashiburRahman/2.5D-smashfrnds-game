@@ -1,0 +1,189 @@
+name: iOS Simulator preview (unsigned)
+on:
+  push:
+    branches: [qa/v3-ios-simulator]
+
+permissions:
+  contents: read
+concurrency:
+  group: ios-simulator-preview
+  cancel-in-progress: false
+
+jobs:
+  unsigned-simulator:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      EXPECTED_SHA: f02b2a9c2f707481105fe1dd5561342034ade60e
+      QA_BUNDLE: io.github.tahashiburrahman.smashfrnds.iossimulator
+    steps:
+      - name: Check immutable source reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Supply a full lowercase Git SHA.' >&2; exit 2; }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: f02b2a9c2f707481105fe1dd5561342034ade60e
+          persist-credentials: false
+
+      - name: Preflight native arm64 Xcode simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          mkdir -p "$RUNNER_TEMP/ios-evidence"
+          {
+            printf 'Source: %s\n' "$EXPECTED_SHA"
+            uname -m
+            xcodebuild -version
+            xcrun --sdk iphonesimulator --show-sdk-path
+            xcrun simctl list runtimes available
+          } 2>&1 | tee "$RUNNER_TEMP/ios-evidence/toolchain.log"
+          [[ "$(uname -m)" == arm64 ]] || { echo 'Expected the standard macos-15 ARM runner.' >&2; exit 2; }
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/ios-evidence/devices.json"
+          udid="$(python3 - "$RUNNER_TEMP/ios-evidence/devices.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          for runtime, devices in sorted(data["devices"].items(), reverse=True):
+              if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
+                  continue
+              for dev in devices:
+                  if dev.get("isAvailable") and dev.get("name", "").startswith("iPhone "):
+                      print(dev["udid"])
+                      sys.exit(0)
+          sys.exit("No available iPhone simulator device/runtime on this runner")
+          PY
+          )"
+          printf 'QA_SIMULATOR=%s\n' "$udid" >> "$GITHUB_ENV"
+
+      - name: Install official Godot 4.3 iOS template
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/ios-tools"
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$tools" "$dest"
+          base='https://github.com/godotengine/godot-builds/releases/download/4.3-stable'
+          curl -fL --retry 3 "$base/Godot_v4.3-stable_macos.universal.zip" -o "$tools/editor.zip"
+          curl -fL --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$tools/templates.tpz"
+          ditto -x -k "$tools/editor.zip" "$tools/editor"
+          unzip -q -j "$tools/templates.tpz" templates/ios.zip -d "$dest"
+          godot="$tools/editor/Godot.app/Contents/MacOS/Godot"
+          "$godot" --version | tee -a "$RUNNER_TEMP/ios-evidence/toolchain.log"
+          "$godot" --version | grep -E '^4\.3\.stable\.official\.'
+          test -s "$dest/ios.zip"
+          printf 'GODOT=%s\n' "$godot" >> "$GITHUB_ENV"
+
+      - name: Export temporary unsigned Xcode project
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/ios-evidence"
+          export_dir="$RUNNER_TEMP/ios-xcode"
+          mkdir -p "$export_dir"
+          cp export_presets.cfg "$RUNNER_TEMP/export_presets.original"
+          trap 'cp "$RUNNER_TEMP/export_presets.original" export_presets.cfg' EXIT
+          # A placeholder satisfies the Godot project exporter only. Xcode signing stays disabled.
+          cat > export_presets.cfg <<PRESET
+          [preset.0]
+          name="iOS Simulator QA"
+          platform="iOS"
+          runnable=false
+          dedicated_server=false
+          custom_features="lan_preview"
+          export_filter="all_resources"
+          include_filter="assets/characters/roster.json,assets/characters/animations/animations.json,assets/characters/combat_profiles.json"
+          exclude_filter="tests/*,tests/**,docs/*,docs/**,.agents/*,.github/*,assets/characters/animations/beta_manifest.json,builds/*,builds/**,licenses/*,licenses/**"
+          export_path=""
+          script_export_mode=2
+
+          [preset.0.options]
+          application/app_store_team_id="AAAAAAAAAA"
+          application/bundle_identifier="$QA_BUNDLE"
+          application/export_project_only=true
+          application/generate_simulator_library_if_missing=true
+          application/additional_plist_content="<key>NSLocalNetworkUsageDescription</key><string>SmashFrnds uses your local network for one-on-one matches with a friend on the same Wi-Fi.</string>"
+          PRESET
+          "$GODOT" --headless --path . --editor --import --log-file "$evidence/godot-import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$evidence/godot-import.log"; then exit 1; fi
+          "$GODOT" --headless --path . --export-debug 'iOS Simulator QA' "$export_dir/SmashFrndsIOS.ipa" \
+            --log-file "$evidence/godot-project-export.log"
+          test -d "$export_dir/SmashFrndsIOS.xcodeproj" || {
+            echo 'Godot 4.3 did not generate the project; check its iOS export/template log.' >&2; exit 1;
+          }
+          test ! -e "$export_dir/SmashFrndsIOS.ipa"
+          xcodebuild -list -project "$export_dir/SmashFrndsIOS.xcodeproj" | tee "$evidence/xcode-project.log"
+          if ! find "$export_dir" -name 'ios-arm64_x86_64-simulator' -print -quit | grep -q .; then
+            echo 'No simulator framework directory generated. The Xcode link log will identify any slice mismatch.' >&2
+          fi
+
+      - name: Link unsigned arm64 simulator app
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/ios-evidence"
+          project="$RUNNER_TEMP/ios-xcode/SmashFrndsIOS.xcodeproj"
+          output="$RUNNER_TEMP/ios-derived"
+          xcodebuild -project "$project" -scheme SmashFrndsIOS -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$output" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES EXCLUDED_ARCHS= \
+            build 2>&1 | tee "$evidence/xcode-build.log" || {
+            echo 'Unsigned simulator build failed; inspect the Xcode SDK/link errors, including Godot simulator slice.' >&2
+            exit 1
+          }
+          app="$output/Build/Products/Debug-iphonesimulator/SmashFrndsIOS.app"
+          test -d "$app"
+          plist="$app/Info.plist"
+          plutil -lint "$plist"
+          metadata=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$plist")
+          [[ "$metadata" == iPhoneSimulator ]]
+          actual_bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")
+          [[ "$actual_bundle" == "$QA_BUNDLE" ]]
+          /usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' "$plist" | tee "$evidence/lan-privacy.log"
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
+          xcrun lipo "$app/$binary" -verify_arch arm64
+          xcrun vtool -show-build "$app/$binary" | tee "$evidence/macho-platform.log"
+          grep -Ei 'platform (IOSSIMULATOR|IOS SIMULATOR)' "$evidence/macho-platform.log"
+          printf 'QA_SIM_APP=%s\n' "$app" >> "$GITHUB_ENV"
+
+      - name: Install, launch, and capture simulator evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/ios-evidence"
+          # Even a failed/aborted smoke may have started this disposable device.
+          trap 'xcrun simctl terminate "$QA_SIMULATOR" "$QA_BUNDLE" >/dev/null 2>&1 || true; xcrun simctl shutdown "$QA_SIMULATOR" >/dev/null 2>&1 || true' EXIT
+          xcrun simctl boot "$QA_SIMULATOR" 2>&1 | tee "$evidence/simulator-boot.log" || {
+            # Already-booted devices are acceptable, not failed boots.
+            xcrun simctl list devices booted | grep -F "$QA_SIMULATOR"
+          }
+          xcrun simctl bootstatus "$QA_SIMULATOR" -b 2>&1 | tee -a "$evidence/simulator-boot.log"
+          xcrun simctl install "$QA_SIMULATOR" "$QA_SIM_APP"
+          xcrun simctl launch --terminate-running-process --stdout="$evidence/ios-game.stdout.log" \
+            --stderr="$evidence/ios-game.stderr.log" "$QA_SIMULATOR" "$QA_BUNDLE" \
+            | tee "$evidence/simulator-launch.log"
+          pid="$(awk -F ': ' '$2 ~ /^[0-9]+$/ {print $2}' "$evidence/simulator-launch.log" | tail -n 1)"
+          [[ "$pid" =~ ^[0-9]+$ ]] || { echo 'Simulator process ID missing.' >&2; exit 1; }
+          sleep 12
+          (kill -0 "$pid" 2>/dev/null) || { echo 'Simulator app exited before capture.' >&2; exit 1; }
+          xcrun simctl io "$QA_SIMULATOR" screenshot "$evidence/ios-simulator.png"
+          test -s "$evidence/ios-simulator.png"
+          sips -g pixelWidth -g pixelHeight "$evidence/ios-simulator.png" | tee "$evidence/screenshot-size.log"
+          if grep -E 'SCRIPT ERROR|Parse Error' "$evidence"/ios-game.*.log; then exit 1; fi
+          echo 'SMASHFRNDS_IOS_SIMULATOR_RESULT unsigned=pass install=pass launch=pass process_alive=pass capture=pass' \
+            | tee "$evidence/RESULT.txt"
+          echo 'Inspect screenshot for UI; no gameplay, Local Network permission, hardware, or IPA verification.' \
+            | tee -a "$evidence/RESULT.txt"
+
+      - name: Save logs and screenshot only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmashFrnds-iOS-Simulator-Evidence
+          path: ${{ runner.temp }}/ios-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+
