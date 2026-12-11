@@ -1,4 +1,4 @@
-name: SmashFrnds V4.0.7 — verify and publish
+# GitHub-only media are excluded from Godot's project import.\nname: SmashFrnds V4.0.7 — verify and publish
 on:
   push:
     branches: [main]
