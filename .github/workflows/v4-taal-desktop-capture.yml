@@ -1,0 +1,158 @@
+name: V4 native desktop screenshots
+on:
+  push:
+    branches: [qa/v4-taal-desktop-capture]
+    paths: ['.github/workflows/v4-taal-desktop-capture.yml']
+permissions:
+  contents: read
+concurrency:
+  group: smashfrnds-v4-taal-desktop-capture
+  cancel-in-progress: true
+env:
+  GAME_SHA: 16ff63688bfa18a68b37d044f0945383c22ca135
+  GAME_TREE: fbc94dab94e7dc7427a75883756d9cbe80545d3b
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2022, platform: Windows }
+          - { runner: macos-15, platform: macOS }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      CAPTURE_PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.GAME_SHA }}
+          persist-credentials: false
+
+      - name: Confirm exact source and prepare capture probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GAME_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$GAME_TREE"
+          mkdir -p "$RUNNER_TEMP/capture"
+          printf '%s %s\n' "$GAME_SHA" "$GAME_TREE" > "$RUNNER_TEMP/capture/source.txt"
+          cat > native_capture_ci.gd <<'GD'
+          extends SceneTree
+
+          func _initialize() -> void:
+            call_deferred("run")
+
+          func capture(file: String) -> bool:
+            await RenderingServer.frame_post_draw
+            var image := root.get_texture().get_image()
+            if image == null or image.is_empty() or image.get_width()<1000 or image.get_height()<600:
+              return false
+            var distinct := {}
+            for y in range(0,image.get_height(),19):
+              for x in range(0,image.get_width(),19):
+                distinct[image.get_pixel(x,y).to_rgba32()] = true
+            if distinct.size()<128:
+              return false
+            var path := OS.get_environment("RUNNER_TEMP").replace("\\","/")+"/capture/"+OS.get_name()+"-"+file+".png"
+            if image.save_png(path)!=OK:
+              return false
+            print("NATIVE_CAPTURE ",file," ",image.get_size()," colors=",distinct.size()," OS=",OS.get_name()," DisplayServer=",DisplayServer.get_name())
+            return true
+
+          func run() -> void:
+            if OS.get_name()!=OS.get_environment("CAPTURE_PLATFORM") or DisplayServer.get_name().to_lower()=="headless":
+              push_error("Incorrect native renderer: "+OS.get_name()+"/"+DisplayServer.get_name())
+              quit(2)
+              return
+            root.size = Vector2i(1280,720)
+            change_scene_to_file("res://scenes/main.tscn")
+            for i in range(12):
+              await process_frame
+            var game = current_scene
+            if not is_instance_valid(game) or game.catalog.roster.size()!=10 or not is_instance_valid(game.menu):
+              quit(3)
+              return
+            var entry := game.menu.find_child("TaalLabEntry",true,false) as Button
+            if entry==null or not entry.visible or not await capture("standard-v4-picker"):
+              quit(4)
+              return
+            entry.pressed.emit()
+            for i in range(12):
+              await process_frame
+            game = current_scene
+            if not is_instance_valid(game) or game.catalog.roster.size()!=11 or game.pick1.selected!=10 or game.lan!=null:
+              quit(5)
+              return
+            if not await capture("taal-v4-offline-picker"):
+              quit(6)
+              return
+            game.start_match()
+            for i in range(25):
+              await physics_frame
+            if not game.running or game.fighters.size()!=2 or game.fighters[0].fighter_id!="taal" or not game.taal_hud.has(0):
+              quit(7)
+              return
+            if not await capture("taal-v4-offline-match"):
+              quit(8)
+              return
+            print("NATIVE_CAPTURE_RESULT screenshots=3 failures=0")
+            quit(0)
+          GD
+
+      - name: Install Windows Godot 4.3 and import project
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.3-stable'
+          $dir = Join-Path $env:RUNNER_TEMP 'godot43'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest "$base/Godot_v4.3-stable_win64.exe.zip" -OutFile "$dir/editor.zip"
+          Expand-Archive "$dir/editor.zip" -DestinationPath "$dir/editor" -Force
+          $godot = Get-ChildItem "$dir/editor" -Recurse -Filter '*_console.exe' | Select-Object -First 1
+          if (-not $godot) { throw 'Godot Windows executable missing' }
+          "GODOT=$($godot.FullName)" >> $env:GITHUB_ENV
+          & $godot.FullName --headless --path . --editor --import --log-file "$env:RUNNER_TEMP/capture/import.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Godot import failed' }
+
+      - name: Install macOS Godot 4.3 and import project
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          dir="$RUNNER_TEMP/godot43"
+          mkdir -p "$dir"
+          curl --fail --location --retry 3 "$base/Godot_v4.3-stable_macos.universal.zip" -o "$dir/editor.zip"
+          ditto -x -k "$dir/editor.zip" "$dir/editor"
+          godot="$dir/editor/Godot.app/Contents/MacOS/Godot"
+          test -x "$godot"
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+          "$godot" --headless --path . --editor --import --log-file "$RUNNER_TEMP/capture/import.log"
+
+      - name: Render actual game with Windows display server
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = "$env:RUNNER_TEMP/capture/render.log"
+          & $env:GODOT --display-driver windows --rendering-method gl_compatibility --audio-driver Dummy --path . --resolution 1280x720 --script res://native_capture_ci.gd --log-file $log -- --smashfrnds-lan-preview --smashfrnds-fighter-dialogue
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows render failed' }
+          if (-not (Select-String -Path $log -SimpleMatch 'NATIVE_CAPTURE_RESULT screenshots=3 failures=0' -Quiet)) { throw 'No verified native captures' }
+
+      - name: Render actual game with macOS display server
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/capture/render.log"
+          "$GODOT" --display-driver macos --rendering-method gl_compatibility --audio-driver Dummy --path . --resolution 1280x720 --script res://native_capture_ci.gd --log-file "$log" -- --smashfrnds-lan-preview --smashfrnds-fighter-dialogue
+          grep -Fx 'NATIVE_CAPTURE_RESULT screenshots=3 failures=0' "$log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V4-native-render-${{ matrix.platform }}
+          path: ${{ runner.temp }}/capture/
+          retention-days: 2
+          if-no-files-found: error
