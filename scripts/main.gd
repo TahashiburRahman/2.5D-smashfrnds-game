@@ -21,7 +21,7 @@ const ACCENT := Color("dfb975")
 const INK := Color("10171f")
 const PAPER := Color("f3eee4")
 const MUTED := Color("aab7bf")
-const LOADING_ART := "res://assets/ui/loading_roster.webp"
+const LOADING_ART := "res://assets/ui/loading_roster_11.png"
 var loading_screen: Control
 var match_loading := false
 var loading_portraits := 0
@@ -33,20 +33,24 @@ var catalog = Catalog.new()
 var stage_root: Node2D
 var projectile_platforms: Array = []
 var ui: CanvasLayer
-# Fit authored panels to the iOS safe area; keep gameplay touch targets full-size.
-var ios_ui: CanvasLayer
-var ios_safe_rect := Rect2()
-var ios_inset_poll := 0.0
-var ios_loading_cover: ColorRect
+# Fit authored phone panels inside the safe area; gameplay controls use the full safe area.
+var mobile_ui: CanvasLayer
+var mobile_safe_rect := Rect2()
+var mobile_inset_poll := 0.0
+var mobile_loading_cover: ColorRect
 var menu: Control
+var guided_setup := false
+var reflow_picker: Callable
 var hud: Control
 var mobile_controls: MobileControls
 var mobile_pause: Button
 var mobile_backdrop: TextureRect
+const ArenaEdgeFill = preload("res://shaders/arena_edge_fill.gdshader")
 var mobile_size_button: Button
 var mobile_opacity_button: Button
 var mobile_hand_button: Button
 var mobile_edit_overlay: Control
+var mobile_settings_from_menu := false
 var mobile_positions: Dictionary = {}
 var mobile_button_styles: Dictionary = {}
 var mobile_edit_hint: Label
@@ -108,11 +112,8 @@ func make_fighter(_data: Dictionary) -> Fighter:
 func roster_portrait(data: Dictionary) -> Texture2D:
 	return load(Catalog.ROOT+str(data["sprite"])) as Texture2D
 
-func show_taal_lab_button(shell: Control) -> void:
-	var button := button_at(shell,"TAAL LAB · OFFLINE",Rect2(410,22,250,52),func():
-		get_tree().change_scene_to_file("res://extras/taal/offline_roster.tscn"))
-	button.name = &"TaalLabEntry"
-	button.tooltip_text = "Play the experimental eleventh fighter. Wi-Fi modes remain in the standard roster."
+func show_taal_lab_button(_shell: Control) -> void:
+	pass
 
 func _ready() -> void:
 	if enable_optional_modes() and "--smashfrnds-arcade-night" in OS.get_cmdline_user_args() and not OS.has_feature("mobile"):
@@ -124,10 +125,10 @@ func _ready() -> void:
 	load_graphics_settings()
 	ui = CanvasLayer.new()
 	add_child(ui)
-	if runtime_platform() == "iOS":
-		ios_ui = CanvasLayer.new()
-		ios_ui.layer = ui.layer + 1
-		add_child(ios_ui)
+	if uses_touch_ui():
+		mobile_ui = CanvasLayer.new()
+		mobile_ui.layer = ui.layer + 1
+		add_child(mobile_ui)
 	if dialogue_preview_enabled():
 		fighter_dialogue = FighterDialogue.new()
 		add_child(fighter_dialogue)
@@ -141,8 +142,11 @@ func _ready() -> void:
 		mobile_backdrop = TextureRect.new()
 		mobile_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mobile_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		mobile_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		mobile_backdrop.modulate = Color(0.32,0.36,0.44)
+		mobile_backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+		mobile_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var fill := ShaderMaterial.new()
+		fill.shader = ArenaEdgeFill
+		mobile_backdrop.material = fill
 		backdrop_layer.add_child(mobile_backdrop)
 		mobile_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		load_mobile_settings()
@@ -156,14 +160,19 @@ func _ready() -> void:
 	presentation_layer().add_child(fps_label)
 	fps_label.hide()
 	if catalog.initialize():
-		arena_pool = catalog.maps_for_offline_lab(requests_arena_lab() and lan == null and arcade == null)
+		arena_pool = catalog.maps_for_offline_lab(requests_arena_lab())
 		if "--smashfrnds-menu-music" in OS.get_cmdline_user_args():
 			setup_menu_music()
 		if is_instance_valid(fighter_dialogue):
 			fighter_dialogue.lines = FighterDialogue.lines_from_roster(catalog.roster)
-		show_menu()
-		if OS.has_feature("android"):
-			print("SMASHFRNDS_ANDROID_MENU_READY")
+		if get_tree().has_meta(&"smashfrnds_open_setup"):
+			get_tree().remove_meta(&"smashfrnds_open_setup")
+			guided_setup = true
+			show_match_setup()
+		else:
+			show_menu()
+			if OS.has_feature("android"):
+				print("SMASHFRNDS_ANDROID_MENU_READY")
 		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
 			call_deferred("run_export_probe")
 	else:
@@ -217,9 +226,9 @@ func uses_touch_ui() -> bool:
 	return MobilePlatform.uses_touch_ui(runtime_platform())
 
 func presentation_layer() -> CanvasLayer:
-	return ios_ui if is_instance_valid(ios_ui) else ui
+	return mobile_ui if is_instance_valid(mobile_ui) else ui
 
-func ios_safe_area(view_size: Vector2) -> Rect2:
+func mobile_safe_area(view_size: Vector2) -> Rect2:
 	return MobilePlatform.safe_area_in_viewport(view_size,
 		DisplayServer.screen_get_size(), DisplayServer.get_display_safe_area())
 
@@ -230,16 +239,20 @@ func update_mobile_layout() -> void:
 	var offset := (visible_size-VIEW)*0.5
 	get_viewport().canvas_transform = Transform2D(0.0,offset)
 	ui.offset = offset
+	if is_instance_valid(mobile_backdrop):
+		(mobile_backdrop.material as ShaderMaterial).set_shader_parameter("art_fraction",VIEW/visible_size.max(VIEW))
 	var safe_area := Rect2(Vector2.ZERO,visible_size)
-	if is_instance_valid(ios_ui):
-		safe_area = ios_safe_area(visible_size)
-		ios_safe_rect = safe_area
+	if is_instance_valid(mobile_ui):
+		safe_area = mobile_safe_area(visible_size)
+		mobile_safe_rect = safe_area
 		var fit := MobilePlatform.fit_ui_rect(VIEW,safe_area)
-		ios_ui.scale = fit.size / VIEW
-		ios_ui.offset = fit.position
-		if is_instance_valid(ios_loading_cover):
-			ios_loading_cover.position = -offset
-			ios_loading_cover.size = visible_size
+		mobile_ui.scale = fit.size / VIEW
+		mobile_ui.offset = fit.position
+		if reflow_picker.is_valid():
+			reflow_picker.call(safe_area.size.x/maxf(mobile_ui.scale.x,0.001))
+		if is_instance_valid(mobile_loading_cover):
+			mobile_loading_cover.position = -offset
+			mobile_loading_cover.size = visible_size
 	if is_instance_valid(mobile_controls):
 		var positions := mobile_controls.custom_positions if mobile_controls.editing else mobile_positions
 		var styles := mobile_controls.button_styles if mobile_controls.editing else mobile_button_styles
@@ -287,8 +300,46 @@ func update_mobile_setting_labels() -> void:
 	if is_instance_valid(mobile_hand_button):
 		mobile_hand_button.text = "LAYOUT: "+("LEFT-HANDED" if mobile_mirrored else "RIGHT-HANDED")
 
+func show_menu_touch_settings() -> void:
+	if not uses_touch_ui() or not is_instance_valid(menu) or is_instance_valid(overlay):
+		return
+	mobile_settings_from_menu = true
+	menu.hide()
+	mobile_controls = MobileControls.new()
+	mobile_controls.preserve_ios_default_spacing = runtime_platform() == "iOS"
+	ui.add_child(mobile_controls)
+	update_mobile_layout()
+	overlay = screen()
+	var p := panel(overlay,Rect2(337,125,606,470),Color("0c1722"))
+	text_at(p,"TOUCH CONTROLS",Vector2(34,27),33)
+	muted_at(p,"Set your defaults or tune every button.",Vector2(36,77),20)
+	mobile_size_button = button_at(p,"",Rect2(34,120,538,52),change_mobile_setting.bind("size"))
+	mobile_opacity_button = button_at(p,"",Rect2(34,180,538,52),change_mobile_setting.bind("opacity"))
+	mobile_hand_button = button_at(p,"",Rect2(34,240,538,52),change_mobile_setting.bind("hand"))
+	var edit := button_at(p,"EDIT TOUCH LAYOUT",Rect2(34,306,538,64),begin_mobile_layout_edit)
+	edit.name = &"MenuEditTouchLayout"
+	style_button(edit,true)
+	var done := button_at(p,"BACK",Rect2(34,382,538,56),close_menu_touch_settings)
+	done.name = &"CloseMenuTouchSettings"
+	update_mobile_setting_labels()
+
+func close_menu_touch_settings() -> void:
+	if not mobile_settings_from_menu:
+		return
+	if is_instance_valid(mobile_edit_overlay):
+		finish_mobile_layout_edit()
+	mobile_settings_from_menu = false
+	overlay.hide()
+	overlay.queue_free()
+	overlay = null
+	mobile_controls.set_active(false)
+	mobile_controls.queue_free()
+	mobile_controls = null
+	menu.show()
+	menu.find_child("MenuTouchSettings",true,false).grab_focus()
+
 func begin_mobile_layout_edit() -> void:
-	if not paused or not is_instance_valid(mobile_controls) or is_instance_valid(mobile_edit_overlay):
+	if (not paused and not mobile_settings_from_menu) or not is_instance_valid(mobile_controls) or is_instance_valid(mobile_edit_overlay):
 		return
 	overlay.hide()
 	mobile_controls.set_editing(true)
@@ -372,7 +423,7 @@ func screen() -> Control:
 	var node := Control.new()
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	presentation_layer().add_child(node)
-	if is_instance_valid(ios_ui):
+	if is_instance_valid(mobile_ui):
 		node.size = VIEW
 	else:
 		node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -432,13 +483,14 @@ func style_button(node: Button,primary: bool = false) -> void:
 	node.add_theme_color_override("font_pressed_color",INK if primary else PAPER)
 	node.add_theme_color_override("font_focus_color",INK if primary else PAPER)
 
-func rule(parent: Control,rect: Rect2,tint: Color) -> void:
+func rule(parent: Control,rect: Rect2,tint: Color) -> ColorRect:
 	var line := ColorRect.new()
 	line.position = rect.position
 	line.size = rect.size
 	line.color = tint
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(line)
+	return line
 
 func muted_at(parent: Control,value: String,point: Vector2,size: int = 15) -> Label:
 	var label := text_at(parent,value,point,size)
@@ -488,12 +540,12 @@ func clear_match() -> void:
 	if is_instance_valid(mobile_controls):
 		mobile_controls.set_editing(false)
 		mobile_controls.set_active(false)
-		if is_instance_valid(ios_ui):
+		if is_instance_valid(mobile_ui):
 			mobile_controls.queue_free()
-	if is_instance_valid(ios_loading_cover):
-		ios_loading_cover.hide()
-		ios_loading_cover.queue_free()
-		ios_loading_cover = null
+	if is_instance_valid(mobile_loading_cover):
+		mobile_loading_cover.hide()
+		mobile_loading_cover.queue_free()
+		mobile_loading_cover = null
 	mobile_controls = null
 	mobile_pause = null
 	get_tree().paused = false
@@ -512,7 +564,9 @@ func clear_match() -> void:
 	hud = null
 	overlay = null
 	menu = null
+	reflow_picker = Callable()
 	mobile_edit_overlay = null
+	mobile_settings_from_menu = false
 	loading_screen = null
 	match_loading = false
 	quality_option = null
@@ -527,6 +581,61 @@ func clear_match() -> void:
 	guide_left = null
 	guide_right = null
 
+func show_match_setup() -> void:
+	clear_match()
+	menu = screen()
+	menu.name = &"ModeMapSetup"
+	if is_instance_valid(mobile_backdrop):
+		mobile_backdrop.texture = load(Catalog.MAP_ROOT+"sunset_neon_rooftop_arena.png")
+		var backdrop_fill := mobile_backdrop.material as ShaderMaterial
+		backdrop_fill.set_shader_parameter("is_menu",true)
+	else:
+		rule(menu,Rect2(Vector2.ZERO,VIEW),Color("101923"))
+	var card := panel(menu,Rect2(84,74,1112,572),Color("111b25"))
+	if uses_touch_ui():
+		var setup_controls := button_at(card,"CONTROLS",Rect2(762,26,152,64),show_menu_touch_settings)
+		setup_controls.name = &"MenuTouchSettings"
+	if runtime_platform() != "iOS":
+		var setup_exit := button_at(card,"×  Exit",Rect2(938,26,138,64),func(): get_tree().quit())
+		setup_exit.name = &"ExitApp"
+	var title := text_at(card,"MATCH SETUP",Vector2(34,24),42)
+	title.add_theme_color_override("font_color",ACCENT)
+	muted_at(card,"01  /  MODE & ARENA",Vector2(36,84),19)
+	rule(card,Rect2(36,126,1040,1),Color("4b605f"))
+	var thumb := texture_at(card,Rect2(514,154,562,314))
+	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var selected_stage := text_at(card,"",Vector2(522,482),26)
+	muted_at(card,"Game mode",Vector2(36,153),20)
+	var modes: Array = ["Player vs CPU"] if uses_touch_ui() else ["Player vs CPU","Local 1 vs 1"]
+	var setup_mode := option_at(card,Rect2(36,184,432,66),modes,selection[0])
+	setup_mode.name = &"SetupMode"
+	setup_mode.add_theme_font_size_override("font_size",24)
+	muted_at(card,"Arena",Vector2(36,276),20)
+	var maps: Array = []
+	for stage in arena_pool:
+		maps.append(stage["name"])
+	var setup_map := option_at(card,Rect2(36,306,432,66),maps,selection[3])
+	setup_map.name = &"SetupArena"
+	setup_map.add_theme_font_size_override("font_size",24)
+	var preview := func(index: int):
+		var path := Catalog.map_texture_path(arena_pool[index])
+		thumb.texture = load(path) as Texture2D
+		selected_stage.text = maps[index]
+	setup_map.item_selected.connect(preview)
+	preview.call(setup_map.selected)
+	muted_at(card,"Next: Choose your fighters",Vector2(36,398),20)
+	var ready := button_at(card,"READY  ›",Rect2(36,458,432,76),func():
+		selection[0] = setup_mode.selected
+		selection[3] = setup_map.selected
+		show_menu()
+		if OS.has_feature("android"):
+			print("SMASHFRNDS_ANDROID_MENU_READY"))
+	ready.name = &"SetupReady"
+	ready.add_theme_font_size_override("font_size",26)
+	style_button(ready,true)
+	if not uses_touch_ui():
+		setup_mode.grab_focus()
+
 func show_menu() -> void:
 	if arcade:
 		arcade.exit_to_main()
@@ -534,30 +643,45 @@ func show_menu() -> void:
 		lan.clear_connection()
 	clear_match()
 	menu = screen()
-	var bg := texture_at(menu,Rect2(Vector2.ZERO,VIEW),load(Catalog.MAP_ROOT+"sunset_neon_rooftop_arena.png"))
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	# The stage belongs in the central preview only. A quiet backdrop lets the art read.
+	var fill: ShaderMaterial
 	if is_instance_valid(mobile_backdrop):
-		mobile_backdrop.texture = bg.texture
-	bg.modulate = Color(0.47,0.44,0.41)
-	rule(menu,Rect2(0,0,1280,720),Color(0.02,0.04,0.06,0.37))
+		fill = mobile_backdrop.material as ShaderMaterial
+		# A TextureRect needs a texture even though the menu branch doesn't sample it.
+		mobile_backdrop.texture = load(Catalog.MAP_ROOT+"sunset_neon_rooftop_arena.png")
+	else:
+		var bg := ColorRect.new()
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu.add_child(bg)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fill = ShaderMaterial.new()
+		fill.shader = ArenaEdgeFill
+		bg.material = fill
+	fill.set_shader_parameter("is_menu",true)
 	var shell := panel(menu,Rect2(30,24,1220,672),Color(0.038,0.048,0.052,0.95))
+	shell.name = &"PickerShell"
 	text_at(shell,"SMASHFRNDS",Vector2(24,8),41)
 	muted_at(shell,"Choose your fighters",Vector2(27,57),19)
-	var version := muted_at(shell,"V4",Vector2(946,52),16)
-	version.size.x = 250
+	var show_exit := runtime_platform() != "iOS"
+	if uses_touch_ui():
+		var controls := button_at(shell,"CONTROLS",Rect2(782,18,152,64),show_menu_touch_settings)
+		controls.name = &"MenuTouchSettings"
+		controls.tooltip_text = "Set up and test your touch controls before playing"
+	var version := muted_at(shell,"V4",Vector2(946,55),16)
+	version.size.x = 250 if not show_exit else 102
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rule(shell,Rect2(24,91,1172,1),Color("494e4c"))
+	var header_line := rule(shell,Rect2(24,91,1172,1),Color("494e4c"))
 
 	var poster := panel(shell,Rect2(24,105,865,376),Color("202a2a"))
 	poster.clip_contents = true
 	stage_preview = texture_at(poster,Rect2(0,0,865,376))
 	stage_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	rule(poster,Rect2(0,0,865,376),Color(0.025,0.044,0.053,0.55))
-	rule(poster,Rect2(0,222,865,56),Color(0.035,0.046,0.047,0.88))
+	var preview_scrim := rule(poster,Rect2(0,0,865,376),Color(0.025,0.044,0.053,0.29))
+	var names_backing := rule(poster,Rect2(0,222,865,56),Color(0.035,0.046,0.047,0.91))
 	var p1_color := Color("a1d6d1")
 	var p2_color := Color("edb09e")
 	rule(poster,Rect2(24,223,48,2),p1_color)
-	rule(poster,Rect2(793,223,48,2),p2_color)
+	var p2_rule := rule(poster,Rect2(793,223,48,2),p2_color)
 	portrait1 = texture_at(poster,Rect2(36,4,333,222))
 	portrait2 = texture_at(poster,Rect2(499,4,326,222))
 	# The two menu portraits should face one another; roster and combat stay unchanged.
@@ -620,6 +744,17 @@ func show_menu() -> void:
 	for stage in arena_pool:
 		map_names.append(stage["name"])
 	pickmap = option_at(setup,Rect2(18,176,252,56),map_names,selection[3])
+	if guided_setup:
+		mode.hide()
+		pickmap.hide()
+		if not uses_touch_ui():
+			text_at(setup,mode.get_item_text(mode.selected),Vector2(18,88),22)
+		text_at(setup,pickmap.get_item_text(pickmap.selected),Vector2(18,181),18)
+		var change := button_at(setup,"CHANGE MODE / ARENA",Rect2(18,203,252,40),func():
+			selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
+			show_match_setup())
+		change.name = &"ChangeMatchSetup"
+		change.add_theme_font_size_override("font_size",15)
 
 	var details := Control.new()
 	details.name = &"MatchOptionsDetails"
@@ -637,19 +772,17 @@ func show_menu() -> void:
 	quality_option.item_selected.connect(set_graphics_quality)
 	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
 	details.hide()
-	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,244,252,48),func(): details.visible = not details.visible)
+	var settings_toggle := button_at(setup,"+  Difficulty & graphics",Rect2(18,244,252,48),func(): details.visible = not details.visible)
 	settings_toggle.name = &"MatchOptionsToggle"
 	details.visibility_changed.connect(func():
-		settings_toggle.text = "−  Match options" if details.visible else "+  Match options")
+		settings_toggle.text = "−  Difficulty & graphics" if details.visible else "+  Difficulty & graphics")
 	pick1.item_selected.connect(refresh_previews)
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
 	refresh_previews(0)
-	var compact_roster := uses_touch_ui() and get_window().size.y <= 420
-	# iPhone Retina pixel heights can exceed the old short-window threshold.
-	if is_instance_valid(ios_ui) and Vector2(get_window().size).aspect() >= 1.7:
-		compact_roster = true
-	var fight := button_at(shell,"FIGHT",Rect2(908,540,288,96) if compact_roster else Rect2(908,551,288,63),start_selected)
+	# Device pixel counts aren't a proxy for touch target size on high-DPI phones.
+	var compact_roster := uses_touch_ui() and (get_window().size.y <= 420 or Vector2(get_window().size).aspect() >= 1.7)
+	var fight := button_at(shell,"START MATCH" if guided_setup else "FIGHT",Rect2(908,540,288,96) if compact_roster else Rect2(908,551,288,63),start_selected)
 	fight.name = &"FightAction"
 	if compact_roster:
 		fight.add_theme_font_size_override("font_size",25)
@@ -659,17 +792,66 @@ func show_menu() -> void:
 	if arcade:
 		arcade.add_menu_button(shell)
 	var footer_y := 650 if compact_roster else 626
-	rule(shell,Rect2(24,footer_y,840 if compact_roster else 1172,1),Color("494e4c"))
+	var footer_line := rule(shell,Rect2(24,footer_y,840 if compact_roster else 1172,1),Color("494e4c"))
 	if not compact_roster:
 		muted_at(shell,"100 HP   /   3 minutes   /   Falls cost 25 HP",Vector2(24,642),15)
 	show_taal_lab_button(shell)
-	if runtime_platform() != "iOS":
-		button_at(shell,"Exit",Rect2(892 if compact_roster else 869,636,76 if compact_roster else 84,36),func(): get_tree().quit())
+	if show_exit:
+		var exit := button_at(shell,"×  Exit",Rect2(1060,18,136,64),func(): get_tree().quit())
+		exit.name = &"ExitApp"
+		exit.add_theme_stylebox_override("hover",ui_style(Color("493137"),Color("d58f77")))
+		exit.tooltip_text = "Exit SmashFrnds"
+
+	if uses_touch_ui():
+		var bench := shell.get_node("SharedRoster") as Control
+		var bench_controls: Array[Dictionary] = []
+		for item in bench.get_children():
+			if item is Control:
+				bench_controls.append({"item":item,"x":item.position.x,"width":item.size.x})
+		var rail_buttons: Array[Dictionary] = []
+		for item in shell.get_children():
+			if item is Button and item.position.x >= 760.0:
+				rail_buttons.append({"item":item,"x":item.position.x})
+		# Widen the authored layout without stretching fonts, shrinking touch
+		# targets, or placing required buttons outside the device's safe area.
+		reflow_picker = func(safe_width: float):
+			var extra := clampf(safe_width-VIEW.x,0.0,272.0)
+			var bench_ratio := (865.0+extra)/865.0
+			shell.position.x = 30.0-extra*0.5
+			shell.size.x = 1220.0+extra
+			header_line.size.x = 1172.0+extra
+			footer_line.size.x = (840.0 if compact_roster else 1172.0)+extra
+			version.position.x = 946.0+extra
+			setup.position.x = 908.0+extra
+			for entry in rail_buttons:
+				entry.item.position.x = entry.x+extra
+			for item in [poster,stage_preview,preview_scrim,names_backing,story]:
+				item.size.x = 865.0+extra
+			story_copy.size.x = 623.0+extra
+			portrait1.position.x = 36.0+extra*0.18
+			portrait2.position.x = 499.0+extra*0.82
+			vs.position.x = 390.0+extra*0.5
+			p2_rule.position.x = 793.0+extra
+			fighter_name2.position.x = 440.0+extra
+			fighter_role2.position.x = 440.0+extra
+			bench.size.x = 865.0+extra
+			for entry in bench_controls:
+				var item: Control = entry.item
+				item.position.x = entry.x*bench_ratio
+				if not item is Button:
+					continue
+				var width := float(entry.width)*bench_ratio
+				item.size.x = width
+				for child in item.get_children():
+					if child is TextureRect:
+						child.position.x = (width-child.size.x)*0.5
+					elif child is Label and child.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+						child.size.x = width-2.0
+		update_mobile_layout()
 
 # One common roster edits either slot; the hidden selectors still serve LAN and match start.
 func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, compact_roster: bool) -> void:
-	var experimental_desktop: bool = not compact_roster and catalog.roster.size()>10
-	var page_capacity := 5 if compact_roster else (6 if experimental_desktop else 10)
+	var page_capacity := 5 if compact_roster else 11
 	var paged: bool = catalog.roster.size()>page_capacity
 	var pages := ceili(float(catalog.roster.size())/page_capacity)
 	var bench := Control.new()
@@ -745,12 +927,12 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 	next.add_theme_font_size_override("font_size",30)
 	previous.focus_neighbor_right = previous.get_path_to(next)
 	next.focus_neighbor_left = next.get_path_to(previous)
-	var step := 124.0 if compact_roster else (144.0 if experimental_desktop else 87.0)
+	var step := 124.0 if compact_roster else (78.75 if catalog.roster.size()>10 else 87.0)
 	for i in range(catalog.roster.size()):
 		var fighter: Dictionary = catalog.roster[i]
 		var fighter_name := str(fighter["name"])
 		var column := i % page_capacity
-		var tile_width := 118 if compact_roster else (138 if experimental_desktop else 82)
+		var tile_width: float = 118.0 if compact_roster else step-5.0
 		var tile := button_at(bench,"",Rect2(column*step,63,tile_width,96 if compact_roster else 64),choose.bind(i))
 		tile.name = StringName("Roster%d" % i)
 		tile.tooltip_text = fighter_name
@@ -776,9 +958,9 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 		if paged and (i % page_capacity == page_capacity-1 or i==tiles.size()-1):
 			tiles[i].focus_neighbor_right = tiles[i].get_path_to(next)
 		tiles[i].focus_neighbor_bottom = tiles[i].get_path_to(fight)
-	previous.focus_neighbor_bottom = previous.get_path_to(tiles[8])
-	next.focus_neighbor_bottom = next.get_path_to(tiles[9])
-	fight.focus_neighbor_left = fight.get_path_to(tiles[9])
+	previous.focus_neighbor_bottom = previous.get_path_to(tiles[tiles.size()-2])
+	next.focus_neighbor_bottom = next.get_path_to(tiles.back())
+	fight.focus_neighbor_left = fight.get_path_to(tiles.back())
 	synchronize.call()
 	if not uses_touch_ui():
 		p1.grab_focus()
@@ -895,11 +1077,11 @@ func show_loading() -> void:
 	for covered in [menu,overlay]:
 		if is_instance_valid(covered):
 			covered.hide()
-	# Cover the expanded viewport, independently of the fitted iOS composition.
+	# Cover the expanded viewport, independently of the fitted phone composition.
 	var backdrop := ColorRect.new()
 	backdrop.color = INK
-	if is_instance_valid(ios_ui):
-		ios_loading_cover = backdrop
+	if is_instance_valid(mobile_ui):
+		mobile_loading_cover = backdrop
 		ui.add_child(backdrop)
 		update_mobile_layout()
 	else:
@@ -920,7 +1102,7 @@ func show_loading() -> void:
 	if ResourceLoader.exists(LOADING_ART):
 		var art := texture_at(composition,Rect2(Vector2.ZERO,VIEW),load(LOADING_ART))
 		art.stretch_mode = TextureRect.STRETCH_SCALE
-		loading_portraits = 10
+		loading_portraits = 11
 	else:
 		# Development fallback reuses existing portraits. Stable release requires the composed image.
 		var order := ["aegis","frost","titan","thorn","dune","shade","nyx","blaze","meilin","volt"]
@@ -929,10 +1111,10 @@ func show_loading() -> void:
 			var y := 132.0+floori(i/5.0)*252.0
 			texture_at(composition,Rect2(x,y,236,244),load(Catalog.ROOT+order[i]+".png"))
 			loading_portraits += 1
-	# Cinematic key art has no baked labels; keep all live text readable.
-	rule(composition,Rect2(0,562,1280,158),Color(0.025,0.04,0.055,0.91))
+	# A solid footer replaces the baked title-screen footer with match-specific details.
+	rule(composition,Rect2(0,555,1280,165),Color("#0c151f"))
 	rule(composition,Rect2(36,578,5,65),ACCENT)
-	text_at(composition,"SMASHFRNDS",Vector2(54,574),43)
+	text_at(composition,"ENTER THE ARENA",Vector2(54,577),36)
 	muted_at(composition,"PREPARE FOR BATTLE",Vector2(57,628),15)
 	var v := muted_at(composition,"V"+str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,585),15)
 	v.size.x = 160
@@ -942,6 +1124,12 @@ func show_loading() -> void:
 	arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	rule(composition,Rect2(36,662,1208,1),Color("51565c"))
 	muted_at(composition,"LOADING MATCH",Vector2(36,674),13)
+	var dash := preload("res://scripts/loading_titan_dash.gd").new()
+	dash.duration = 0.32
+	dash.name = &"LoadingTitanDash"
+	dash.position = Vector2(698,648)
+	dash.size = Vector2(190,62)
+	composition.add_child(dash)
 	# Indeterminate indicator, not a fake percentage.
 	rule(composition,Rect2(938,684,306,3),Color("3b4148"))
 	var indicator := ColorRect.new()
@@ -993,6 +1181,9 @@ func start_match() -> void:
 	background.texture = load(Catalog.map_texture_path(stage))
 	if is_instance_valid(mobile_backdrop):
 		mobile_backdrop.texture = background.texture
+		(mobile_backdrop.material as ShaderMaterial).set_shader_parameter("is_menu",false)
+		# The fullscreen canvas now draws the unmodified centre and softened margins once.
+		background.hide()
 	background.centered = false
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	background.scale = VIEW/background.texture.get_size()
@@ -1074,8 +1265,8 @@ func create_hud(stage_name: String) -> void:
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if touch_hud:
 		mobile_controls = MobileControls.new()
-		if is_instance_valid(ios_ui):
-			mobile_controls.preserve_ios_default_spacing = true
+		if is_instance_valid(mobile_ui):
+			mobile_controls.preserve_ios_default_spacing = runtime_platform() == "iOS"
 			ui.add_child(mobile_controls)
 		else:
 			hud.add_child(mobile_controls)
@@ -1411,12 +1602,12 @@ func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
 		fade.chain().tween_callback(label.queue_free)
 
 func _process(delta: float) -> void:
-	if is_instance_valid(ios_ui):
-		ios_inset_poll -= delta
-		if ios_inset_poll <= 0.0:
-			ios_inset_poll = 0.2
+	if is_instance_valid(mobile_ui):
+		mobile_inset_poll -= delta
+		if mobile_inset_poll <= 0.0:
+			mobile_inset_poll = 0.2
 			# The notch can move when landscape is flipped without a resize signal.
-			if ios_safe_rect != ios_safe_area(get_viewport().get_visible_rect().size):
+			if mobile_safe_rect != mobile_safe_area(get_viewport().get_visible_rect().size):
 				update_mobile_layout()
 	update_menu_music()
 	if Input.is_action_just_pressed("graphics_fps"):
@@ -1429,6 +1620,11 @@ func _process(delta: float) -> void:
 			fps_elapsed = 0.0
 			fps_label.text = "%d FPS | %s" % [Engine.get_frames_per_second(),Graphics.NAMES[Graphics.preset]]
 	if not running or ended or match_loading:
+		if mobile_settings_from_menu and Input.is_action_just_pressed("match_pause"):
+			if is_instance_valid(mobile_edit_overlay):
+				finish_mobile_layout_edit()
+			else:
+				close_menu_touch_settings()
 		return
 	if Input.is_action_just_pressed("match_pause"):
 		toggle_pause()

@@ -10,13 +10,13 @@ class Phone extends "res://scripts/main.gd":
 	func runtime_platform() -> String:
 		return "iOS"
 
-	func ios_safe_area(view_size: Vector2) -> Rect2:
+	func mobile_safe_area(view_size: Vector2) -> Rect2:
 		var physical := get_window().size
 		var pixels := Rect2i(Vector2i(safe_ratio.position * Vector2(physical)),
 			Vector2i(safe_ratio.size * Vector2(physical)))
 		return Platform.safe_area_in_viewport(view_size,physical,pixels)
 
-class Android extends "res://scripts/main.gd":
+class Android extends Phone:
 	func runtime_platform() -> String:
 		return "Android"
 
@@ -69,7 +69,7 @@ func run() -> void:
 		root.add_child(game)
 		await process_frame
 		var view := root.get_visible_rect().size
-		var safe := game.ios_safe_area(view)
+		var safe := game.mobile_safe_area(view)
 		var fit := Platform.fit_ui_rect(game.VIEW,safe)
 		verify(Rect2(Vector2.ZERO,view).encloses(safe),"safe bounds in viewport %s" % physical)
 		verify(fits(safe,game.menu) and rect_on_screen(game.menu).is_equal_approx(fit),"full menu fits %s" % physical)
@@ -82,10 +82,10 @@ func run() -> void:
 		verify(game.pick1.selected == 2,"transformed roster accepts pointer input %s" % physical)
 		game.show_loading()
 		verify(fits(safe,game.loading_screen.find_child("MatchLoadingComposition",true,false)),"loading composition fits %s" % physical)
-		verify(rect_on_screen(game.ios_loading_cover).is_equal_approx(Rect2(Vector2.ZERO,view)),"loading covers full viewport %s" % physical)
+		verify(rect_on_screen(game.mobile_loading_cover).is_equal_approx(Rect2(Vector2.ZERO,view)),"loading covers full viewport %s" % physical)
 		game.start_match()
 		await process_frame
-		verify(not is_instance_valid(game.ios_loading_cover),"loading cover dismissed %s" % physical)
+		verify(not is_instance_valid(game.mobile_loading_cover),"loading cover dismissed %s" % physical)
 		verify(fits(safe,game.mobile_pause),"Pause fits %s" % physical)
 		verify(fits(safe,game.health_bars[0]) and fits(safe,game.health_bars[1]),"both health bars fit %s" % physical)
 		verify(game.mobile_controls.get_parent() == game.ui,"touch targets stay on unscaled layer %s" % physical)
@@ -108,13 +108,13 @@ func run() -> void:
 		verify(game.mobile_controls.custom_positions.is_empty() and game.mobile_controls.button_center(jump).is_equal_approx(default_expected),
 			"reset restores Jump to the spaced iOS movement defaults %s" % physical)
 		# Swap the asymmetrical inset without changing the window size.
-		var old_origin := game.ios_ui.offset
+		var old_origin := game.mobile_ui.offset
 		game.safe_ratio.position.x = 0.01
-		game.ios_inset_poll = 0.0
+		game.mobile_inset_poll = 0.0
 		await process_frame
 		await process_frame
-		var reversed_safe := game.ios_safe_area(view)
-		verify(game.ios_safe_rect.is_equal_approx(reversed_safe) and game.ios_ui.offset.x < old_origin.x,
+		var reversed_safe := game.mobile_safe_area(view)
+		verify(game.mobile_safe_rect.is_equal_approx(reversed_safe) and game.mobile_ui.offset.x < old_origin.x,
 			"landscape reverse reapplies asymmetric inset %s" % physical)
 		verify_default_spacing(game.mobile_controls,view,reversed_safe,physical)
 		verify(fits(reversed_safe,game.mobile_pause),"Pause remains reachable after inset flip %s" % physical)
@@ -130,17 +130,58 @@ func run() -> void:
 		verify(game.ui.get_child_count() == 0,"detached touch layer releases children on return %s" % physical)
 		game.queue_free()
 		await process_frame
-	root.size = Vector2i(932,430)
-	var android := Android.new()
-	root.add_child(android)
-	await process_frame
-	verify(android.ios_ui == null and android.menu.get_parent() == android.ui,"Android presentation remains on the existing layer")
-	verify(android.menu.find_child("SharedRoster",true,false).get_node("Roster9").visible,
-		"Android preserves its previous raw-height breakpoint")
-	android.start_match()
-	verify(android.mobile_controls.get_parent() == android.hud and android.ui.scale == Vector2.ONE,
-		"Android touch layering and scale are unchanged")
-	android.queue_free()
-	await process_frame
+	for physical in [Vector2i(568,320),Vector2i(932,430),Vector2i(2400,1080),Vector2i(1600,1200)]:
+		root.size = physical
+		var android := Android.new()
+		root.add_child(android)
+		await process_frame
+		var view := root.get_visible_rect().size
+		var safe := android.mobile_safe_area(view)
+		verify(android.menu.get_parent() == android.mobile_ui and fits(safe,android.menu),
+			"Android main menu fits the safe area %s" % physical)
+		var picker := android.menu.find_child("PickerShell",true,false) as Control
+		verify(fits(safe,picker),"Android expanded picker stays within safe area %s" % physical)
+		if Vector2(physical).aspect() >= 2.0:
+			verify(picker.size.x > android.VIEW.x,"Wide phones use extra space without shrinking type %s" % physical)
+		var exit := android.menu.find_child("ExitApp",true,false) as Button
+		verify(exit != null and fits(safe,exit) and rect_on_screen(exit).get_center().y < safe.get_center().y,
+			"Android Exit remains reachable in the header %s" % physical)
+		verify(fits(safe,android.menu.find_child("FightAction",true,false)), "Android Fight fits %s" % physical)
+		verify(fits(safe,android.pickmap),"Android Arena picker fits %s" % physical)
+		var compact: bool = android.menu.find_child("FightAction",true,false).size.y >= 96.0
+		verify(compact == (physical.y <= 420 or Vector2(physical).aspect() >= 1.7),
+			"Android picker chooses compact controls independent of Retina pixel count %s" % physical)
+		var control_settings := android.menu.find_child("MenuTouchSettings",true,false) as Button
+		verify(control_settings != null and fits(safe,control_settings),"Android Controls settings are discoverable %s" % physical)
+		tap(control_settings)
+		verify(android.mobile_settings_from_menu and fits(safe,android.overlay) and not android.menu.visible,
+			"Android Controls opens before a match %s" % physical)
+		if android.mobile_settings_from_menu:
+			tap(android.overlay.find_child("MenuEditTouchLayout",true,false))
+			verify(android.mobile_controls.editing and fits(safe,android.mobile_edit_overlay),
+				"Android Controls opens the real touch layout editor %s" % physical)
+			android.finish_mobile_layout_edit()
+			tap(android.overlay.find_child("CloseMenuTouchSettings",true,false))
+			await process_frame
+			verify(android.menu.visible and android.ui.get_child_count() == 0,
+				"Android Settings returns to fighter select and cleans up the preview %s" % physical)
+		var fill := android.mobile_backdrop.material as ShaderMaterial
+		verify(fill.get_shader_parameter("is_menu") == true,"Picker uses neutral backdrop %s" % physical)
+		verify(android.mobile_backdrop.size.is_equal_approx(view),"Backdrop fills the window %s" % physical)
+		tap(android.menu.find_child("FightAction",true,false))
+		await process_frame
+		for attempt in range(75):
+			if android.running: break
+			await process_frame
+		verify(android.running and android.mobile_controls.get_parent() == android.ui and android.ui.scale == Vector2.ONE,
+			"Android Fight enters a live match with unscaled touch targets %s" % physical)
+		if android.running:
+			verify(fits(safe,android.mobile_pause),"Android Pause fits %s" % physical)
+			verify(fill.get_shader_parameter("is_menu") == false and not android.stage_root.get_child(0).visible,
+				"Android match renders authored arena only once %s" % physical)
+			android.toggle_pause()
+			verify(fits(safe,android.overlay),"Android pause menu fits %s" % physical)
+		android.queue_free()
+		await process_frame
 	print("SMASHFRNDS_IPHONE_ADAPTIVE_LAYOUT_RESULT checks=%d failures=%d" % [checks,failures])
 	quit(0 if failures == 0 else 1)

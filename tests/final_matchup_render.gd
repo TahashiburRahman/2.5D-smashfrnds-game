@@ -127,7 +127,7 @@ func run() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await ticks(12)
-	if not game.catalog.problems.is_empty() or game.catalog.roster.size()!=10:
+	if not game.catalog.problems.is_empty() or game.catalog.roster.size()<10:
 		quit(1)
 		return
 	for i in range(10):

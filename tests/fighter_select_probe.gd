@@ -90,7 +90,7 @@ func run() -> void:
 	var initial: int = game.pick1.selected
 	var other: int = game.pick2.selected
 	await activate(prev,&"ui_accept")
-	check(game.pick1.selected==posmod(initial-1,10),"focused previous wraps")
+	check(game.pick1.selected==posmod(initial-1,game.catalog.roster.size()),"focused previous wraps")
 	await activate(next,&"ui_accept")
 	check(game.pick1.selected==initial,"focused next wraps")
 	check(story_copy.text==game.catalog.roster[initial]["bio"],"arrow navigation updates player story")

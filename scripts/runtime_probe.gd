@@ -21,7 +21,7 @@ func run(game) -> int:
 	check(game.catalog.problems.is_empty(),"catalog initializes")
 	if not game.catalog.problems.is_empty():
 		return 1
-	check(game.catalog.roster.size()==10,"ten roster entries")
+	check(game.catalog.roster.size()==11 and roster_index(game,"taal")==10,"eleven offline roster entries including Taal")
 	var g_key := InputEventKey.new()
 	g_key.physical_keycode = KEY_G
 	var p_key := InputEventKey.new()
@@ -252,7 +252,7 @@ func roster_index(game,id: String) -> int:
 	return -1
 
 func test_signature_combat(game) -> void:
-	check(game.catalog.combat_profiles.size()==10,"ten unique combat profiles loaded")
+	check(game.catalog.combat_profiles.size()==11 and game.catalog.combat_profiles.has("taal"),"eleven unique offline combat profiles loaded")
 	for id in ["dune","frost","shade","volt","meilin"]:
 		game.selection = [1,roster_index(game,id),roster_index(game,"meilin"),0]
 		game.start_match()

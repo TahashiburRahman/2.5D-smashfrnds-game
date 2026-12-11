@@ -1,4 +1,5 @@
 extends SceneTree
+const Session = preload("res://scripts/network/lan_session.gd")
 var checks := 0
 var failures := 0
 
@@ -16,22 +17,44 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var game = current_scene
-	check(game.catalog.roster.size()==10 and game.lan!=null,"standard kept ten and LAN")
-	var stock_path: String = game.mobile_settings_path()
-	var entry := game.menu.find_child("TaalLabEntry",true,false) as Button
-	check(entry!=null and entry.visible and not entry.disabled,"Taal Lab button visible and enabled")
+	check(game.catalog.roster.size()==11 and game.lan!=null,"main picker includes eleven fighters and initializes opt-in LAN")
+	check(game.pickmap.item_count==5,"normal arena selector offers all five stages")
+	if failures:
+		quit(1)
+		return
+	var entry := game.menu.find_child("FeaturedTaal",true,false) as Button
+	check(entry!=null and entry.visible and not entry.disabled,"Taal shortcut is visible in the standard menu")
+	if not entry:
+		quit(1)
+		return
+	var roster: Control = game.menu.find_child("SharedRoster",true,false)
+	var pick_opponent := roster.get_node("EditOpponent") as Button
+	pick_opponent.pressed.emit()
 	entry.pressed.emit()
-	await process_frame
-	await process_frame
-	game = current_scene
-	check(game.catalog.roster.size()==11 and game.lan==null and game.pick1.selected==10,"entry opens offline picker on Taal")
-	check(game.mobile_settings_path()!=stock_path,"experimental touch settings do not overwrite standard layout")
-	var back := game.menu.find_child("TaalLabExit",true,false) as Button
-	check(back!=null and back.visible and not back.disabled,"Back button visible")
-	back.pressed.emit()
-	await process_frame
-	await process_frame
-	game = current_scene
-	check(game.catalog.roster.size()==10 and game.lan!=null,"return restores standard LAN and stock roster")
+	check(game.pick2.selected==10 and game.pick1.selected==0,"featured shortcut selects Taal in the active slot")
+	check(game.fighter_name2.text=="TAAL","featured selection updates the normal preview")
+	for slot in [0,1]:
+		for stage in [3,4]:
+			game.show_menu()
+			game.mode.select(slot)
+			game.pickmap.select(stage)
+			game.pickmap.item_selected.emit(stage)
+			var mode_map: String = "%s / %s" % [game.mode.get_item_text(slot),game.pickmap.get_item_text(stage)]
+			check(game.stage_preview.texture.resource_path.ends_with("ferry_ghat_at_dusk.webp" if stage==3 else "storm_observatory.webp"),mode_map+" previews exact arena")
+			entry = game.menu.find_child("FeaturedTaal",true,false) as Button
+			game.menu.find_child("EditOpponent",true,false).pressed.emit()
+			entry.pressed.emit()
+			game.menu.find_child("FightAction",true,false).pressed.emit()
+			await process_frame
+			check(game.running and game.fighters[1].fighter_id=="taal" and game.fighters[1].cpu==(slot==0),mode_map+" starts with Taal")
+			check(game.running and game.stage_root.get_child(0).texture.resource_path==str(game.arena_pool[stage].path),mode_map+" loads correct gameplay art")
+			check(game.taal_hud.has(1),mode_map+" shows Taal rhythm meter")
+	game.show_menu()
+	game.lan.open_lobby()
+	check(game.lan.status.text.contains("offline-only"),"Wi-Fi lobby explains unsupported offline content")
+	check(game.lan.open_connection(true,"127.0.0.1")==ERR_INVALID_PARAMETER and game.lan.session==null,"offline picks cannot start a Wi-Fi host")
+	check(not Session.valid_config(10,0,0) and not Session.valid_config(0,10,0),"LAN rejects Taal on both sides")
+	check(not Session.valid_config(0,1,3) and not Session.valid_config(0,1,4),"LAN rejects both new arenas")
+	check(Session.valid_config(9,9,2),"the full original LAN range remains valid")
 	print("TAAL_PACKAGED_ENTRY_RESULT checks=%d failures=%d" % [checks,failures])
 	quit(0 if failures==0 else 1)

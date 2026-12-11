@@ -30,7 +30,7 @@ func run() -> void:
 		var standard = load("res://scenes/main.tscn").instantiate()
 		root.add_child(standard)
 		await frames(2)
-		ck(standard.pickmap != null and standard.pickmap.item_count==3,"standard roster keeps the three stable arenas")
+		ck(standard.pickmap != null and standard.pickmap.item_count==5,"normal offline picker offers all five arenas")
 		standard.queue_free()
 		await frames(1)
 	var scene := "res://extras/taal/offline_roster.tscn" if lab_only else "res://scenes/main.tscn"

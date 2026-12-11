@@ -19,7 +19,7 @@ func run_audit() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
-	if not game.catalog.problems.is_empty() or game.catalog.roster.size()!=10:
+	if not game.catalog.problems.is_empty() or game.catalog.roster.size()<10:
 		push_error("Balance catalog failed")
 		quit(1)
 		return

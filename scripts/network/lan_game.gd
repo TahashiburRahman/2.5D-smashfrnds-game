@@ -33,6 +33,11 @@ func add_menu_button(parent: Control) -> void:
 
 func open_lobby() -> void:
 	wanted_config = Vector3i(game.pick1.selected,game.pick2.selected,game.pickmap.selected)
+	var offline_selection := not Session.valid_config(wanted_config.x,wanted_config.y,wanted_config.z)
+	if offline_selection:
+		# Joining is still fine: the peer's validated picks replace local ones.
+		# Hosting with incompatible offline picks would otherwise silently fail at START.
+		game.selection = [game.mode.selected,wanted_config.x,wanted_config.y,wanted_config.z]
 	game.menu.hide()
 	lobby = game.screen()
 	var card: Control = game.panel(lobby,Rect2(300,140,680,440),Color("142132"))
@@ -55,7 +60,7 @@ func open_lobby() -> void:
 			status.text = "Connect to Wi-Fi before hosting."
 			return
 		open_connection(true,host_ip.get_item_text(host_ip.selected)))
-	host_button.disabled = host_ip.disabled
+	host_button.disabled = host_ip.disabled or offline_selection
 	game.text_at(card,"Join address",Vector2(36,180),18)
 	join_ip = LineEdit.new()
 	join_ip.position = Vector2(194,170)
@@ -64,7 +69,10 @@ func open_lobby() -> void:
 	join_ip.max_length = 15
 	card.add_child(join_ip)
 	game.button_at(card,"JOIN",Rect2(460,170,182,44),func(): open_connection(false,join_ip.text.strip_edges()))
-	status = game.text_at(card,"Host picks both fighters and the arena on the main screen.",Vector2(36,248),17)
+	var guidance := "Host picks both fighters and the arena on the main screen."
+	if offline_selection:
+		guidance = "Taal and the two new arenas are offline-only. Join a host, or go back and pick original fighters and an original arena to host."
+	status = game.text_at(card,guidance,Vector2(36,248),17)
 	status.size = Vector2(606,52)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	start_button = game.button_at(card,"START MATCH",Rect2(348,330,294,52),request_start)
@@ -83,6 +91,9 @@ static func is_private_ipv4(address: String) -> bool:
 	return one == 10 or one == 127 or (one == 172 and two >= 16 and two <= 31) or (one == 192 and two == 168)
 
 func open_connection(as_host: bool, address: String, port: int = Transport.PORT) -> Error:
+	if as_host and not Session.valid_config(wanted_config.x,wanted_config.y,wanted_config.z):
+		set_status("Pick original fighters and an original arena before hosting.")
+		return ERR_INVALID_PARAMETER
 	if not is_private_ipv4(address):
 		set_status("Enter the host’s private IPv4 address.")
 		return ERR_INVALID_PARAMETER
@@ -111,6 +122,9 @@ func sync_lobby() -> void:
 
 func request_start() -> void:
 	if session and session.transport.hosting and session.transport.ready:
+		if not Session.valid_config(wanted_config.x,wanted_config.y,wanted_config.z):
+			set_status("Pick original fighters and an original arena before hosting.")
+			return
 		session.start_match(wanted_config.x,wanted_config.y,wanted_config.z)
 
 func is_lan_match() -> bool:

@@ -23,7 +23,7 @@ func run_bench() -> void:
 	var candidate: Dictionary = game.catalog.combat_profiles.duplicate(true)
 	for phase in ["baseline","candidate"]:
 		var profiles: Dictionary = baseline["fighters"] if phase=="baseline" else candidate
-		for entry in game.catalog.roster:
+		for entry in game.catalog.roster.slice(0,10):
 			entry["combat"] = profiles[entry["id"]]
 		await tournament(phase)
 	print("BALANCE_BENCH_RESULT matches=180")
@@ -33,7 +33,7 @@ func run_bench() -> void:
 
 func tournament(phase: String) -> void:
 	var totals: Dictionary = {}
-	for entry in game.catalog.roster:
+	for entry in game.catalog.roster.slice(0,10):
 		totals[entry["id"]] = {"win":0,"loss":0,"draw":0,"hp_margin":0}
 	for i in range(10):
 		for j in range(i+1,10):

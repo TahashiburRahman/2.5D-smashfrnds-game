@@ -1,5 +1,11 @@
 # Changelog
 
+## V4.0.1: widescreen and guided launch
+
+- Added an 11-fighter boot banner and a short Titan dash. Start leads to Mode & Arena, Ready opens Hero Select, and Start Match enters the arena.
+- Preserved arena proportions and collision geometry, removed duplicate side art, kept Android Exit within the safe area, and exposed Controls before a match.
+- Put the eleventh fighter and both new arenas in the normal offline flow; maintained the existing LAN roster and arena compatibility.
+
 ## Unreleased: mobile controls
 
 - Redesigned the eight touch controls and aligned them in movement and action diamonds. Jump is on the movement side; Light sits at the outer edge of the attack side.

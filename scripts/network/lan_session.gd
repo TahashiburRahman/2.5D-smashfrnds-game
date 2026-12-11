@@ -107,7 +107,7 @@ func start_match(fighter_one: int, fighter_two: int, arena: int) -> Error:
 		return ERR_UNAUTHORIZED
 	if phase == Phase.MATCH or (phase == Phase.RESULTS and not (remote_wants_rematch and local_wants_rematch)):
 		return ERR_BUSY
-	if not _valid_config(fighter_one, fighter_two, arena) or epoch >= MAX_U32:
+	if not valid_config(fighter_one, fighter_two, arena) or epoch >= MAX_U32:
 		return ERR_INVALID_PARAMETER
 	var next_epoch := epoch + 1
 	var packet := _new_packet(START, 9, next_epoch)
@@ -174,7 +174,7 @@ func _on_message(data: PackedByteArray) -> void:
 	if data.size() < 6:
 		return
 	var packet_epoch := int(data.decode_u32(2))
-	if not transport.hosting and data[0] == START and data.size() == 9 and packet_epoch == epoch + 1 and _valid_config(data[6], data[7], data[8]):
+	if not transport.hosting and data[0] == START and data.size() == 9 and packet_epoch == epoch + 1 and valid_config(data[6], data[7], data[8]):
 		if phase != Phase.MATCH:
 			_apply_start(packet_epoch, data[6], data[7], data[8])
 		return
@@ -234,7 +234,7 @@ static func _new_packet(kind: int, length: int, match_epoch: int) -> PackedByteA
 	packet.encode_u32(2, match_epoch)
 	return packet
 
-static func _valid_config(fighter_one: int, fighter_two: int, arena: int) -> bool:
+static func valid_config(fighter_one: int, fighter_two: int, arena: int) -> bool:
 	return fighter_one >= 0 and fighter_one < 10 and fighter_two >= 0 and fighter_two < 10 and arena >= 0 and arena < 3
 
 static func _valid_point(value: Vector2) -> bool:

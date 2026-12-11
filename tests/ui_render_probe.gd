@@ -64,7 +64,7 @@ func run() -> void:
 	game.refresh_previews(0)
 	await capture("01-character-selection")
 	game.show_loading()
-	check(game.loading_portraits==10 and is_instance_valid(game.loading_screen),"all ten on loading composition")
+	check(game.loading_portraits==11 and is_instance_valid(game.loading_screen),"all eleven on loading composition")
 	await capture("00-loading-screen")
 	game.start_match()
 	await frames(30)
