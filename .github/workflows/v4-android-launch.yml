@@ -1,0 +1,142 @@
+name: Validate a SmashFrnds V4 Android CI rebuild
+on:
+  push:
+    branches: [qa/v4-android-launch]
+    paths: [.github/workflows/v4-android-launch.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: 4e707b9b7398947529bb53f6cc57ea992c2086b7
+      SOURCE_TREE: d4c4fafa3d9d90c7c1374f91e27bcee0f6c39af4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4e707b9b7398947529bb53f6cc57ea992c2086b7
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the pinned source using its committed V4 preset
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          mkdir -p emulator-evidence "$RUNNER_TEMP/godot"
+          sdk="${ANDROID_HOME:?Android SDK not found}"
+          build_tools="$sdk/build-tools/34.0.0"
+          if [[ ! -x "$build_tools/apksigner" || ! -f "$sdk/platforms/android-34/android.jar" ]]; then
+            sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          fi
+          cd "$RUNNER_TEMP/godot"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o editor.zip
+          unzip -q editor.zip
+          godot="$PWD/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$godot"
+          "$godot" --version | grep -F '4.3.stable.'
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.zip
+          xdg="$RUNNER_TEMP/godot-xdg"
+          export XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" XDG_CACHE_HOME="$xdg/cache"
+          dest="$XDG_DATA_HOME/godot/export_templates/4.3.stable"
+          mkdir -p "$dest" "$XDG_CONFIG_HOME/godot" "$XDG_CACHE_HOME"
+          unzip -p templates.zip templates/android_debug.apk > "$dest/android_debug.apk"
+          cat > "$XDG_CONFIG_HOME/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$sdk"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          key="$RUNNER_TEMP/debug.keystore"
+          keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$key"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          cd "$GITHUB_WORKSPACE"
+          apk="$RUNNER_TEMP/SmashFrnds-V4.apk"
+          "$godot" --headless --path . --editor --import > emulator-evidence/import.log 2>&1
+          "$godot" --headless --path . --export-debug 'Android V4 Submission' "$apk" > "$RUNNER_TEMP/export-check.tmp" 2>&1
+          if grep -E '^ERROR:|SCRIPT ERROR|Parse Error|Export failed' emulator-evidence/import.log "$RUNNER_TEMP/export-check.tmp"; then
+            rm -f "$RUNNER_TEMP/export-check.tmp"
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/export-check.tmp"
+          test -s "$apk"
+          "$build_tools/apksigner" verify "$apk"
+          "$build_tools/zipalign" -c 4 "$apk"
+          "$build_tools/aapt" dump badging "$apk" > emulator-evidence/apk-badging.txt
+          grep -F "package: name='io.github.tahashiburrahman.smashfrnds.v4submission'" emulator-evidence/apk-badging.txt
+          grep -F "launchable-activity: name='com.godot.game.GodotApp'" emulator-evidence/apk-badging.txt
+          grep -F "'x86_64'" emulator-evidence/apk-badging.txt
+          printf 'Independent CI rebuild under a CI debug key. Not the byte-identical private APK.\nSource: %s\nTree: %s\n' "$SOURCE_SHA" "$SOURCE_TREE" > emulator-evidence/BUILD_IDENTITY.txt
+          sha256sum "$apk" | awk '{print $1}' > emulator-evidence/APK_SHA256.txt
+      - name: Prepare same-run APK smoke probe
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          cat > "$RUNNER_TEMP/v4-smoke.sh" <<'BASH'
+          set -euo pipefail
+          pkg=io.github.tahashiburrahman.smashfrnds.v4submission
+          cleanup() {
+            adb logcat -d > emulator-evidence/final.log || true
+            adb exec-out screencap -p > emulator-evidence/final.png || true
+          }
+          trap cleanup EXIT
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          timeout 90 adb install "$RUNNER_TEMP/SmashFrnds-V4.apk" | tee emulator-evidence/install.log
+          grep -Fx Success emulator-evidence/install.log
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb logcat -c
+          timeout 60 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee emulator-evidence/launch.log
+          grep -Fx 'Status: ok' <(tr -d '\r' < emulator-evidence/launch.log)
+          for ((i=0; i<40; i++)); do
+            pid="$(adb shell pidof -s "$pkg" | tr -d '\r' || true)"
+            if [[ "$pid" =~ ^[0-9]+$ ]]; then
+              adb logcat -d --pid="$pid" > emulator-evidence/game.log
+              if grep -q SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/game.log; then break; fi
+            fi
+            sleep 2
+          done
+          grep -q SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/game.log
+          sleep 3
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          adb logcat -d --pid="$pid" > emulator-evidence/game.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/game.log; then exit 1; fi
+          adb exec-out screencap -p > emulator-evidence/menu.png
+          python3 -c 'from pathlib import Path; p=Path("emulator-evidence/menu.png"); assert p.stat().st_size > 512 and p.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")'
+          echo 'SMASHFRNDS_V4_ANDROID_EMULATOR_RESULT install=pass menu=pass process=alive'
+          BASH
+          bash -n "$RUNNER_TEMP/v4-smoke.sh"
+
+      - name: Enable hardware-accelerated emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+
+      - name: Install and launch the pinned APK on an x86_64 Android 14 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash "$RUNNER_TEMP/v4-smoke.sh"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SmashFrnds-V4-Android-emulator-evidence
+          path: emulator-evidence/
+          if-no-files-found: ignore
+          retention-days: 3
