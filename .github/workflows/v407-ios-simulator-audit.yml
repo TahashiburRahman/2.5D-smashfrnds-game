@@ -1,0 +1,59 @@
+name: Launch exact 4.0.7 in iPhone Simulator
+on:
+  push:
+    branches: [qa/v407-ios-simulator-audit]
+    paths: ['.github/workflows/v407-ios-simulator-audit.yml']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 22
+    env:
+      GAME_SHA: 239fa35f78fe02ae824db77cc0fa49789994000e
+      GODOT_BASE: https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+      TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_SHA }}
+          persist-credentials: false
+      - name: Install official Godot 4.3 editor and iOS export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/v4-godot"
+          templates="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$tools" "$templates"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_macos.universal.zip" -o "$tools/editor.zip"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_export_templates.tpz" -o "$tools/templates.tpz"
+          printf '%s  %s\n' "$TEMPLATE_SHA256" "$tools/templates.tpz" | shasum -a 256 -c -
+          ditto -x -k "$tools/editor.zip" "$tools/editor"
+          unzip -q -o -j "$tools/templates.tpz" templates/ios.zip -d "$templates"
+          godot="$tools/editor/Godot.app/Contents/MacOS/Godot"
+          version="$("$godot" --version)"
+          printf '%s\n' "$version"
+          [[ "$version" == 4.3.stable.official.77dcf97d8 ]]
+          printf 'GODOT=%s\n' "$godot" >>"$GITHUB_ENV"
+
+      - name: Build, install and launch the exact game in Simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GAME_SHA"
+          export TMPDIR="$RUNNER_TEMP/v407-ios-sim"
+          mkdir -p "$TMPDIR"
+          bash tools/verify-ios-simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-simulator-407-evidence
+          path: |
+            ${{ runner.temp }}/v407-ios-sim/**/*.txt
+            ${{ runner.temp }}/v407-ios-sim/**/*.log
+            ${{ runner.temp }}/v407-ios-sim/*.*/**screenshot*.png
+            ${{ runner.temp }}/v407-ios-sim/smashfrnds-ios-v4.*/*.png
+          if-no-files-found: warn
+          retention-days: 5
