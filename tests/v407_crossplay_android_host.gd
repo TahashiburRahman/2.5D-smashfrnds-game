@@ -43,7 +43,7 @@ func run() -> void:
 			fail("Remote input step %d did not move the authoritative fighter" % step)
 			return
 		print("CROSSPLAY_INPUT_APPLIED step=%d" % step)
-	await create_timer(2.0).timeout
+	await create_timer(10.0).timeout
 	quit(0)
 
 func fail(reason: String) -> void:
