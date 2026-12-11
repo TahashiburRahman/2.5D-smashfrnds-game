@@ -1,6 +1,10 @@
 extends RefCounted
 ## Protocol only. Combat still runs once, on the future host game adapter.
 const Transport = preload("res://scripts/network/lan_transport.gd")
+const CommandInput = preload("res://scripts/command_input.gd")
+const COMMAND_DOWN := 1 << 3
+const COMMAND_LIGHT := 1 << 4
+const COMMAND_INTERRUPTS := (1 << 2) | (1 << 5) | (1 << 6) | (1 << 7)
 const START := 16
 const SNAPSHOT := 17
 const FINISH := 18
@@ -43,6 +47,8 @@ var last_remote_input_tick := -1
 var last_remote_mask := 0
 var remote_edges := 0
 var last_edge_tick := -1
+var remote_command := CommandInput.new()
+var command_edges: Array[Vector3i] = []
 
 func _init() -> void:
 	transport = Transport.new()
@@ -71,6 +77,8 @@ func _reset_match_fields() -> void:
 	last_remote_mask = 0
 	remote_edges = 0
 	last_edge_tick = -1
+	command_edges.clear()
+	remote_command.reset()
 	last_input_at_ms = -1
 
 func close() -> void:
@@ -105,6 +113,24 @@ func take_remote_edges() -> int:
 	var value := remote_edges if phase == Phase.MATCH and transport.ready else 0
 	remote_edges = 0
 	return value
+
+func take_remote_command(available: bool) -> bool:
+	if not available or phase != Phase.MATCH or not transport.ready:
+		command_edges.clear()
+		remote_command.reset()
+		return false
+	var ready := false
+	var now := Time.get_ticks_msec()
+	for event in command_edges:
+		if now-event.z>250:
+			remote_command.reset()
+			continue
+		var buttons := event.y
+		var interrupted := (buttons & COMMAND_INTERRUPTS) != 0
+		var command := remote_command.feed(event.x,(buttons & COMMAND_DOWN)!=0,(buttons & COMMAND_LIGHT)!=0,interrupted)
+		ready = false if interrupted else ready or command
+	command_edges.clear()
+	return ready
 
 func remote_input() -> int:
 	if not transport.hosting or phase != Phase.MATCH:
@@ -206,6 +232,12 @@ func _on_message(data: PackedByteArray) -> void:
 		if tick > last_edge_tick:
 			last_edge_tick = tick
 			remote_edges |= data[10]
+			var buttons := int(data[10])
+			if (buttons & (COMMAND_DOWN | COMMAND_LIGHT | COMMAND_INTERRUPTS)) != 0:
+				if command_edges.size()>=24:
+					command_edges.clear()
+					remote_command.reset()
+				command_edges.append(Vector3i(tick,buttons,Time.get_ticks_msec()))
 	elif data[0] == REMATCH and data.size() == 6 and phase == Phase.RESULTS:
 		remote_wants_rematch = true
 	elif not transport.hosting and data[0] == FINISH and data.size() == 7 and phase == Phase.MATCH and data[6] <= 2:
@@ -269,7 +301,7 @@ static func _valid_point(value: Vector2) -> bool:
 	return value.is_finite() and absf(value.x) <= COORD_LIMIT and absf(value.y) <= COORD_LIMIT
 
 static func _valid_poses(poses: PackedByteArray) -> bool:
-	return poses.size() == 6 and poses[0] < CLIPS.size() and poses[3] < CLIPS.size() and poses[1] < 32 and poses[4] < 32 and poses[2] < 8 and poses[5] < 8
+	return poses.size() == 6 and poses[0] < CLIPS.size() and poses[3] < CLIPS.size() and poses[1] < 32 and poses[4] < 32
 
 static func _valid_snapshot(one: Vector2, two: Vector2, hp_one: float, hp_two: float, seconds: float) -> bool:
 	return _valid_point(one) and _valid_point(two) and is_finite(hp_one) and is_finite(hp_two) and is_finite(seconds) and hp_one >= 0.0 and hp_one <= MAX_HP and hp_two >= 0.0 and hp_two <= MAX_HP and seconds >= 0.0 and seconds <= MAX_SECONDS

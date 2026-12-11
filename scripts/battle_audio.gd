@@ -3,6 +3,8 @@ extends Node
 const BATTLE_MUSIC := preload("res://assets/audio/battle/round-current.ogg")
 const RATE := 22050
 const UiAudio = preload("res://scripts/ui_audio.gd")
+const CommandSpecials = preload("res://scripts/command_specials.gd")
+var command_sounds: Dictionary = {}
 var ui_audio: UiAudio
 # Gameplay/layout probes do not play sounds into Godot's dummy driver.
 var playback_enabled := DisplayServer.get_name() != "headless" or "--smashfrnds-audio-probe" in OS.get_cmdline_user_args()
@@ -98,6 +100,8 @@ func stop_round() -> void:
 	block.stop()
 	jump.stop()
 	dash.stop()
+	for cue in command_sounds.values():
+		cue.stop()
 
 func play_hit(is_heavy: bool, was_blocked: bool = false) -> void:
 	if playback_enabled:
@@ -111,6 +115,40 @@ func play_movement(action_name: StringName) -> void:
 			jump.play()
 		&"dash":
 			dash.play()
+
+func play_command(fighter_id: String) -> void:
+	if not playback_enabled or not CommandSpecials.MOVES.has(fighter_id):
+		return
+	if not command_sounds.has(fighter_id):
+		command_sounds[fighter_id] = _make_command_sound(CommandSpecials.MOVES[fighter_id])
+	command_sounds[fighter_id].play()
+
+func _make_command_sound(move: Dictionary) -> AudioStreamPlayer:
+	var seconds := 0.22
+	var count := roundi(seconds*RATE)
+	var samples := PackedByteArray()
+	samples.resize(count*2)
+	var frequency := float(move.tone)
+	for i in range(count):
+		var t := float(i)/RATE
+		var phase := TAU*(frequency*t + (42.0 if frequency>275.0 else -27.0)*t*t/seconds)
+		var texture := 0.17*sin(phase*2.76) if move.kind in ["shield","shard","pillar"] else 0.12*sin(phase*1.51)
+		var wave := (0.30*sin(phase)+texture)*exp(-16.0*t)
+		if move.kind in ["pulse","pillar","slice"] and t>0.092:
+			var off := t-0.092
+			wave += 0.22*sin(TAU*frequency*1.25*off)*minf(off*260.0,1)*exp(-29.0*off)
+		var taper := minf(t*260,1)*minf((seconds-t)*85,1)
+		samples.encode_s16(i*2,roundi(clampf(wave*taper,-1,1)*32767))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.data = samples
+	var cue := AudioStreamPlayer.new()
+	cue.stream = stream
+	cue.bus = &"SFX"
+	cue.volume_db = -7.0
+	add_child(cue)
+	return cue
 
 func play_ui(cue: StringName) -> void:
 	ui_audio.playback_enabled = playback_enabled

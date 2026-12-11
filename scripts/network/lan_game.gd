@@ -16,6 +16,7 @@ var wanted_recovery := false
 var active_epoch := 0
 var snapshot_tick := 0
 var applied_tick := -1
+var guest_held_previous := 0
 var remote_held := 0
 var remote_edges := 0
 var started_at_ms := 0
@@ -172,11 +173,14 @@ func tick() -> void:
 				publish_snapshot(false)
 	else:
 		if session.phase == Session.Phase.MATCH:
+			var held: int = Session.local_input()
+			var rising := held & ~guest_held_previous
+			guest_held_previous = held
 			var edges := 0
-			for i in [2,4,5,7]:
-				if Input.is_action_just_pressed("p1_" + Session.ACTIONS[i]):
+			for i in [2,3,4,5,6,7]:
+				if (rising & (1 << i))!=0 or Input.is_action_just_pressed("p1_" + Session.ACTIONS[i]):
 					edges |= 1 << i
-			session.submit_input(Session.local_input(),edges)
+			session.submit_input(held,edges)
 		apply_snapshot()
 		if session.phase == Session.Phase.RESULTS and game.running:
 			game.finish_match(session.result-1)
@@ -190,6 +194,7 @@ func load_match() -> void:
 	active_epoch = session.epoch
 	applied_tick = -1
 	snapshot_tick = 0
+	guest_held_previous = 0
 	var config: Vector3i = session.config
 	if config.x >= game.catalog.roster.size() or config.y >= game.catalog.roster.size() or config.z >= game.arena_pool.size():
 		# Defense in depth if a custom build omits one of the public assets.
@@ -201,6 +206,7 @@ func load_match() -> void:
 	game.start_match()
 	if session.transport.hosting:
 		game.fighters[1].external_input = read_remote_action
+		game.fighters[1].external_command = read_remote_command
 	else:
 		for fighter in game.fighters:
 			fighter.set_physics_process(false)
@@ -214,6 +220,9 @@ func read_remote_action(action: String, held: bool) -> bool:
 	var index := Session.ACTIONS.find(action)
 	return index >= 0 and (((remote_held if held else remote_edges) & (1 << index)) != 0)
 
+func read_remote_command(available: bool) -> bool:
+	return session != null and is_lan_match() and session.take_remote_command(available)
+
 func publish_snapshot(reliable: bool) -> void:
 	if game.fighters.size() != 2:
 		return
@@ -223,7 +232,7 @@ func publish_snapshot(reliable: bool) -> void:
 	for fighter in [a,b]:
 		poses.append(maxi(0,Session.CLIPS.find(fighter.art.animation)))
 		poses.append(clampi(fighter.art.frame,0,31))
-		poses.append((1 if fighter.art.flip_h else 0) | (2 if fighter.shield.visible else 0) | (4 if not fighter.visible else 0))
+		poses.append((1 if fighter.art.flip_h else 0) | (2 if fighter.shield.visible else 0) | (4 if not fighter.visible else 0) | (fighter.projected_command_flags() << 3))
 	var shots: Array = []
 	for shot in game.get_tree().get_nodes_in_group("match_projectile"):
 		if shot.live and shot.is_visible_in_tree():
@@ -258,6 +267,7 @@ func apply_snapshot() -> void:
 		fighter.art.flip_h = (flags & 1) != 0
 		fighter.shield.visible = (flags & 2) != 0
 		fighter.visible = (flags & 4) == 0
+		fighter.project_command_flags(flags >> 3)
 		if game.recovery_active:
 			game.recovery_ready_at[i] = game.time_left-float(frame.hud_state[i])*0.001
 		game.apply_network_taal_hud(i,frame.hud_state[i+2])

@@ -3,7 +3,7 @@ extends RefCounted
 const PORT := 27842
 signal message_received(data: PackedByteArray)
 # Both Forest decks move in this release; older terrain cannot pair safely.
-const VERSION := 8
+const VERSION := 9 # ordered Down edges and replicated command phase
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3

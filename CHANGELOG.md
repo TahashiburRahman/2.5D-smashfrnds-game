@@ -1,5 +1,11 @@
 # Changelog
 
+## V4.0.9: command specials
+
+- Added one original command special for all 11 fighters. Tap Down twice, then Light. A clean hit removes up to 40 HP.
+- Each move uses its own wind-up, strike and recovery pose sequence.
+- Same Wi-Fi matches require both players on 4.0.9.
+
 ## V4.0.8: playtest fixes
 
 - Corrected Blaze’s opening line and recording.

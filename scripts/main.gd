@@ -1611,6 +1611,9 @@ func start_match() -> void:
 		if fighter.cpu:
 			fighter.bot_difficulty = cpu_difficulty
 		fighter.strike.connect(resolve_strike)
+		fighter.command_contact.connect(resolve_command_contact)
+		fighter.command_cue.connect(play_command_cue)
+		fighter.command_surfaces = projectile_platforms
 		fighter.rush_contact.connect(resolve_rush)
 		fighter.movement_cue.connect(battle_audio.play_movement)
 		stage_root.add_child(fighter)
@@ -1837,6 +1840,34 @@ func resolve_rush(attacker) -> void:
 	move["duration"] = float(rush["duration_status"])
 	defense_flash(target.position+Geometry.BODY_CENTER,"EMBER RUSH")
 	apply_combat_hit(attacker,target,move,false,attacker.facing)
+
+func play_command_cue(attacker) -> void:
+	battle_audio.play_command(attacker.fighter_id)
+
+func resolve_command_contact(attacker,target_box: Rect2,source: Vector2) -> void:
+	if not running or paused or ended or not attacker.active or attacker.health()<=0.0:
+		return
+	var target = attacker.opponent
+	if not is_instance_valid(target) or not target.active or target.health()<=0.0 or not target_box.intersects(Geometry.hurtbox(target.position),true):
+		return
+	var point: Vector2 = target.position+Geometry.BODY_CENTER
+	if attacker.command_move.kind in ["sand","shard"]:
+		point.y = target_box.get_center().y
+	if not ProjectileSystem.path_clear(source,point,0.0,projectile_platforms):
+		return
+	# A guard or a dodge consumes this one contact, not a later repeated hit.
+	attacker.attack_fired = true
+	var direction: int = attacker.facing if not attacker.command_move.kind in ["ring","pulse"] else (1 if target.position.x>=attacker.position.x else -1)
+	var tint := Color(str(attacker.command_move.tint))
+	if target.invuln > 0:
+		return
+	if target.guard and target.facing == -direction:
+		impact(point,true,tint,true)
+		return
+	var before: float = target.damage
+	if target.receive_hit(40.0,direction,true,0.85,true):
+		impact(point,true,tint)
+		damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,true)
 
 func resolve_strike(attacker, heavy: bool) -> void:
 	if not running or paused or ended or not attacker.active or attacker.health()<=0.0:

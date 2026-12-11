@@ -1,6 +1,8 @@
 extends CharacterBody2D
 ## Physics and animation state machine. Origin is at the fighter's feet.
 signal strike(attacker, heavy: bool)
+signal command_cue(attacker)
+signal command_contact(attacker, hit_box: Rect2, source: Vector2)
 signal rush_contact(attacker)
 signal movement_cue(action_name: StringName)
 var fighter_name := "Fighter"
@@ -13,7 +15,19 @@ var stage_floor := Vector3(45,1235,470)
 var damage := 0.0
 # Invalidates in-flight attacks when a fighter respawns.
 var respawn_epoch := 0
+const Specials = preload("res://scripts/command_specials.gd")
+const CommandInput = preload("res://scripts/command_input.gd")
+const CommandFx = preload("res://scripts/command_special_fx.gd")
+const CommandPose = preload("res://scripts/command_special_pose.gd")
 const MAX_HP := 100.0
+var command_sequence := CommandInput.new()
+var command_tick := 0
+var command_move: Dictionary = {}
+var command_cooldown := 0.0
+var command_surfaces: Array = []
+var command_fx: Node2D
+var external_command := Callable()
+var network_command_visual := 0
 const FALL_DAMAGE := 25.0
 
 func health() -> float:
@@ -146,6 +160,10 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 		shadow_echo = preload("res://scripts/shadow_echo.gd").new()
 		shadow_echo.settings = profile["shadow_echo"]
 		add_child(shadow_echo)
+	command_fx = CommandFx.new()
+	command_fx.z_index = 10
+	command_fx.hide()
+	add_child(command_fx)
 	position = spawn
 
 func clip(name: StringName) -> void:
@@ -157,6 +175,18 @@ func cpu_heavy_ready() -> bool:
 	return true
 
 var external_input := Callable()
+var held_edge_state := 0
+
+func fresh_action(name: String, bit: int) -> bool:
+	# Touch action_press can land between physics frames. A held-state rising
+	# edge still counts exactly once, while event edges preserve rapid key taps.
+	var held := action(name,true)
+	var fresh := action(name) or (held and (held_edge_state & bit) == 0)
+	if held:
+		held_edge_state |= bit
+	else:
+		held_edge_state &= ~bit
+	return fresh
 
 func action(name: String, held: bool = false) -> bool:
 	if external_input.is_valid():
@@ -291,11 +321,15 @@ func bot_controls() -> float:
 
 func _physics_process(delta: float) -> void:
 	if not active:
+		clear_command()
 		return
+	command_tick += 1
+	command_cooldown = maxf(0.0,command_cooldown-delta)
 	if is_instance_valid(shadow_echo):
 		shadow_echo.tick(delta)
 	damage = clampf(damage+statuses.tick(delta),0.0,MAX_HP)
 	if health() <= 0.0:
+		clear_command()
 		return
 	reflect_left = maxf(0.0,reflect_left-delta)
 	reflect_cd = maxf(0.0,reflect_cd-delta)
@@ -339,12 +373,21 @@ func _physics_process(delta: float) -> void:
 		dodge_now = bot_dodge
 	else:
 		axis = float(action("right", true)) - float(action("left", true)) if external_input.is_valid() else Input.get_axis("p%d_left" % player,"p%d_right" % player)
-		jump_now = action("jump")
-		light_now = action("light")
-		heavy_now = action("heavy")
-		dodge_now = action("dodge")
+		jump_now = fresh_action("jump",1)
+		light_now = fresh_action("light",2)
+		heavy_now = fresh_action("heavy",4)
+		dodge_now = fresh_action("dodge",8)
 		guard_now = action("block",true)
 		down_now = action("down",true)
+	var command_now := false
+	if not cpu:
+		var down_pressed := fresh_action("down",16)
+		# Movement edges retain their normal meaning, including Down + Jump on a ledge.
+		var available := is_on_floor() and stun<=0 and not statuses.locked() and not statuses.has("root") and invuln<=0 and dodge_left<=0 and attack_left<=0 and attack_cd<=0 and command_cooldown<=0 and not (jump_now or jump_buffer>0 or heavy_now or dodge_now or guard_now)
+		if external_command.is_valid():
+			command_now = bool(external_command.call(available))
+		else:
+			command_now = command_sequence.feed(command_tick,down_pressed,light_now,not available)
 	if statuses.has("root") or statuses.locked():
 		jump_now = false
 		jump_buffer = 0.0
@@ -354,6 +397,7 @@ func _physics_process(delta: float) -> void:
 		jump_buffer = 0.12
 	guard = false
 	if stun > 0 or statuses.locked():
+		clear_command()
 		attack_left = 0.0
 		dodge_left = 0.0
 		charge_ready = false
@@ -367,6 +411,8 @@ func _physics_process(delta: float) -> void:
 			rush_ready = false
 		velocity.x = 0.0 if profile.has("blink_distance") else facing*float(profile["dodge_speed"])
 		clip(&"dodge")
+	elif attack_left > 0 and not command_move.is_empty():
+		step_command(delta)
 	elif attack_left > 0:
 		attack_left = maxf(0,attack_left-delta)
 		attack_elapsed += delta
@@ -403,6 +449,8 @@ func _physics_process(delta: float) -> void:
 		elif guard:
 			velocity.x = move_toward(velocity.x,0,2200*delta)
 			clip(&"block")
+		elif command_now and light_now and Specials.MOVES.has(fighter_id):
+			start_command()
 		elif (light_now or heavy_now) and attack_cd <= 0:
 			# bot_controls already chooses facing, including projectile responses.
 			attack_heavy = heavy_now
@@ -469,6 +517,85 @@ func _physics_process(delta: float) -> void:
 # Physics is the authoritative attack clock. Frame index 1 is the strike pose
 # in the existing three-pose clips (prep, strike, recovery); one-frame clips
 # safely fire on their only pose. Weighted frame durations are honored.
+func start_command() -> void:
+	command_move = Specials.MOVES[fighter_id]
+	command_cooldown = Specials.COOLDOWN
+	command_sequence.reset()
+	attack_heavy = false # no standard heavy armor, drain or healing
+	attack_elapsed = 0.0
+	attack_left = Specials.total(command_move)
+	attack_cd = attack_left
+	attack_fired = false
+	clear_shadow_echo()
+	jump_buffer = 0.0
+	velocity.x = 0.0
+	command_cue.emit(self)
+	show_command_pose()
+
+func step_command(delta: float) -> void:
+	var total := Specials.total(command_move)
+	var old := attack_elapsed
+	attack_elapsed = minf(total,attack_elapsed+delta)
+	attack_left = maxf(0,total-attack_elapsed)
+	var speed := Specials.movement(command_move,attack_elapsed)
+	var step := speed*delta*facing
+	# Never dash through the opponent or carry the fighter outside the authored floor.
+	var left := stage_floor.x + Geometry.BODY_SIZE.x*0.5
+	var right := stage_floor.y - Geometry.BODY_SIZE.x*0.5
+	if (step < 0 and position.x < left) or (step > 0 and position.x > right):
+		step = 0.0
+	elif not is_zero_approx(step):
+		var to_edge := (right-position.x) if step>0 else (position.x-left)
+		step = signf(step)*minf(absf(step),maxf(0,to_edge))
+		if is_instance_valid(opponent) and absf(opponent.position.y-position.y)<Geometry.BODY_SIZE.y:
+			var gap: float = (opponent.position.x-position.x)*signf(step)
+			if gap>=0:
+				step = signf(step)*minf(absf(step),maxf(0,gap-Geometry.BODY_SIZE.x))
+	velocity.x = step/maxf(delta,0.0001)
+	var first := float(command_move.windup)
+	var length := float(command_move.active)
+	if not attack_fired and attack_elapsed >= first and old <= first+length:
+		var low := clampf((old-first)/length,0.0,1.0)
+		var high := clampf((attack_elapsed-first)/length,0.0,1.0)
+		var reach := Specials.grounded_reach(position,facing,command_surfaces) if command_move.kind=="sand" else float(command_move.reach)
+		var zone := Specials.hit_box(command_move,position,facing,low,high,reach)
+		if zone.has_area():
+			var source := Geometry.BODY_CENTER + position
+			if command_move.kind in ["sand","shard"]:
+				source.y = zone.get_center().y
+			command_contact.emit(self,zone,source)
+	if attack_left <= 0.0:
+		clear_command()
+	else:
+		show_command_pose()
+
+func show_command_pose() -> void:
+	var elapsed := attack_elapsed
+	var pose := CommandPose.sample(command_move,elapsed)
+	if art.is_playing():
+		art.stop()
+	art.animation = pose.clip
+	art.set_frame_and_progress(clampi(pose.frame,0,art.sprite_frames.get_frame_count(pose.clip)-1),0.0)
+	command_fx.present(command_move,maxf(0.004,elapsed/Specials.total(command_move)),facing)
+
+func clear_command() -> void:
+	command_move = {}
+	command_sequence.reset()
+	if is_instance_valid(command_fx):
+		command_fx.hide()
+
+func projected_command_flags() -> int:
+	if command_move.is_empty():
+		return 0
+	return clampi(1+roundi(30.0*attack_elapsed/Specials.total(command_move)),1,31)
+
+func project_command_flags(value: int) -> void:
+	if value>0 and value<=12 and network_command_visual==0:
+		command_cue.emit(self)
+	network_command_visual = value
+	if is_instance_valid(command_fx):
+		command_fx.present(Specials.MOVES.get(fighter_id,{}),maxf(0.004,float(value-1)/30.0) if value>0 else 0.0,-1 if art.flip_h else 1)
+
 func attack_clip(heavy: bool) -> StringName:
 	return &"heavy_attack" if heavy else &"light_attack"
 
@@ -587,23 +714,26 @@ func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
 		velocity = Vector2.ZERO
 	return applied
 
-func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
+func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0, fixed_damage := false) -> bool:
 	if not active or health() <= 0.0 or invuln > 0:
 		return false
 	clear_shadow_echo()
 	var blocked := guard and facing == -direction
-	damage = clampf(damage+amount*float(profile["damage_taken"])*(float(profile["guard"]) if blocked else 1.0),0.0,MAX_HP)
+	if fixed_damage and blocked:
+		return false
+	damage = clampf(damage+amount*(1.0 if fixed_damage else float(profile["damage_taken"]))*(float(profile["guard"]) if blocked else 1.0),0.0,MAX_HP)
 	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
 	power *= multiplier
 	if is_on_floor():
 		power *= float(profile["ground_resist"])
 	if blocked:
 		power *= 0.30
-	elif is_on_floor() and attack_left>0 and attack_heavy and not attack_fired:
+	elif is_on_floor() and attack_left>0 and attack_heavy and not attack_fired and command_move.is_empty():
 		# Titan's grounded heavy windup reduces knockback, not incoming damage.
 		power *= float(profile.get("heavy_armor",1.0))
 	velocity = Vector2(direction*power,-power*0.47)
 	stun = 0.13 if blocked else clampf(0.21+damage*0.0015,0.21,0.65)
+	clear_command()
 	attack_left = 0
 	strike_active_tick = false
 	dodge_left = 0
@@ -650,6 +780,7 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 		respawn_x = mid-exit_side*offset
 		respawn_facing = int(exit_side)
 	respawn_epoch += 1
+	clear_command()
 	clear_shadow_echo()
 	reflect_left = 0.0
 	reflect_cd = 0.0
