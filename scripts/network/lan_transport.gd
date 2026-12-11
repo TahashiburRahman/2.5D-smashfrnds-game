@@ -3,7 +3,7 @@ extends RefCounted
 const PORT := 27842
 signal message_received(data: PackedByteArray)
 # Same map index, different Neon geometry. Reject mixed old/new builds.
-const VERSION := 5
+const VERSION := 6
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3

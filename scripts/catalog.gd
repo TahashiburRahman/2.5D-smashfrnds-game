@@ -21,7 +21,14 @@ const MAPS = [
 		"play_frame":Rect2(-74.0000,70.0000,1428.0000,580.0000),
 		"preview_crop":Rect2(40,182.4000,1456,655.2000),
 		"fall_x":Vector2(-168.0000,1448.0000)},
-	{"id":"bazaar", "name":"Golden Bazaar", "file":"golden_bazaar_sunset_arena.png", "floor":Vector3(48,1232,434), "ledges":[Vector3(139,383,305),Vector3(899,1138,305)]}
+	{"id":"bazaar", "name":"Golden Bazaar", "file":"golden_bazaar_sunset_arena.png",
+		"floor":Vector3(-116.0440,1400.4396,464.3956),
+		"ledges":[Vector3(133.4066,434.5055,329.2308),Vector3(848.7912,1153.1868,329.2308)],
+		"world_frame":Rect2(-160,0,1600,720),
+		"image_rect":Rect2(-203.9560,-249.8901,1687.9121,1125.2747),
+		"play_frame":Rect2(-132.5275,57.8022,1545.0549,615.3846),
+		"preview_crop":Rect2(40,227.4000,1456,655.2000),
+		"fall_x":Vector2(-221.0440,1505.4396)}
 ]
 # Keep these out of the base protocol catalog. Arena Lab is local play only.
 const LAB_MAP_ROOT = "res://extras/arena_lab/art/"
