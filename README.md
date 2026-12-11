@@ -2,11 +2,17 @@
 
 **An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
 
-[Play the latest source](#play-v4-from-source) · [Download the public preview](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
+[Download the latest Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-android-touch.1/SmashFrnds-V4-Android-Touch.apk) · [Play the latest source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
 ![Blaze versus Meilin on Neon Rooftop, with the two-thumb touch controls visible](docs/screenshots/v4-mobile-match.webp)
 
-*Actual V4 gameplay capture from the latest source, shown with the mobile layout. The public preview below is an earlier build.*
+*Actual V4 gameplay capture from the latest source, shown with the mobile layout. This layout is included in the latest Android APK.*
+
+## Download for Android
+
+**[Download SmashFrnds V4 Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-android-touch.1/SmashFrnds-V4-Android-Touch.apk)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.0-android-touch.1)
+
+This is the current Android build with the two-thumb layout, per-button settings, Taal, and both offline Arena Lab stages. It supports ARM64 and x86-64. Android may ask you to allow app installs from your browser or file manager. Since this is a newly debug-signed APK, an earlier preview with a different signature may need to be removed before installation; uninstalling clears local settings.
 
 ## What's new in V4
 
@@ -17,7 +23,7 @@
 
 ## Download V4 Preview
 
-**These public binaries are the earlier `v4.0.0-preview.1` build:** ten fighters and three arenas. They don’t include Taal, the two new arenas, or the touch redesign shown above. For the latest game, use [the V4 source instructions](#play-v4-from-source). See the [submission checkpoint](docs/V4_CHECKPOINT.md) for the separate judging build.
+**This section contains the earlier `v4.0.0-preview.1` build:** ten fighters and three arenas. They don’t include Taal, the two new arenas, or the touch redesign shown above. Use the [current Android download](#download-for-android) or [build the latest source](#play-v4-from-source). See the [submission checkpoint](docs/V4_CHECKPOINT.md) for the separate judging build.
 
 [Download the preview all-platform ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-All-Platforms.zip) (Windows, macOS, Android, and an **unsigned iPhone IPA that cannot be installed**) or choose a platform below.
 
@@ -59,6 +65,12 @@ Choose **Back · Standard Roster** to return to the regular ten-fighter menu and
 | Dodge / signature movement | R | U |
 
 Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show collision geometry, and **F4** to show FPS. On Android and iPhone, open **Pause → Edit Touch Layout** to move individual controls. Tap a control in the editor to set its size and opacity. Default size, default opacity, and handedness are in the pause menu.
+
+## Project structure
+
+- [Match and interface](scripts/main.gd): stage setup, combat resolution, match flow, and HUD.
+- [Fighter state](scripts/fighter.gd) and [catalog](scripts/catalog.gd): fighter movement and animation; asset and arena definitions.
+- [Shared touch controls](scripts/mobile_controls.gd) and [mobile viewport handling](scripts/mobile_platform.gd): one Android/iPhone input map, with separate safe-area handling.
 
 ## V4 platform status
 
