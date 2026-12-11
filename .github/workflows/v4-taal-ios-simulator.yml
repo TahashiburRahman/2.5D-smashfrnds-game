@@ -18,8 +18,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     env:
-      GAME_SHA: 16ff63688bfa18a68b37d044f0945383c22ca135
-      GAME_TREE: fbc94dab94e7dc7427a75883756d9cbe80545d3b
+      GAME_SHA: d2a36cae8c68715e42edee71f30e4aa73833e75e
+      GAME_TREE: 0484fe2e1a7eb2300609d139ba28b9e3912d079f
       GODOT_BASE: https://github.com/godotengine/godot-builds/releases/download/4.3-stable
       TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
     steps:
@@ -33,7 +33,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git merge-base --is-ancestor "$GAME_SHA" HEAD
+          if ! git cat-file -e "$GAME_SHA^{commit}"; then
+            git fetch --no-tags origin "$GAME_SHA"
+          fi
           [[ "$(git rev-parse "$GAME_SHA^{tree}")" == "$GAME_TREE" ]]
           git worktree add --detach "$RUNNER_TEMP/v4-taal-source" "$GAME_SHA"
           [[ "$(git -C "$RUNNER_TEMP/v4-taal-source" rev-parse HEAD)" == "$GAME_SHA" ]]
@@ -108,7 +110,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: SmashFrnds-V4-Taal-iPhone-Simulator-Evidence
+          name: SmashFrnds-V4-d2a36ca-iPhone-Simulator-Evidence
           path: ${{ runner.temp }}/v4-taal-evidence/
           if-no-files-found: warn
           retention-days: 3
