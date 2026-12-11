@@ -2,6 +2,10 @@
 
 **An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
 
+![Nine seconds of Storm Observatory gameplay: a fighter lands a hit, blocks, and falls for a 25 HP penalty while the upper ledge slides](docs/screenshots/v4-gameplay.webp)
+
+*4.0.6 gameplay on Storm Observatory: hit, block, and a 25 HP fall with respawn. Recorded in Godot with scripted inputs.*
+
 **4.0.6 Responsive Arenas:** [Download Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk) · [Download Windows EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4.exe) · [Other downloads](#download-v4-for-all-platforms)
 
 [Play from source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
@@ -9,10 +13,6 @@
 <p align="center">
   <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
 </p>
-
-![Blaze and Meilin fight on the rebuilt Neon Rooftop, with all eight customizable Android controls visible](docs/screenshots/v406-android-neon-rooftop.webp)
-
-*Actual 4.0.6 Android emulator capture from the published APK. [Test and capture evidence](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48767584446).*
 
 ## Download V4 for all platforms
 
@@ -35,6 +35,23 @@ The published APK was installed and tested in live Neon Rooftop, Forest Ruins, a
 
 [Previous four-platform release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.5) · [All archived releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases)
 
+## Screenshots
+
+Desktop views were captured in Godot from the 4.0.6 release source, then resized. The Android image is from the published APK running on an Android 14 emulator.
+
+| | | |
+| --- | --- | --- |
+| ![The 11-fighter carousel shows Taal and Meilin with separate P1 and P2 selection cards](docs/screenshots/v4-02-hero-select.webp)<br>**Hero Select** | ![Two fighters on a blue-hour rooftop with a wide service deck and two lit gantries](docs/screenshots/v4-03-neon-rooftop.webp)<br>**Neon Rooftop** | ![Two fighters ride chained platforms above the forest sluice, with the loose chain between them](docs/screenshots/v4-04-forest-ruins.webp)<br>**Forest Ruins** |
+| ![Two fighters face off above a canal market with sandstone ledges and merchant stalls](docs/screenshots/v4-05-golden-bazaar.webp)<br>**Golden Bazaar** | ![Taal fights on the wide waterside pier beneath two raised platforms at dusk](docs/screenshots/v4-06-ferry-ghat-at-dusk.webp)<br>**Ferry Ghat at Dusk** | ![Titan stands on the sliding west platform while Shade waits on the fixed east ledge](docs/screenshots/v4-07-storm-observatory.webp)<br>**Storm Observatory** |
+
+| Mode & Arena | Match finish |
+| --- | --- |
+| ![Match Setup shows mode choices and the arena carousel with its Ready button](docs/screenshots/v4-01-mode-and-arena.webp)<br>**Match Setup** | ![Blaze wins as Titan drops to zero health and the K.O. banner appears above Storm Observatory](docs/screenshots/v4-08-knockout.webp)<br>**K.O.** · [Results screen](docs/screenshots/v4-09-results.webp) |
+
+![Blaze and Meilin fight on the rebuilt Neon Rooftop with all eight customizable Android touch controls visible](docs/screenshots/v406-android-neon-rooftop.webp)
+
+*Android: two-thumb controls and live match HUD.*
+
 ## Responsive Arenas (4.0.6)
 
 - Five rebuilt arenas stay centered across screen sizes without stretching the stage.
@@ -42,7 +59,7 @@ The published APK was installed and tested in live Neon Rooftop, Forest Ruins, a
 
 ## Presentation redesign (4.0.5)
 
-The four downloads above share the same 4.0.5 source. Windows and both Mac architectures passed native export tests; the unsigned iPhone IPA was compiled, not installed on a device.
+This UI redesign shipped in 4.0.5 and carries forward in 4.0.6.
 
 - **Loading and widescreen:** Illustrated launch art, a Titan strip that disappears before Start, and stage-specific side art that leaves the original arena and platform collisions untouched.
 - **Mode & Arena:** Visible mode buttons and an arena preview you can swipe, drag or browse with arrows. **Ready** opens Hero Select.
