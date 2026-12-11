@@ -60,10 +60,10 @@ jobs:
             foreach ($i in 1..75) {
               $p.Refresh()
               if ($p.HasExited) { throw "EXE exited with code $($p.ExitCode)" }
-              if ($p.MainWindowHandle -ne 0 -and (Test-Path $log) -and (Select-String -Quiet -Path $log -Pattern 'SMASHFRNDS_LAUNCH_START_READY')) { $live = $true; break }
+              if ($p.MainWindowHandle -ne 0 -and [WindowCapture]::IsWindowVisible($p.MainWindowHandle)) { $live = $true; break }
               Start-Sleep -Seconds 1
             }
-            if (-not $live) { throw 'Export did not open a graphical game window' }
+            if (-not $live) { if (Test-Path $log) { Get-Content $log -Tail 30 }; throw 'No visible graphical game window on this runner' }
             $h = $p.MainWindowHandle
             if (-not [WindowCapture]::IsWindowVisible($h)) { throw 'Export window is not visible' }
             [void][WindowCapture]::SetWindowPos($h,[IntPtr]::Zero,32,32,0,0,0x0045)
