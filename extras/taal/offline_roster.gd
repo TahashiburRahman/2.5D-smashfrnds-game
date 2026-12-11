@@ -31,6 +31,9 @@ func _ready() -> void:
 	catalog = ExperimentalCatalog.new()
 	super._ready()
 
+func mobile_settings_path() -> String:
+	return "user://taal_lab_mobile_controls.cfg"
+
 func enable_optional_modes() -> bool:
 	return false
 

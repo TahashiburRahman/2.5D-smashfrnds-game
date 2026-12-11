@@ -17,6 +17,7 @@ func run() -> void:
 	await process_frame
 	var game = current_scene
 	check(game.catalog.roster.size()==10 and game.lan!=null,"standard kept ten and LAN")
+	var stock_path: String = game.mobile_settings_path()
 	var entry := game.menu.find_child("TaalLabEntry",true,false) as Button
 	check(entry!=null and entry.visible and not entry.disabled,"Taal Lab button visible and enabled")
 	entry.pressed.emit()
@@ -24,6 +25,7 @@ func run() -> void:
 	await process_frame
 	game = current_scene
 	check(game.catalog.roster.size()==11 and game.lan==null and game.pick1.selected==10,"entry opens offline picker on Taal")
+	check(game.mobile_settings_path()!=stock_path,"experimental touch settings do not overwrite standard layout")
 	var back := game.menu.find_child("TaalLabExit",true,false) as Button
 	check(back!=null and back.visible and not back.disabled,"Back button visible")
 	back.pressed.emit()
