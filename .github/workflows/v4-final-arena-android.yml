@@ -1,4 +1,4 @@
-name: Validate SmashFrnds V4 Taal and Ferry Ghat on Android
+name: Validate SmashFrnds V4 redesigned touch controls on Android
 on:
   push:
     branches: [qa/v4-android-launch]
@@ -12,12 +12,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SOURCE_SHA: d2a36cae8c68715e42edee71f30e4aa73833e75e
-      SOURCE_TREE: 0484fe2e1a7eb2300609d139ba28b9e3912d079f
+      SOURCE_SHA: b602992cd3b14df7d73ee92c2e115a879ee1d9fb
+      SOURCE_TREE: 90da5ae64dbd33252482f2d52ee799f1dc6977ef
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d2a36cae8c68715e42edee71f30e4aa73833e75e
+          ref: b602992cd3b14df7d73ee92c2e115a879ee1d9fb
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -326,7 +326,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SmashFrnds-V4-Final-Arena-Android-14-evidence
+          name: SmashFrnds-V4-Touch-Redesign-Android-14-evidence
           path: emulator-evidence/
           if-no-files-found: ignore
           retention-days: 3
