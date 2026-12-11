@@ -6,34 +6,26 @@
 
 *4.0.6 gameplay on Storm Observatory: hit, block, and a 25 HP fall with respawn. Recorded in Godot with scripted inputs.*
 
-**4.0.6 Responsive Arenas:** [Download Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk) · [Download Windows EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4.exe) · [Other downloads](#download-v4-for-all-platforms)
-
-[Play from source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
+[Download SmashFrnds 4.0.6](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
 <p align="center">
   <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
 </p>
 
+<a id="download-for-android"></a>
+
 ## Download V4 for all platforms
 
-All four 4.0.6 packages use the same verified source. The iPhone IPA is unsigned and cannot be installed until signed and provisioned.
+**Current release: 4.0.6 · Responsive Arenas.** Choose your device below.
 
-**[Download all four builds in one ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Four-Platform.zip)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6)
-
-| Platform | Latest download | Install notes |
+| Platform | Download | Install notes |
 | --- | --- | --- |
-| Windows | [4.0.6 standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4.exe) | Unsigned; 643 checks passed on the exported EXE. |
-| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. Export smoke-tested on both. |
-| Android | [4.0.6 Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64, debug-signed. Three live matches verified on an Android 14 emulator. |
-| iPhone | [Unsigned iPhone IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned. |
+| Android | [Download APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64; debug-signed. Uninstalling an older APK to resolve a signing conflict can clear local settings. |
+| Windows | [Download EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4.exe) | Standalone x64; unsigned. |
+| macOS | [Download app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. |
+| iPhone | **No installable download** | [Unsigned developer IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-iPhone-UNSIGNED.ipa) requires signing and provisioning. |
 
-### Download for Android
-
-**[Download SmashFrnds 4.0.6 for Android](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk)** · [Android release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6)
-
-The published APK was installed and tested in live Neon Rooftop, Forest Ruins, and Storm Observatory matches on a wide Android 14 emulator. If Android reports a signing conflict with an older APK, a clean install may be required; uninstalling can clear local settings.
-
-[Previous four-platform release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.5) · [All archived releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases)
+[Release notes, checksums, and optional bundle](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6) · [Older versions](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases)
 
 ## Screenshots
 
@@ -76,21 +68,6 @@ This UI redesign shipped in 4.0.5 and carries forward in 4.0.6.
 - **Made for two thumbs:** Original touch-button sprites, with two aligned four-button clusters. Jump sits over the arrows, and Light stays at the outer edge of the attack cluster. Move, resize, and change opacity for each button, or mirror the layout.
 - **11 fighters and 5 offline arenas:** Play Taal and pick Ferry Ghat at Dusk or Storm Observatory without opening a separate lab.
 
-## Download V4 Preview
-
-**This section contains the earlier `v4.0.0-preview.1` build:** ten fighters and three arenas. They don’t include Taal, the two new arenas, or the touch redesign shown above. Use the [current Android download](#download-for-android) or [build the latest source](#play-v4-from-source). See the [submission checkpoint](docs/V4_CHECKPOINT.md) for the separate judging build.
-
-[Download the preview all-platform ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-All-Platforms.zip) (Windows, macOS, Android, and an **unsigned iPhone IPA that cannot be installed**) or choose a platform below.
-
-| Platform | Download | Before you install |
-| --- | --- | --- |
-| Windows | [Standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-Windows.exe) | Unsigned Windows application. |
-| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. |
-| Android | [APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-Android.apk) | Debug-signed; ARM64 and x86_64. |
-| iPhone | [Unsigned arm64 IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned through Apple. |
-
-[Release notes](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.0-preview.1) · [Checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SHA256SUMS.txt) · [License notices](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-Licenses.zip)
-
 ## Play V4 from source
 
 1. Clone or download this repository.
@@ -104,8 +81,6 @@ Reach **0 HP** and you’re knocked out. Falling out of the arena costs **25 HP*
 Choose **Taal** in Hero Select. In the source redesign, move to the previous card from Blaze to wrap to Taal. He can be either player in a local match or the CPU opponent. His **Downbeat** heavy rewards timing on the rhythm. Taal is still a balance preview.
 
 Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the normal **Arena** selector. All five arenas and all eleven fighters are available offline and in **Wi-Fi 1v1 Preview**. Both players need the same release.
-
-In the older `v4.0.0-builds.1` release, the same offline content is in **Taal Lab · Offline**.
 
 ## Controls
 
@@ -132,29 +107,20 @@ Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show colli
 
 ## V4 platform status
 
-Published **v4.0.4** reached a match on a wide Android 14 emulator and received native desktop checks. Its arm64 iPhone IPA is unsigned and not installable until signed and provisioned. The table below documents the older V4 Preview CI, not the source redesign or physical-device testing.
+Verification for the current **v4.0.6** release:
 
-| Platform | V4 format | Verification |
-| --- | --- | --- |
-| Windows | x64 EXE | Exported game passed all 610 checks on a Windows runner. |
-| macOS | Universal app in a ZIP | Exported game passed all 610 checks on both Intel and Apple Silicon runners. Ad-hoc signed, not notarized. |
-| Android | Debug-signed APK | Installed and reached the menu in an Android 14 emulator. |
-| iPhone | Unsigned arm64 IPA | Compiled and packaged with Xcode. **Not installable** until signed and provisioned; no device launch verified. |
+| Platform | Verification |
+| --- | --- |
+| Android | Published APK installed on an Android 14 emulator and reached live matches in Neon Rooftop, Forest Ruins, and Storm Observatory. |
+| Windows | Exported EXE passed 643 smoke checks. |
+| macOS | Universal app passed exported smoke tests on Intel and Apple Silicon. |
+| iPhone | Xcode device build compiled; the published archive is unsigned. No physical-device launch verified. |
 
-[Desktop CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705775496) · [Android CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705875251) · [iPhone build CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705438933)
+[Current release verification workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48767584446)
 
 **Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. Choose **Same Wi-Fi (1 vs 1)** in Mode & Arena and then **Wi-Fi Lobby** after selecting fighters. Wi-Fi supports all eleven fighters and five arenas. Healing is optional and follows the host’s choice.
 
-## Older public downloads: v1.5.0
-
-These are not V4. The older game uses stocks and ring-outs instead of the V4 HP rules. Exported builds do not require Godot. Windows may warn about the unsigned EXE, and Gatekeeper may block the non-notarized Mac preview.
-
 <!-- downloads:start -->
-| Download | Platform | Availability |
-| --- | --- | --- |
-| [SmashFrnds-v1.5.0.exe](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0/SmashFrnds-v1.5.0.exe) | Windows x64 | Standalone EXE (unsigned) |
-| [SmashFrnds.app (Mac ZIP)](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0-macos-preview.1/SmashFrnds-v1.5.0-macos-universal.zip) | Intel & Apple Silicon | Ad-hoc signed; Gatekeeper may block |
-| [SmashFrnds Windows + Mac ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0-macos-preview.1/SmashFrnds-v1.5.0-windows-macos.zip) | Both platforms | Standalone EXE and .app together |
 <!-- downloads:end -->
 
 <details>
