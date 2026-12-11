@@ -25,7 +25,7 @@
 | macOS | [Download app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. |
 | iPhone | **No installable download** | [Unsigned developer IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-iPhone-UNSIGNED.ipa) requires signing and provisioning. |
 
-[Release notes, checksums, and optional bundle](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6) · [Older versions](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases)
+[Release notes, checksums, and optional bundle](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6)
 
 ## Screenshots
 
