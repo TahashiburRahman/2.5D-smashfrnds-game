@@ -1,33 +1,59 @@
 <p align="center">
-  <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="380">
+  <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="320">
 </p>
 
 # SmashFrnds
 
-**Previously published build: v1.5.0 (December 10, 2026).** [Release notes](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Passing release CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898)
+An original 2.5D platform fighter built in Godot. Pick one of ten fighters, choose one of three arenas, and fight a friend locally or take on the CPU.
 
-An original 2.5D platform fighter built in Godot 4. Ten distinct fighters, three arenas, local two-player combat and a single-player CPU opponent. Fight with signature abilities in local offline matches. The current source uses health-only combat.
+[Play V4 from source](#play-v4-from-source) · [Controls](#controls) · [Platform status](#v4-platform-status) · [Changelog](CHANGELOG.md)
 
-## V4 submission candidate
+## What's new in V4
 
-V4 is a private, three-platform submission candidate, not a public release. It keeps ten playable fighters and three arenas. New in V4: animated face-off selection with fighter stories, 130 optional voiced cues with captions, branded startup and loading, and a larger Fight button on compact layouts. The 40 concept designs are a separate Roster Lab experiment, not additional playable characters.
+- **Fighter select:** Animated face-offs, character stories, and 130 optional voiced cues with captions.
+- **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
+- **Touch layouts:** A larger Fight button on compact screens and iPhone safe-area handling for the picker, HUD, pause menu, and touch controls.
 
-**Play:** Pick a fighter for **P1** and **Opponent**, then choose **Fight**. Match options include local versus and Easy, Normal, or Hard CPU. At 0 HP the fighter is knocked out. Falling out of the arena costs 25 HP; a surviving fighter reappears on the opposite side. Dropping from an upper platform to the floor is safe. At timeout the higher HP wins; tied HP is a draw.
+## Play V4 from source
 
-| Platform | V4 package | Verification |
+1. Clone or download this repository.
+2. Open `project.godot` in **Godot 4.3** and press **F5**.
+3. Select **Player one** and **Opponent**, choose an arena and mode, then press **Fight**.
+
+Reach **0 HP** and you’re knocked out. Falling out of the arena costs **25 HP** and respawns you on the opposite side if you survive. Dropping through an upper platform to the floor is safe. If time runs out, higher HP wins; a tie is a draw.
+
+## Controls
+
+| Action | Player 1 | Player 2 |
 | --- | --- | --- |
-| Windows | x64 EXE | Package structure and embedded content checked |
-| macOS | Universal Intel/Apple Silicon app ZIP | Bundle and embedded content checked; ad hoc, not notarized |
-| Android | Debug-signed APK | Package identity, alignment, signature and content checked |
-| iPhone | No runnable V4 build in the submission | The earlier simulator launch was V3 only |
+| Move | A / D | Left / Right |
+| Jump | W | Up |
+| Drop through platform | S + W | Down + Up |
+| Light attack | F | J |
+| Heavy attack | G | K |
+| Block | H | L |
+| Dodge / signature movement | R | U |
 
-Package checks are not device launches. Wi-Fi 1v1 is a [LAN preview](docs/V2_LAN_PREVIEW.md) tested between two Linux processes in V4, not verified four-platform play and not internet matchmaking. Download the single submission ZIP from the private handoff, not the historical links below.
+Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show collision geometry, and **F4** to show FPS. Mobile builds use on-screen controls.
 
-## Pick up development here
+## V4 platform status
 
-Read the [V4 checkpoint](docs/V4_CHECKPOINT.md), [contributor handoff](AGENTS.md), [skill index](SKILLS.md), and [changelog](CHANGELOG.md#v4-submission-candidate). The checkpoint identifies the tested commit, known limitations, and the exact distinction between source and package tests.
+V4 source is on `main`. There is no public V4 download in GitHub Releases. The table shows what was verified on V4 CI builds, not on physical devices.
 
-## Historical v1.5.0 downloads
+| Platform | V4 format | Verification |
+| --- | --- | --- |
+| Windows | x64 EXE | Exported game passed all 610 checks on a Windows runner. |
+| macOS | Universal app in a ZIP | Exported game passed all 610 checks on both Intel and Apple Silicon runners. Ad-hoc signed, not notarized. |
+| Android | Debug-signed APK | Installed and reached the menu in an Android 14 emulator. |
+| iPhone | Unsigned arm64 IPA | Compiled and packaged with Xcode. **Not installable** until signed and provisioned; no device launch verified. |
+
+[Desktop CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705775496) · [Android CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705875251) · [iPhone build CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705438933)
+
+**Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. Taal and the expanded roster are experimental and not part of V4 on `main`.
+
+## Older public downloads: v1.5.0
+
+These are not V4. The older game uses stocks and ring-outs instead of the V4 HP rules. Exported builds do not require Godot. Windows may warn about the unsigned EXE, and Gatekeeper may block the non-notarized Mac preview.
 
 <!-- downloads:start -->
 | Download | Platform | Availability |
@@ -37,11 +63,10 @@ Read the [V4 checkpoint](docs/V4_CHECKPOINT.md), [contributor handoff](AGENTS.md
 | [SmashFrnds Windows + Mac ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v1.5.0-macos-preview.1/SmashFrnds-v1.5.0-windows-macos.zip) | Both platforms | Standalone EXE and .app together |
 <!-- downloads:end -->
 
-The Mac app is a directory bundle and is delivered in a ZIP preserving its executable permissions. The combined ZIP contains the actual standalone Windows EXE and the Mac .app, not nested platform ZIPs. No Godot installation is needed. The Windows EXE is unsigned; Windows may show SmartScreen warnings. The Mac preview is ad-hoc signed, not Apple notarized; Gatekeeper may block downloaded copies. [Mac build status](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/workflows/macos-build.yml) · [Windows checksums and release history](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases).
+<details>
+<summary>Older screenshots (before the V4 picker)</summary>
 
-## Historical in-game screenshots
-
-These captures predate the V4 picker. The gameplay images are actual viewport captures; the loading-screen illustration is promotional artwork, not a gameplay scene.
+The gameplay shots are actual captures. The loading-screen image is an illustration.
 
 <!-- screenshot-gallery:start -->
 ![Loading screen](docs/screenshots/00-loading-screen.png)
@@ -50,45 +75,23 @@ These captures predate the V4 picker. The gameplay images are actual viewport ca
 ![Local multiplayer](docs/screenshots/03-local-multiplayer.png)
 <!-- screenshot-gallery:end -->
 
-## Features
+</details>
 
-- Ten HD RGBA character animation atlases, ten matching portraits and three arena backgrounds.
-- Signature combat, directional blocking, status effects, projectile clashes, deflection and reflection.
-- Health-only three-minute matches, local versus and CPU opponent in current source.
-- Physics-synchronized attack poses, shared collision geometry, and 1.25× character scale.
-- Redesigned character selection, cinematic loading banner, and Performance / Balanced / High graphics presets.
-- F3 collision diagnostics and F4 FPS display.
+## Development
 
-## Controls
+Run `python3 tests/check_assets.py` and the Godot smoke probe below. `tests/check_release_ready.py` is the historical v1.5.0 gate, not a V4 check.
 
-| Action | Player 1 | Player 2 |
-| --- | --- | --- |
-| Move | A / D | Left / Right |
-| Jump | W | Up |
-| Drop through platform | S + W | Down + Up |
-| Light | F | J |
-| Heavy | G | K |
-| Block | H | L |
-| Dodge / signature movement | R | U |
+```sh
+godot --headless --path . --editor --import
+godot --headless --path . --fixed-fps 60 --script tests/smoke_test.gd
+```
 
-P toggles controls, Esc pauses, F3 displays collision geometry, F4 displays FPS. In current source, the health bar drives knockouts. The old v1.5.0 binaries instead use stocks and ring-outs.
+[V4 checkpoint](docs/V4_CHECKPOINT.md) · [Export presets and validation](docs/V4_ARTIFACT_CI.md) · [iPhone build notes](docs/IOS_V4_VALIDATION.md) · [Contributor handoff](AGENTS.md) · [Skill index](SKILLS.md)
 
-## Historical release verification
-
-Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c2843d095c9c78cc. [Release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v1.5.0) · [Successful release workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48516309898). All ten HD atlas hashes and final asset gate passed; Linux source, Windows source and Windows standalone EXE each passed 593/593 checks; 45/45 graphical crossmatches (1,413/1,413 checks), 38/38 UI checks, 57/57 animation render checks and 180/180 balance simulations completed. Both downloadable executable and ZIP SHA-256 verified. Legacy branch deletion succeeded.
-
-## Development and validation
-
-Open `project.godot` with Godot 4.3 or later (Compatibility renderer). The custom Blaze and Meilin logo is configured for the project window and both desktop export presets. When exporting Windows with Godot 4.3, configure the [rcedit](https://github.com/electron/rcedit/releases) executable under Editor Settings → Export → Windows before building; the older Windows CI recipes may need this setup as well. For V4, run `python tests/check_assets.py`, the Godot headless smoke probe, and the relevant graphical tests. `tests/check_release_ready.py` is the historical v1.5.0 gate and is not a V4 check. See [V4 artifact validation](docs/V4_ARTIFACT_CI.md) and [iPhone validation](docs/IOS_V4_VALIDATION.md). See the [V4 checkpoint](docs/V4_CHECKPOINT.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
-
-V4 development is tracked in [the V4 checkpoint](docs/V4_CHECKPOINT.md). A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
-
-Graphical CI uses software rendering. It cannot certify pixel-perfect artwork or FPS on every GPU. Earlier development history is retained in Git, not required as an active branch; source documentation and development screenshots are excluded from exported builds.
-
-## Licensing and code signing policy
+## Licensing and signing
 
 | Item | What it covers |
 | --- | --- |
 | [Project license](LICENSE) | GPL-3.0-only for the owner’s code and qualifying original artwork. The [licensing scope](LICENSING.md) and [art notice](assets/LICENSE.md) explain what the same GPL terms cover; they do not add a second project license. |
 | [Godot and third-party notices](licenses/) | The engine and its dependencies retain their own terms. See the [asset rights audit](docs/ASSET_LICENSE_AUDIT.md) and [voice credits](docs/FIGHTER_VOICE_CREDITS.json). |
-| [Code signing](docs/CODE_SIGNING_POLICY.md) | Signing is separate from the license. Distribution-signed iPhone builds are not part of this draft. |
+| [Code signing](docs/CODE_SIGNING_POLICY.md) | Signing is separate from the license. There is no distribution-signed V4 iPhone build. |
