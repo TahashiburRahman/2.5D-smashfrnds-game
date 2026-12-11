@@ -1,5 +1,28 @@
 # SmashFrnds V4 submission checkpoint
 
+## Final judging build
+
+- Runtime source: [`d2a36ca`](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/tree/d2a36cae8c68715e42edee71f30e4aa73833e75e), merged as `4dec127`.
+- Archive: `SmashFrnds-V4-Complete-Taal-and-Maps.zip` (275,151,411 bytes).
+- SHA-256: `f7718fad45c456fde1fcee01a6119739f36e678e4af454853d0372deab5836a6`.
+- The archive was delivered privately. The public `v4.0.0-preview.1` downloads intentionally remain on the earlier ten-fighter, three-arena build.
+- Windows EXE, universal macOS app, debug-signed Android APK, and an unsigned iPhoneOS IPA. The last is not installable until signed and provisioned. It is not the separate iPhone Simulator build.
+- **Taal Lab · Offline** contains Taal, Ferry Ghat at Dusk, and Storm Observatory. Standard play and LAN keep the original ten fighters and three arenas.
+
+| Check | Result |
+| --- | --- |
+| Merged source | 610 gameplay, 780 arena collisions, 73 two-process LAN checks, and 6 Lab entry checks passed |
+| Export contents | Taal and both new arena assets verified in all four platform builds |
+| Native graphics | Windows and macOS rendered a Taal match from the exact merged source on hosted runners |
+| Android 14 emulator | Independently rebuilt debug APK from the exact source entered a Taal match at Ferry Ghat |
+| iPhone Simulator | Exact source launched to fighter select; no gameplay or physical-device install proven |
+
+These checks do not certify mixed physical-device LAN. Start future work with [AGENTS.md](../AGENTS.md), [the project skills](../SKILLS.md), and [arena geometry notes](ARENA_LAB.md). Preserve the final judging archive as a reproducible reference rather than changing it for documentation-only edits.
+
+## Historical: earlier submission candidate
+
+The remaining notes document a prior three-platform candidate. Its source and hash are retained for traceability, not for use as the final submission.
+
 **Pinned runtime source:** `5164da847ab2a36a149e6ad5258fc1cf62831f49`
 
 **Submission ZIP SHA-256:** `1128b7f9fdd84d422779167663223caa3f82547f5937ed6532f2137b9e2fc4a8`
