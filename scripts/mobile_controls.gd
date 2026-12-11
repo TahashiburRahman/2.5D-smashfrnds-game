@@ -4,12 +4,12 @@ const BUTTONS := [
 	{"action":"p1_left","label":"<","center":Vector2(86,512),"radius":64.0},
 	{"action":"p1_right","label":">","center":Vector2(250,512),"radius":64.0},
 	{"action":"p1_down","label":"DOWN","center":Vector2(168,644),"radius":56.0},
-	# Thumb arc: primary attack at the outer corner, heavy inward.
-	{"action":"p1_light","label":"LIGHT","center":Vector2(1190,632),"radius":64.0},
-	{"action":"p1_heavy","label":"HEAVY","center":Vector2(1028,641),"radius":64.0},
-	{"action":"p1_jump","label":"JUMP","center":Vector2(240,354),"radius":64.0},
-	{"action":"p1_block","label":"BLOCK","center":Vector2(1030,481),"radius":60.0},
-	{"action":"p1_dodge","label":"DODGE","center":Vector2(875,530),"radius":60.0},
+	# Two thumb diamonds; keep the primary attack closest to the outer edge.
+	{"action":"p1_light","label":"LIGHT","center":Vector2(1194,512),"radius":64.0},
+	{"action":"p1_heavy","label":"HEAVY","center":Vector2(1030,512),"radius":64.0},
+	{"action":"p1_jump","label":"JUMP","center":Vector2(168,380),"radius":64.0},
+	{"action":"p1_block","label":"BLOCK","center":Vector2(1112,380),"radius":60.0},
+	{"action":"p1_dodge","label":"DODGE","center":Vector2(1112,644),"radius":60.0},
 ]
 const ARCADE_SKIN := preload("res://assets/ui/touch_arcade.svg")
 const ARCADE_CELL := 128.0

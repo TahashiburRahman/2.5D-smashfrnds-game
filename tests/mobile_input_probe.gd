@@ -121,8 +121,12 @@ func run() -> void:
 		var above: Vector2 = controls.button_center(jump)
 		var movement_arrow: Vector2 = controls.button_center(Controls.BUTTONS[1])
 		var edge := 1280.0 if not handed else 0.0
-		check(absf(outer.x-edge) < absf(inner.x-edge), "Primary attack is outermost")
-		check((above.x < 640.0) != handed and above.y < movement_arrow.y and absf(above.x-movement_arrow.x) < 24.0, "Jump mirrors with the movement cluster above the arrows")
+		check(absf(outer.x-edge) < absf(inner.x-edge) and is_equal_approx(outer.y,inner.y), "Primary attack is outermost on the attack row")
+		var top: Vector2 = controls.button_center(attacks[2])
+		var bottom: Vector2 = controls.button_center(attacks[3])
+		check(top.y < outer.y and bottom.y > outer.y and is_equal_approx(top.x,bottom.x), "Block and dodge align above and below the attack row")
+		check(is_equal_approx(top.y,above.y) and is_equal_approx(top.x+above.x,1280.0), "Movement and attack diamonds align symmetrically")
+		check((above.x < 640.0) != handed and above.y < movement_arrow.y and is_equal_approx(above.x, controls.button_center(Controls.BUTTONS[2]).x), "Jump mirrors with the movement cluster centered above Down")
 		check(above.distance_to(movement_arrow) >= controls.button_radius(jump)+controls.button_radius(Controls.BUTTONS[1]), "Jump and movement targets remain separate at XXL")
 		for i in range(attacks.size()):
 			for j in range(i+1,attacks.size()):

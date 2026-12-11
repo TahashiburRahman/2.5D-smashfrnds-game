@@ -12,7 +12,7 @@
 
 - **Fighter select:** Animated face-offs, character stories, and 130 optional voiced cues with captions.
 - **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
-- **Made for two thumbs:** Original touch-button sprites, with Jump above the movement arrows, Light nearest the attack thumb, and Heavy just inward. Move buttons individually, adjust size and opacity, or mirror the layout.
+- **Made for two thumbs:** Original touch-button sprites, with two aligned four-button clusters. Jump sits over the arrows, and Light stays at the outer edge of the attack cluster. Move buttons individually, adjust size and opacity, or mirror the layout.
 - **Taal Lab · Offline:** An eleventh fighter with a rhythm-timed heavy attack, plus Ferry Ghat at Dusk and Storm Observatory.
 
 ## Download V4 Preview
