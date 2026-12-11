@@ -1,22 +1,23 @@
-<p align="center">
-  <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="320">
-</p>
-
 # SmashFrnds
 
-An original 2.5D platform fighter built in Godot. Pick from ten standard fighters across three arenas, or try Taal as the eleventh fighter in the offline lab.
+**An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
 
-[Downloads](#download-v4-preview) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [Platform status](#v4-platform-status) · [Changelog](CHANGELOG.md)
+[Play the latest source](#play-v4-from-source) · [Download the public preview](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
+
+![Blaze versus Meilin on Neon Rooftop, with the two-thumb touch controls visible](docs/screenshots/v4-mobile-match.webp)
+
+*Actual V4 gameplay capture from the latest source, shown with the mobile layout. The public preview below is an earlier build.*
 
 ## What's new in V4
 
 - **Fighter select:** Animated face-offs, character stories, and 130 optional voiced cues with captions.
 - **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
-- **Touch layouts:** A larger Fight button on compact screens and iPhone safe-area handling for the picker, HUD, pause menu, and touch controls.
+- **Made for two thumbs:** Original touch-button sprites, with Light near the right thumb, Heavy just inward, and Jump above. Move buttons individually, adjust size and opacity, or mirror the layout.
+- **Taal Lab · Offline:** An eleventh fighter with a rhythm-timed heavy attack, plus Ferry Ghat at Dusk and Storm Observatory.
 
 ## Download V4 Preview
 
-**These public binaries are the earlier `v4.0.0-preview.1` build:** ten fighters and three arenas. They do not contain Taal, Ferry Ghat at Dusk, or Storm Observatory. For the latest game, use [the V4 source instructions](#play-v4-from-source). See the [submission checkpoint](docs/V4_CHECKPOINT.md) for the separate judging build.
+**These public binaries are the earlier `v4.0.0-preview.1` build:** ten fighters and three arenas. They don’t include Taal, the two new arenas, or the touch redesign shown above. For the latest game, use [the V4 source instructions](#play-v4-from-source). See the [submission checkpoint](docs/V4_CHECKPOINT.md) for the separate judging build.
 
 [Download the preview all-platform ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-All-Platforms.zip) (four builds in one file) or choose a platform below.
 
@@ -57,7 +58,7 @@ Choose **Back · Standard Roster** to return to the regular ten-fighter menu and
 | Block | H | L |
 | Dodge / signature movement | R | U |
 
-Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show collision geometry, and **F4** to show FPS. Mobile builds use on-screen controls.
+Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show collision geometry, and **F4** to show FPS. On Android and iPhone, open **Pause → Edit Touch Layout** to move individual controls. Size, opacity, and handedness are in the same pause menu.
 
 ## V4 platform status
 
