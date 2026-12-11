@@ -91,10 +91,25 @@ const GRAPHICS_PATH := "user://graphics.cfg"
 const ArcadeNightMenu = preload("res://scripts/arcade_night_menu.gd")
 var arcade: ArcadeNightMenu
 
+func enable_optional_modes() -> bool:
+	return true
+
+func make_fighter(_data: Dictionary) -> Fighter:
+	return Fighter.new()
+
+func roster_portrait(data: Dictionary) -> Texture2D:
+	return load(Catalog.ROOT+str(data["sprite"])) as Texture2D
+
+func show_taal_lab_button(shell: Control) -> void:
+	var button := button_at(shell,"TAAL LAB · OFFLINE",Rect2(410,22,250,52),func():
+		get_tree().change_scene_to_file("res://extras/taal/offline_roster.tscn"))
+	button.name = &"TaalLabEntry"
+	button.tooltip_text = "Play the experimental eleventh fighter. Wi-Fi modes remain in the standard roster."
+
 func _ready() -> void:
-	if "--smashfrnds-arcade-night" in OS.get_cmdline_user_args() and not OS.has_feature("mobile"):
+	if enable_optional_modes() and "--smashfrnds-arcade-night" in OS.get_cmdline_user_args() and not OS.has_feature("mobile"):
 		arcade = ArcadeNightMenu.new(self)
-	if OS.has_feature("lan_preview") or "--smashfrnds-lan-preview" in OS.get_cmdline_user_args():
+	if enable_optional_modes() and (OS.has_feature("lan_preview") or "--smashfrnds-lan-preview" in OS.get_cmdline_user_args()):
 		lan = LanGame.new(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	install_inputs()
@@ -220,9 +235,12 @@ func update_mobile_layout() -> void:
 		var positions := mobile_controls.custom_positions if mobile_controls.editing else mobile_positions
 		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,positions,safe_area)
 
+func mobile_settings_path() -> String:
+	return MOBILE_SETTINGS_PATH
+
 func load_mobile_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(MOBILE_SETTINGS_PATH) == OK:
+	if cfg.load(mobile_settings_path()) == OK:
 		mobile_size_index = clampi(int(cfg.get_value("touch","size",1)),0,2)
 		mobile_opacity_index = clampi(int(cfg.get_value("touch","opacity",1)),0,2)
 		mobile_mirrored = bool(cfg.get_value("touch","mirrored",false))
@@ -243,7 +261,7 @@ func save_mobile_settings() -> void:
 	cfg.set_value("touch","opacity",mobile_opacity_index)
 	cfg.set_value("touch","mirrored",mobile_mirrored)
 	cfg.set_value("touch","positions",mobile_positions)
-	if cfg.save(MOBILE_SETTINGS_PATH) != OK:
+	if cfg.save(mobile_settings_path()) != OK:
 		push_warning("Unable to save touch control preferences")
 
 func update_mobile_setting_labels() -> void:
@@ -615,11 +633,16 @@ func show_menu() -> void:
 	rule(shell,Rect2(24,footer_y,840 if compact_roster else 1172,1),Color("494e4c"))
 	if not compact_roster:
 		muted_at(shell,"100 HP   /   3 minutes   /   Falls cost 25 HP",Vector2(24,642),15)
+	show_taal_lab_button(shell)
 	if runtime_platform() != "iOS":
 		button_at(shell,"Exit",Rect2(892 if compact_roster else 869,636,76 if compact_roster else 84,36),func(): get_tree().quit())
 
 # One common roster edits either slot; the hidden selectors still serve LAN and match start.
 func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, compact_roster: bool) -> void:
+	var experimental_desktop: bool = not compact_roster and catalog.roster.size()>10
+	var page_capacity := 5 if compact_roster else (6 if experimental_desktop else 10)
+	var paged: bool = catalog.roster.size()>page_capacity
+	var pages := ceili(float(catalog.roster.size())/page_capacity)
 	var bench := Control.new()
 	bench.name = &"SharedRoster"
 	bench.position = Vector2(24,487)
@@ -636,20 +659,20 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 		var active := pick1 if editing[0] == 0 else pick2
 		update_story.call(catalog.roster[active.selected],editing[0])
 		status.text = "Choose a fighter for %s" % ("P1" if editing[0] == 0 else "the opponent")
-		var current_page := floori(float(active.selected)/5.0)
-		if compact_roster:
+		var current_page := floori(float(active.selected)/page_capacity)
+		if paged:
 			fight.focus_neighbor_left = fight.get_path_to(arrows[1])
 			for arrow in arrows:
 				arrow.focus_neighbor_top = arrow.get_path_to(tabs[editing[0]])
 				arrow.focus_neighbor_bottom = arrow.get_path_to(fight)
-			status.text = "%s  /  Roster %d of 2" % ["P1" if editing[0] == 0 else "Opponent",current_page+1]
+			status.text = "%s  /  Roster %d of %d" % ["P1" if editing[0] == 0 else "Opponent",current_page+1,pages]
 		for i in range(tabs.size()):
 			tabs[i].set_pressed_no_signal(i == editing[0])
 			tabs[i].focus_neighbor_bottom = tabs[i].get_path_to(tiles[active.selected])
 		for i in range(tiles.size()):
 			tiles[i].set_pressed_no_signal(i == active.selected)
-			if compact_roster:
-				tiles[i].visible = floori(float(i)/5.0) == current_page
+			if paged:
+				tiles[i].visible = floori(float(i)/page_capacity) == current_page
 			tiles[i].focus_neighbor_top = tiles[i].get_path_to(tabs[editing[0]])
 			owners[i].text = ("1+2" if i == pick2.selected else "P1") if i == pick1.selected else ("P2" if i == pick2.selected else "")
 			owners[i].add_theme_color_override("font_color",Color("edb09e") if i == pick2.selected and i != pick1.selected else Color("a1d6d1"))
@@ -693,20 +716,23 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 	next.add_theme_font_size_override("font_size",30)
 	previous.focus_neighbor_right = previous.get_path_to(next)
 	next.focus_neighbor_left = next.get_path_to(previous)
-	var step := 124.0 if compact_roster else 87.0
+	var step := 124.0 if compact_roster else (144.0 if experimental_desktop else 87.0)
 	for i in range(catalog.roster.size()):
 		var fighter: Dictionary = catalog.roster[i]
 		var fighter_name := str(fighter["name"])
-		var column := (i % 5) if compact_roster else i
-		var tile_width := 118 if compact_roster else 82
+		var column := i % page_capacity
+		var tile_width := 118 if compact_roster else (138 if experimental_desktop else 82)
 		var tile := button_at(bench,"",Rect2(column*step,63,tile_width,96 if compact_roster else 64),choose.bind(i))
 		tile.name = StringName("Roster%d" % i)
 		tile.tooltip_text = fighter_name
 		tile.toggle_mode = true
 		tile.add_theme_stylebox_override("pressed",active_style)
 		tile.add_theme_stylebox_override("hover_pressed",active_style)
-		var icon_rect := Rect2(15,4,88,53) if compact_roster else Rect2(9,3,64,36)
-		texture_at(tile,icon_rect,load(Catalog.ROOT+str(fighter["sprite"])))
+		var icon_rect := Rect2(15,4,88,53) if compact_roster else Rect2((tile_width-64)*0.5,3,64,36)
+		var tile_portrait: Texture2D = roster_portrait(fighter)
+		if uses_touch_ui():
+			tile_portrait = mobile_roster_thumbnail(tile_portrait,str(fighter["id"]))
+		texture_at(tile,icon_rect,tile_portrait)
 		var caption := text_at(tile,fighter_name,Vector2(1,60 if compact_roster else 41),25 if compact_roster else 16)
 		caption.size.x = tile_width - 2
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -716,9 +742,9 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 		if i>0:
 			tiles[i].focus_neighbor_left = tiles[i].get_path_to(tiles[i-1])
 		tiles[i].focus_neighbor_right = tiles[i].get_path_to(tiles[i+1] if i<tiles.size()-1 else fight)
-		if compact_roster and i % 5 == 0:
+		if paged and i % page_capacity == 0:
 			tiles[i].focus_neighbor_left = tiles[i].get_path_to(previous)
-		if compact_roster and i % 5 == 4:
+		if paged and (i % page_capacity == page_capacity-1 or i==tiles.size()-1):
 			tiles[i].focus_neighbor_right = tiles[i].get_path_to(next)
 		tiles[i].focus_neighbor_bottom = tiles[i].get_path_to(fight)
 	previous.focus_neighbor_bottom = previous.get_path_to(tiles[8])
@@ -727,6 +753,26 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 	synchronize.call()
 	if not uses_touch_ui():
 		p1.grab_focus()
+
+# Mobile roster buttons preview the original face/shoulders, not the whole pose.
+# Coordinates are art-directed for the existing square fighter textures so hair,
+# hoods and armor remain legible without introducing another set of assets.
+const MOBILE_ROSTER_CROP_ORIGIN := {
+	"aegis": Vector2(255,37), "blaze": Vector2(276,20),
+	"dune": Vector2(279,42), "frost": Vector2(246,39),
+	"meilin": Vector2(245,20), "nyx": Vector2(260,25),
+	"shade": Vector2(270,22), "thorn": Vector2(263,28),
+	"titan": Vector2(275,23), "volt": Vector2(252,28),
+}
+
+func mobile_roster_thumbnail(portrait: Texture2D, fighter_id: String) -> Texture2D:
+	if not portrait or portrait.get_size() != Vector2(1024,1024) or not MOBILE_ROSTER_CROP_ORIGIN.has(fighter_id):
+		return portrait
+	var crop := AtlasTexture.new()
+	crop.atlas = portrait
+	crop.region = Rect2(MOBILE_ROSTER_CROP_ORIGIN[fighter_id],Vector2(550,333))
+	crop.filter_clip = true
+	return crop
 
 func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 	var id := str(fighter["id"])
@@ -770,7 +816,7 @@ func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 	idle.stop()
 	idle.hide()
 	idle.sprite_frames = null
-	portrait.texture = load(Catalog.ROOT+str(fighter["sprite"]))
+	portrait.texture = roster_portrait(fighter)
 
 # A single entrance on fighter change. The tween is bound to this menu sprite,
 # so closing the menu also destroys its callbacks.
@@ -936,7 +982,7 @@ func start_match() -> void:
 	var floor_line: Vector3 = stage["floor"]
 	for i in range(2):
 		var data: Dictionary = catalog.roster[selection[i+1]]
-		var fighter = Fighter.new()
+		var fighter = make_fighter(data)
 		fighter.setup(data,catalog.frames_for(data["id"]),i+1,i==1 and selection[0]==0,Vector2(365 if i==0 else 915,floor_line.z-8),floor_line.z,catalog.visual_settings(data["id"]))
 		fighter.stage_floor = floor_line
 		if fighter.cpu:
@@ -983,7 +1029,7 @@ func create_hud(stage_name: String) -> void:
 		var card := panel(hud,Rect2(x,16,328,104),Color(0.025,0.045,0.075,0.90))
 		rule(card,Rect2(0,0,328,3),Color("79bfc1") if i==0 else Color("d58f77"))
 		var data: Dictionary = catalog.roster[selection[i+1]]
-		texture_at(card,Rect2(8,6,78,90),load(Catalog.ROOT+str(data["sprite"])))
+		texture_at(card,Rect2(8,6,78,90),roster_portrait(data))
 		stats.append(text_at(card,"",Vector2(94,9),21))
 		var hp_label := text_at(card,"",Vector2(224,9),20)
 		hp_label.size.x = 84
