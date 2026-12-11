@@ -115,12 +115,15 @@ func run() -> void:
 	# One thumb can keep moving while the other alternates all five actions.
 	for handed in [false,true]:
 		controls.configure(Vector2(1280,720),2,1,handed)
-		var attacks := Controls.BUTTONS.slice(3)
+		var attacks := [Controls.BUTTONS[3],Controls.BUTTONS[4],Controls.BUTTONS[6],Controls.BUTTONS[7]]
 		var outer: Vector2 = controls.button_center(attacks[0])
 		var inner: Vector2 = controls.button_center(attacks[1])
-		var above: Vector2 = controls.button_center(attacks[2])
+		var above: Vector2 = controls.button_center(jump)
+		var movement_arrow: Vector2 = controls.button_center(Controls.BUTTONS[1])
 		var edge := 1280.0 if not handed else 0.0
-		check(absf(outer.x-edge) < absf(inner.x-edge) and outer.y > above.y, "Primary attack is outermost, with jump above")
+		check(absf(outer.x-edge) < absf(inner.x-edge), "Primary attack is outermost")
+		check((above.x < 640.0) != handed and above.y < movement_arrow.y and absf(above.x-movement_arrow.x) < 24.0, "Jump mirrors with the movement cluster above the arrows")
+		check(above.distance_to(movement_arrow) >= controls.button_radius(jump)+controls.button_radius(Controls.BUTTONS[1]), "Jump and movement targets remain separate at XXL")
 		for i in range(attacks.size()):
 			for j in range(i+1,attacks.size()):
 				var a: Dictionary = attacks[i]

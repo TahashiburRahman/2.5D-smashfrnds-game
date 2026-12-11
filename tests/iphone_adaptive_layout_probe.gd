@@ -104,9 +104,9 @@ func run() -> void:
 		verify(game.mobile_controls.custom_positions == custom and game.mobile_controls.button_center(jump).is_equal_approx(expected),
 			"intentional custom position retains prior normalization %s" % physical)
 		game.mobile_controls.reset_layout()
-		var default_expected: Vector2 = game.mobile_controls.default_center(jump)+game.mobile_controls.ios_default_offsets[1]
+		var default_expected: Vector2 = game.mobile_controls.default_center(jump)+game.mobile_controls.ios_default_offsets[0]
 		verify(game.mobile_controls.custom_positions.is_empty() and game.mobile_controls.button_center(jump).is_equal_approx(default_expected),
-			"reset restores spaced iOS defaults %s" % physical)
+			"reset restores Jump to the spaced iOS movement defaults %s" % physical)
 		# Swap the asymmetrical inset without changing the window size.
 		var old_origin := game.ios_ui.offset
 		game.safe_ratio.position.x = 0.01
