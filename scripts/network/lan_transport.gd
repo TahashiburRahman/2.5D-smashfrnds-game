@@ -2,7 +2,8 @@ extends RefCounted
 ## Transport only: no combat authority, public matchmaking or UI.
 const PORT := 27842
 signal message_received(data: PackedByteArray)
-const VERSION := 3
+# Same map index, different Neon geometry. Reject mixed old/new builds.
+const VERSION := 4
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3

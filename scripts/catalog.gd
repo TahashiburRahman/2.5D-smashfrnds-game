@@ -4,7 +4,15 @@ const ROOT = "res://assets/characters/"
 const ANIM = ROOT + "animations/"
 const MAP_ROOT = "res://assets/maps/"
 const MAPS = [
-	{"id":"neon", "name":"Neon Rooftop", "file":"sunset_neon_rooftop_arena.png", "floor":Vector3(45,1235,470), "ledges":[Vector3(220,462,294),Vector3(816,1058,294)]},
+	# Registered from an original 1536×1024 canvas; see NEON_WIDE_ART.md.
+	{"id":"neon", "name":"Neon Rooftop", "file":"sunset_neon_rooftop_arena.png",
+		"floor":Vector3(-96.2637,1376.2637,480.8791),
+		"ledges":[Vector3(129.0110,401.5385,302.8571),Vector3(877.3626,1150.9890,302.8571)],
+		"world_frame":Rect2(-160,0,1600,720),
+		"image_rect":Rect2(-203.9560,-249.8901,1687.9121,1125.2747),
+		"play_frame":Rect2(-109.4505,63.2967,1498.9011,626.3736),
+		"preview_crop":Rect2(40,227.4000,1456,655.2000),
+		"fall_x":Vector2(-230,1510)},
 	{"id":"forest", "name":"Forest Ruins", "file":"forest_ruins_arena.png", "floor":Vector3(38,1242,465), "ledges":[Vector3(113,425,292),Vector3(864,1168,292)]},
 	{"id":"bazaar", "name":"Golden Bazaar", "file":"golden_bazaar_sunset_arena.png", "floor":Vector3(48,1232,434), "ledges":[Vector3(139,383,305),Vector3(899,1138,305)]}
 ]
@@ -84,6 +92,15 @@ func maps_for_offline_lab(enabled: bool) -> Array:
 
 static func map_texture_path(stage: Dictionary) -> String:
 	return str(stage.get("path", MAP_ROOT + str(stage.get("file",""))))
+
+static func map_preview_texture(stage: Dictionary) -> Texture2D:
+	var art := load(map_texture_path(stage)) as Texture2D
+	if not stage.has("preview_crop"):
+		return art
+	var preview := AtlasTexture.new()
+	preview.atlas = art
+	preview.region = stage["preview_crop"]
+	return preview
 
 func grid_for(id: String) -> Dictionary:
 	return fighter_visuals.get(id,{}).get("grid",metadata.get("grid",{}))

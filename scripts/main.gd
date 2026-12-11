@@ -57,6 +57,8 @@ var mobile_controls: MobileControls
 var mobile_pause: Button
 var mobile_backdrop: TextureRect
 const ArenaWings = preload("res://scripts/arena_wings.gd")
+const ResponsiveArena = preload("res://scripts/responsive_arena.gd")
+var active_art_stage: Dictionary = {}
 var arena_wings: ArenaWings
 var arena_feather: ArenaWings
 const Marquee = preload("res://scripts/arena_marquee.gd")
@@ -194,6 +196,8 @@ func _ready() -> void:
 		load_mobile_settings()
 		get_viewport().size_changed.connect(update_mobile_layout)
 		update_mobile_layout()
+	else:
+		get_viewport().size_changed.connect(update_arena_camera)
 	fps_label = make_label("FPS --",16)
 	fps_label.position = Vector2(1040,684)
 	fps_label.size = Vector2(220,24)
@@ -281,12 +285,21 @@ func mobile_safe_area(view_size: Vector2) -> Rect2:
 	return MobilePlatform.safe_area_in_viewport(view_size,
 		DisplayServer.screen_get_size(), DisplayServer.get_display_safe_area())
 
+func update_arena_camera() -> void:
+	var view := get_viewport().get_visible_rect().size
+	if active_art_stage.has("world_frame"):
+		get_viewport().canvas_transform = ResponsiveArena.camera(view,active_art_stage.world_frame,
+			active_art_stage.play_frame,active_art_stage.image_rect)
+	else:
+		var origin := (view-VIEW)*0.5 if uses_touch_ui() else Vector2.ZERO
+		get_viewport().canvas_transform = Transform2D(0.0,origin)
+
 func update_mobile_layout() -> void:
 	if not uses_touch_ui():
 		return
 	var visible_size := get_viewport().get_visible_rect().size
 	var offset := (visible_size-VIEW)*0.5
-	get_viewport().canvas_transform = Transform2D(0.0,offset)
+	update_arena_camera()
 	ui.offset = offset
 	if is_instance_valid(mobile_backdrop):
 		(mobile_backdrop.material as ShaderMaterial).set_shader_parameter("art_fraction",VIEW/visible_size.max(VIEW))
@@ -679,6 +692,9 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	return node
 
 func clear_match() -> void:
+	if not active_art_stage.is_empty():
+		active_art_stage.clear()
+		update_arena_camera()
 	if is_instance_valid(arena_wings):
 		arena_wings.hide()
 	if is_instance_valid(mobile_backdrop):
@@ -845,7 +861,7 @@ func show_match_setup() -> void:
 	var direction := [0]
 	var preview := func(index: int):
 		var stage: Dictionary = arena_pool[index]
-		thumb.texture = load(Catalog.map_texture_path(stage)) as Texture2D
+		thumb.texture = Catalog.map_preview_texture(stage)
 		selected_stage.text = maps[index]
 		counter.text = "%02d / %02d" % [index+1,maps.size()]
 		var tone: Color = ARENA_ACCENTS.get(stage["id"],Color("eeb674"))
@@ -1347,7 +1363,7 @@ func refresh_previews(_index: int) -> void:
 	fighter_name2.text = str(b["name"]).to_upper()
 	fighter_role1.text = str(a["role"])
 	fighter_role2.text = str(b["role"])
-	stage_preview.texture = load(Catalog.map_texture_path(arena_pool[pickmap.selected]))
+	stage_preview.texture = Catalog.map_preview_texture(arena_pool[pickmap.selected])
 
 func show_loading() -> void:
 	if is_instance_valid(loading_screen):
@@ -1451,6 +1467,10 @@ func start_match() -> void:
 	# Release old atlas references before loading a different match.
 	catalog.cache.clear()
 	var stage: Dictionary = arena_pool[selection[3]]
+	var panorama := stage.has("world_frame")
+	if panorama:
+		active_art_stage = stage.duplicate()
+		update_arena_camera()
 	stage_root = Node2D.new()
 	stage_root.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(stage_root)
@@ -1460,13 +1480,19 @@ func start_match() -> void:
 		# Match wings use native canvas drawing. The arena itself remains the only
 		# Sprite2D in the collision-aligned central rectangle on every platform.
 		mobile_backdrop.hide()
-		arena_wings.show_arena(str(stage["id"]))
+		if not panorama:
+			arena_wings.show_arena(str(stage["id"]))
 	background.centered = false
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	background.scale = VIEW/background.texture.get_size()
+	if panorama:
+		var placement: Rect2 = stage["image_rect"]
+		background.position = placement.position
+		background.scale = placement.size/background.texture.get_size()
+	else:
+		background.scale = VIEW/background.texture.get_size()
 	background.z_index = -10
 	stage_root.add_child(background)
-	if is_instance_valid(arena_wings):
+	if is_instance_valid(arena_wings) and not panorama:
 		# Alpha feathers cover only the outer non-playable art margin, below HUD and fighters.
 		arena_feather = ArenaWings.new()
 		arena_feather.feather_only = true
@@ -1923,7 +1949,29 @@ func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
 		fade.tween_property(label,"modulate:a",0.0,0.4)
 		fade.chain().tween_callback(label.queue_free)
 
+# In a wider arena, fighters can reach the touch-button columns. Project
+# their current animation frame into the control canvas without moving input.
+func update_arena_control_visibility(delta: float) -> void:
+	if not is_instance_valid(mobile_controls) or mobile_controls.editing or not mobile_controls.active:
+		return
+	var rects: Array[Rect2] = []
+	if running and not paused and active_art_stage.has("world_frame"):
+		var local := mobile_controls.get_global_transform_with_canvas().affine_inverse()
+		for fighter in fighters:
+			var sprite: AnimatedSprite2D = fighter.art
+			if not sprite.is_visible_in_tree():
+				continue
+			var texture := sprite.sprite_frames.get_frame_texture(sprite.animation,sprite.frame)
+			if texture == null:
+				continue
+			var size := texture.get_size()
+			var origin := sprite.offset-size*0.5 if sprite.centered else sprite.offset
+			var projected := local*sprite.get_global_transform_with_canvas()
+			rects.append(projected*Rect2(origin,size))
+	mobile_controls.update_fighter_visibility(rects,delta)
+
 func _process(delta: float) -> void:
+	update_arena_control_visibility(delta)
 	if is_instance_valid(mobile_ui):
 		mobile_inset_poll -= delta
 		if mobile_inset_poll <= 0.0:
@@ -1960,8 +2008,9 @@ func _process(delta: float) -> void:
 	if paused or (lan and lan.is_guest_match()):
 		return
 	time_left = maxf(0,time_left-delta)
+	var horizontal_fall: Vector2 = active_art_stage.get("fall_x",Vector2(-120,1400))
 	for f in fighters:
-		if f.active and (f.position.x < -120 or f.position.x > 1400 or f.position.y > 845 or f.position.y < -290):
+		if f.active and (f.position.x < horizontal_fall.x or f.position.x > horizontal_fall.y or f.position.y > 845 or f.position.y < -290):
 			f.fall_out()
 	update_hud()
 	if fighters[0].health()<=0.0 or fighters[1].health()<=0.0 or time_left<=0:
@@ -1984,7 +2033,7 @@ func show_ko_pose(fighter, reduced_motion: bool) -> void:
 		fighter.art.pause()
 		return
 	fighter.art.play(&"hit")
-	var direction := -1.0 if fighter.position.x>1130.0 else (1.0 if fighter.position.x<150.0 else -float(fighter.facing))
+	var direction := -1.0 if fighter.position.x>floor.y-105.0 else (1.0 if fighter.position.x<floor.x+105.0 else -float(fighter.facing))
 	var landing := Vector2(clampf(fighter.position.x+direction*42.0,floor.x+25.0,floor.y-25.0),floor_y)
 	for ledge: Vector3 in stage["ledges"]:
 		if landing.x>=ledge.x and landing.x<=ledge.y and fighter.position.y<=ledge.z+2.0:

@@ -241,6 +241,33 @@ func set_editing(value: bool) -> void:
 func button_radius(button: Dictionary) -> float:
 	return float(button["radius"])*float(SIZES[style_index(button["action"],"size")])
 
+# Visual-only fade when an arena fighter passes behind an action control.
+# Never use this state when resolving touch, persisting settings, or editing.
+var fighter_overlap: Dictionary = {}
+
+func update_fighter_visibility(rects: Array[Rect2], delta: float) -> void:
+	var changed := false
+	for button in BUTTONS:
+		var action: String = button["action"]
+		var center := button_center(button)
+		var radius := button_radius(button)
+		var overlapped := false
+		for rect in rects:
+			var nearest := center.clamp(rect.position, rect.end)
+			if nearest.distance_squared_to(center) < radius * radius:
+				overlapped = true
+				break
+		var old := float(fighter_overlap.get(action,0.0))
+		var value := move_toward(old,1.0 if overlapped else 0.0,delta*(20.0 if overlapped else 8.0))
+		if not is_equal_approx(old,value):
+			changed = true
+			if value > 0.0:
+				fighter_overlap[action] = value
+			else:
+				fighter_overlap.erase(action)
+	if changed:
+		queue_redraw()
+
 var active := false
 # Each finger owns an action; aggregate ownership prevents one release
 # from cancelling another finger holding the same action.
@@ -362,7 +389,13 @@ func _draw() -> void:
 		var frame := Rect2(i*ARCADE_CELL,ARCADE_CELL if pressed else 0.0,ARCADE_CELL,ARCADE_CELL)
 		# The sprite atlas has padded cells and does not participate in input.
 		var alpha := 1.0 if pressed else float(OPACITIES[style_index(action,"opacity")])
-		draw_texture_rect_region(ARCADE_SKIN,target,frame,Color(1,1,1,alpha))
+		var visibility := 0.0 if editing else float(fighter_overlap.get(action,0.0))
+		draw_texture_rect_region(ARCADE_SKIN,target,frame,Color(1,1,1,lerpf(alpha,0.24 if pressed else 0.16,visibility)))
+		if visibility > 0.0:
+			# A thin perimeter still shows the target and pressed feedback.
+			var rim := Color("ffdfa5") if pressed else Color("b9d4e8")
+			rim.a = visibility * (0.95 if pressed else 0.72)
+			draw_arc(center,radius-3.0,0.0,TAU,48,rim,2.0,true)
 		if editing and action == edit_action:
 			draw_arc(center,radius-2.0,0.0,TAU,48,Color("fff1cc"),2.0,true)
 		if caption.length() == 1:
@@ -372,6 +405,9 @@ func _draw() -> void:
 		var baseline := (font.get_ascent(size)-font.get_descent(size))*0.5
 		var anchor := center+Vector2(-width*0.5,baseline+radius*0.30)
 		var ink := Color("101725")
+		ink.a = lerpf(1.0,0.30,visibility)
+		var letters := Color("fff9ec")
+		letters.a = lerpf(1.0,0.33,visibility)
 		if not pressed:
 			draw_string_outline(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,4,ink)
-		draw_string(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink if pressed else Color("fff9ec"))
+		draw_string(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink if pressed and visibility < 0.4 else letters)

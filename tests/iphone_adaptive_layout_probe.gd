@@ -178,9 +178,10 @@ func run() -> void:
 		if android.running:
 			verify(fits(safe,android.mobile_pause),"Android Pause fits %s" % physical)
 			var stage_art := android.stage_root.get_child(0) as Sprite2D
-			verify(not android.mobile_backdrop.visible and android.arena_wings.visible and stage_art != null
-				and stage_art.visible and (stage_art.texture.get_size()*stage_art.scale).is_equal_approx(android.VIEW),
-				"Android keeps native arena and its separate shader-free margin visible %s" % physical)
+			var expected: Rect2 = android.arena_pool[0].image_rect
+			verify(not android.mobile_backdrop.visible and not android.arena_wings.visible and stage_art != null
+				and stage_art.visible and (stage_art.texture.get_size()*stage_art.scale).is_equal_approx(expected.size),
+				"Android Neon uses the native original panorama instead of synthetic gutters %s" % physical)
 			android.toggle_pause()
 			verify(fits(safe,android.overlay),"Android pause menu fits %s" % physical)
 		android.queue_free()

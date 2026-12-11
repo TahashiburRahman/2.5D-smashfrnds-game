@@ -171,13 +171,13 @@ func bot_controls() -> float:
 		return 0.0
 	var dx: float = opponent.position.x-position.x
 	var dy: float = opponent.position.y-position.y
-	if position.x < 115 or position.x > 1165 or position.y > floor_y+45:
+	if position.x < stage_floor.x+70 or position.x > stage_floor.y-70 or position.y > floor_y+45:
 		# A recent attack decision must not prevent using the remaining jump.
 		if jumps > 0 and velocity.y > -80 and bot_recovery_tick <= 0 and stun <= 0 and not statuses.locked() and not statuses.has("root"):
 			bot_jump = true
 			bot_recovery_tick = 0.25
 			bot_tick = maxf(bot_tick, bot_recovery_tick)
-		return signf(640-position.x)
+		return signf((stage_floor.x+stage_floor.y)*0.5-position.x)
 	if attack_left <= 0 and dodge_left <= 0 and stun <= 0 and reflect_left <= 0 and absf(dx) > 4:
 		facing = 1 if dx >= 0 else -1
 	var preferred := float(profile["preferred_range"])
@@ -243,7 +243,7 @@ func bot_controls() -> float:
 				bot_guard = false
 				return 0.0
 	# Blaze can spend his longer dodge cooldown to enter melee range.
-	if try_reaction and (profile.has("rush") or bool(profile.get("approach_dash",false))) and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
+	if try_reaction and (profile.has("rush") or bool(profile.get("approach_dash",false))) and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>stage_floor.x+110 and position.x<stage_floor.y-110:
 		facing = 1 if dx>0 else -1
 		bot_dodge = true
 		bot_light = false
