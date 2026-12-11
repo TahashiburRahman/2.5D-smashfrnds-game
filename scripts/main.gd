@@ -68,6 +68,7 @@ var cpu_difficulty_option: OptionButton
 var pick1: OptionButton
 var pick2: OptionButton
 var pickmap: OptionButton
+var arena_pool: Array = Catalog.MAPS
 var portrait1: TextureRect
 var portrait2: TextureRect
 var stage_preview: TextureRect
@@ -93,6 +94,9 @@ var arcade: ArcadeNightMenu
 
 func enable_optional_modes() -> bool:
 	return true
+
+func requests_arena_lab() -> bool:
+	return "--smashfrnds-arena-lab" in OS.get_cmdline_user_args()
 
 func make_fighter(_data: Dictionary) -> Fighter:
 	return Fighter.new()
@@ -148,6 +152,7 @@ func _ready() -> void:
 	presentation_layer().add_child(fps_label)
 	fps_label.hide()
 	if catalog.initialize():
+		arena_pool = catalog.maps_for_offline_lab(requests_arena_lab() and lan == null and arcade == null)
 		if "--smashfrnds-menu-music" in OS.get_cmdline_user_args():
 			setup_menu_music()
 		if is_instance_valid(fighter_dialogue):
@@ -514,7 +519,7 @@ func show_menu() -> void:
 	var shell := panel(menu,Rect2(30,24,1220,672),Color(0.038,0.048,0.052,0.95))
 	text_at(shell,"SMASHFRNDS",Vector2(24,8),41)
 	muted_at(shell,"Choose your fighters",Vector2(27,57),19)
-	var version := muted_at(shell,"V4 UI PREVIEW",Vector2(946,52),16)
+	var version := muted_at(shell,"V4",Vector2(946,52),16)
 	version.size.x = 250
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	rule(shell,Rect2(24,91,1172,1),Color("494e4c"))
@@ -588,7 +593,7 @@ func show_menu() -> void:
 		mode = option_at(setup,Rect2(18,86,252,52),["Player vs CPU","Local 1 vs 1"],selection[0])
 	muted_at(setup,"Arena",Vector2(18,155),16)
 	var map_names: Array = []
-	for stage in Catalog.MAPS:
+	for stage in arena_pool:
 		map_names.append(stage["name"])
 	pickmap = option_at(setup,Rect2(18,176,252,56),map_names,selection[3])
 
@@ -854,7 +859,7 @@ func refresh_previews(_index: int) -> void:
 	fighter_name2.text = str(b["name"]).to_upper()
 	fighter_role1.text = str(a["role"])
 	fighter_role2.text = str(b["role"])
-	stage_preview.texture = load(Catalog.MAP_ROOT+str(Catalog.MAPS[pickmap.selected]["file"]))
+	stage_preview.texture = load(Catalog.map_texture_path(arena_pool[pickmap.selected]))
 
 func show_loading() -> void:
 	if is_instance_valid(loading_screen):
@@ -908,7 +913,7 @@ func show_loading() -> void:
 	var v := muted_at(composition,"V"+str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,585),15)
 	v.size.x = 160
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var arena := muted_at(composition,str(Catalog.MAPS[selection[3]]["name"]).to_upper(),Vector2(740,629),15)
+	var arena := muted_at(composition,str(arena_pool[selection[3]]["name"]).to_upper(),Vector2(740,629),15)
 	arena.size.x = 500
 	arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	rule(composition,Rect2(36,662,1208,1),Color("51565c"))
@@ -956,12 +961,12 @@ func start_match() -> void:
 	clear_match()
 	# Release old atlas references before loading a different match.
 	catalog.cache.clear()
-	var stage: Dictionary = Catalog.MAPS[selection[3]]
+	var stage: Dictionary = arena_pool[selection[3]]
 	stage_root = Node2D.new()
 	stage_root.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(stage_root)
 	var background := Sprite2D.new()
-	background.texture = load(Catalog.MAP_ROOT+str(stage["file"]))
+	background.texture = load(Catalog.map_texture_path(stage))
 	if is_instance_valid(mobile_backdrop):
 		mobile_backdrop.texture = background.texture
 	background.centered = false
@@ -1065,7 +1070,11 @@ func create_hud(stage_name: String) -> void:
 		pause_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		pause_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
-		text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS",Vector2(20,682),16)
+		var shortcuts := text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS",Vector2(20,682),16)
+		var padding := Vector2(7,4)
+		var backing := panel(hud,Rect2(shortcuts.position-padding,shortcuts.get_combined_minimum_size()+2.0*padding),Color(0.02,0.034,0.055,0.74))
+		backing.name = &"DesktopShortcutsBacking"
+		hud.move_child(backing,shortcuts.get_index())
 		create_guide(center)
 
 func make_health_bar(parent: Control, rect: Rect2) -> ProgressBar:

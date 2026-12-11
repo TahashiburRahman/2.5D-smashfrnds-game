@@ -47,3 +47,9 @@
 - Added fighter edge contrast, clearer compact roster portraits, and an offline Taal Lab with a separate touch layout.
 - Verified Taal against the ten original fighters across both sides and three arenas; the normal LAN roster is unchanged.
 - The public V4 Preview binaries remain pinned to their earlier tested source. An iPhone IPA must be signed and provisioned before it can be installed.
+
+## V4 offline stage and display polish
+
+- Added Ferry Ghat at Dusk and Storm Observatory to the offline lab; standard LAN retains its three maps.
+- Added a small backing behind desktop shortcut hints and simplified the V4 header.
+- Added skills for arena collision alignment and exact platform QA.

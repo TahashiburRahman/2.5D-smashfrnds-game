@@ -24,14 +24,40 @@ func set_pose(f,p: Vector2,v: Vector2 = Vector2.ZERO) -> void:
 func landed(f,y: float) -> bool:
 	return f.is_on_floor() and absf(f.position.y-y)<=2.0
 func run() -> void:
-	game = load("res://scenes/main.tscn").instantiate()
+	var lab_only := "--arena-lab-only" in OS.get_cmdline_user_args()
+	if lab_only:
+		# Exercise opt-in selection independently of any flags passed to the lab.
+		var standard = load("res://scenes/main.tscn").instantiate()
+		root.add_child(standard)
+		await frames(2)
+		ck(standard.pickmap != null and standard.pickmap.item_count==3,"standard roster keeps the three stable arenas")
+		standard.queue_free()
+		await frames(1)
+	var scene := "res://extras/taal/offline_roster.tscn" if lab_only else "res://scenes/main.tscn"
+	game = load(scene).instantiate()
 	root.add_child(game)
 	await frames(2)
-	for si in range(Catalog.MAPS.size()):
-		var stage: Dictionary = Catalog.MAPS[si]
+	if lab_only:
+		ck(game.lan==null, "Arena Lab manager is offline")
+		ck(game.arena_pool.size()==5 and game.pickmap!=null and game.pickmap.item_count==5,"Arena Lab offers exactly two additional maps")
+		ck(game.catalog.roster.size()==11, "Arena Lab includes Taal")
+		if failed:
+			quit(1)
+			return
+	for si in range(Catalog.MAPS.size() if lab_only else 0,game.arena_pool.size()):
+		var stage: Dictionary = game.arena_pool[si]
+		if lab_only:
+			game.show_menu()
+			await frames(2)
+			game.pickmap.select(si)
+			game.refresh_previews(si)
+			var expected_tex := Catalog.map_texture_path(stage)
+			ck(game.stage_preview.texture.resource_path==expected_tex,"picker previews "+str(stage["name"]))
+			var size: Vector2 = game.stage_preview.texture.get_size()
+			ck(absf(size.aspect()-16.0/9.0)<0.06,"arena composition maintains a landscape 16:9 frame")
 		var floor_seg: Vector3 = stage["floor"]
 		for fi in range(game.catalog.roster.size()):
-			game.selection = [1,fi,(fi+1)%10,si]
+			game.selection = [1,fi,(fi+1)%game.catalog.roster.size(),si]
 			game.start_match()
 			await frames(3)
 			var f = game.fighters[0]
@@ -41,6 +67,22 @@ func run() -> void:
 				var ledge: Vector3 = stage["ledges"][li]
 				var x := (ledge.x+ledge.y)*0.5
 				var tag := prefix+"ledge"+str(li)+" "
+				if lab_only:
+					set_pose(f,Vector2(x,floor_seg.z-12.0))
+					await frames(22)
+					Input.action_press("p1_jump")
+					await frames(2)
+					Input.action_release("p1_jump")
+					for _tick in range(45):
+						if f.position.y < ledge.z-6.0 or f.velocity.y >= 0.0:
+							break
+						await frames(1)
+					if f.position.y >= ledge.z-6.0:
+						Input.action_press("p1_jump")
+						await frames(2)
+						Input.action_release("p1_jump")
+					await frames(75)
+					ck(landed(f,ledge.z) and f.health()==100.0,tag+"reachable from lower floor within double jump")
 				set_pose(f,Vector2(x,ledge.z-70.0))
 				await frames(32)
 				ck(landed(f,ledge.z) and f.health()==100.0,tag+"center landing")

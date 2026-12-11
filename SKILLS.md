@@ -11,6 +11,8 @@ Read [AGENTS.md](AGENTS.md) for the working contract, [the project skill](.agent
 | Fighter-select usability | [Readable interface](.agents/skills/smashfrnds-readable-interface/SKILL.md) | Real compact capture, target sizes, both roster pages and input probes |
 | Fighter voices and optional audio | [Voice casting](.agents/skills/smashfrnds-voice-casting/SKILL.md) | Exact line/clip match, playback, cooldown and no-preview fallback |
 | QA and balance | tests/, runtime_probe.gd | exact CI logs; 45 pairings, seeded diagnostics |
+| Arena art and collision | [Arena geometry](.agents/skills/smashfrnds-arena-geometry/SKILL.md) | Visible platform alignment, reach, both falls, clean respawns |
+| Device verification | [Device QA](.agents/skills/smashfrnds-device-qa/SKILL.md) | Exact build identity, launch vs match evidence, native vs emulator results |
 | Health-only three-platform handoff | [.agents/skills/smashfrnds-health-release/SKILL.md](.agents/skills/smashfrnds-health-release/SKILL.md) | historical health release workflow; V4 uses its own checkpoint |
 | Windows release engineering | .github/workflows/final-release.yml | strict assets, exact source/export checks, SHA256 |
 
