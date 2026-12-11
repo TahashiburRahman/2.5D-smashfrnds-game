@@ -256,13 +256,22 @@ jobs:
           set -euo pipefail
           sdk="${ANDROID_HOME:?}"
           sysimage='system-images;android-34;google_apis;x86_64'
+          manager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)"
+          if [[ ! -x "$manager" ]]; then
+            curl -fLsS --retry 2 --max-time 95 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-clt.zip"
+            unzip -q "$RUNNER_TEMP/android-clt.zip" -d "$RUNNER_TEMP/android-clt"
+            manager="$RUNNER_TEMP/android-clt/cmdline-tools/bin/sdkmanager"
+          fi
+          avdmanager="${manager%/*}/avdmanager"
+          test -x "$manager" && test -x "$avdmanager"
+          export PATH="$sdk/platform-tools:$sdk/emulator:${manager%/*}:$PATH"
           hostlog="$GITHUB_WORKSPACE/emulator-evidence/emulator-host.log"
           if [[ ! -x "$sdk/emulator/emulator" || ! -f "$sdk/system-images/android-34/google_apis/x86_64/system.img" ]]; then
-            timeout -k 10s 240s sdkmanager emulator platform-tools "$sysimage" 2>&1 | tee emulator-evidence/sdk-install.txt
+            timeout -k 10s 240s "$manager" --sdk_root="$sdk" emulator platform-tools "$sysimage" 2>&1 | tee emulator-evidence/sdk-install.txt
           fi
           export ANDROID_AVD_HOME="$RUNNER_TEMP/smash-avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          printf 'no\n' | timeout -k 5s 20s avdmanager create avd --force --name smash-ci --package "$sysimage" --device pixel_2
+          printf 'no\n' | timeout -k 5s 20s "$avdmanager" create avd --force --name smash-ci --package "$sysimage" --device pixel_2
           export ANDROID_SERIAL=emulator-5554
           timeout -k 5s 20s adb start-server
           "$sdk/emulator/emulator" -avd smash-ci -port 5554 -accel on -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot >"$hostlog" 2>&1 &
