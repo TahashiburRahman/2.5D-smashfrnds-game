@@ -1,0 +1,29 @@
+name: Clarify verified Android touch release note
+on:
+  push:
+    branches: [release/v4-android-touch-public]
+    paths: [.github/workflows/clarify-android-touch-release-note.yml]
+permissions:
+  contents: write
+jobs:
+  correct:
+    if: github.repository == 'TahashiburRahman/2.5D-smashfrnds-game'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Describe emulator evidence precisely
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v4.0.0-android-touch.1
+        run: |
+          set -euo pipefail
+          note="$RUNNER_TEMP/note.md"
+          for i in $(seq 1 90); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$note"; then
+              break
+            fi
+            sleep 5
+          done
+          grep -Fq 'completed an offline Ferry Ghat match' "$note"
+          sed -i 's/completed an offline Ferry Ghat match/ran an offline Ferry Ghat match/' "$note"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$note" --prerelease --latest=false
