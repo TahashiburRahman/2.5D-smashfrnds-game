@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="SmashFrnds"
 config/icon="res://icon.png"
-boot_splash/image="res://assets/ui/loading_roster_11.png"
+boot_splash/image="res://assets/ui/boot_illustration.png"
 boot_splash/bg_color=Color(0.063, 0.09, 0.122, 1)
 boot_splash/fullsize=true
 boot_splash/show_image=true

@@ -23,7 +23,7 @@ func run() -> void:
 		quit(1)
 		return
 	var entry := game.menu.find_child("FeaturedTaal",true,false) as Button
-	check(entry!=null and entry.visible and not entry.disabled,"Taal shortcut is visible in the standard menu")
+	check(entry!=null and not entry.visible,"Taal has no separate showcase button in the standard menu")
 	if not entry:
 		quit(1)
 		return

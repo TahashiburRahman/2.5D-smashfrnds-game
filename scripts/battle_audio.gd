@@ -2,6 +2,8 @@ extends Node
 ## Purely local presentation. Not part of combat timing or LAN protocol.
 const BATTLE_MUSIC := preload("res://assets/audio/battle/round-current.ogg")
 const RATE := 22050
+const UiAudio = preload("res://scripts/ui_audio.gd")
+var ui_audio: UiAudio
 # Gameplay/layout probes do not play sounds into Godot's dummy driver.
 var playback_enabled := DisplayServer.get_name() != "headless" or "--smashfrnds-audio-probe" in OS.get_cmdline_user_args()
 var music: AudioStreamPlayer
@@ -27,6 +29,8 @@ func _ready() -> void:
 	block = _make_effect(&"block",0.19)
 	jump = _make_effect(&"jump",0.11)
 	dash = _make_effect(&"dash",0.16)
+	ui_audio = UiAudio.new()
+	add_child(ui_audio)
 
 func _make_effect(kind: StringName, duration: float) -> AudioStreamPlayer:
 	var samples := PackedByteArray()
@@ -107,6 +111,10 @@ func play_movement(action_name: StringName) -> void:
 			jump.play()
 		&"dash":
 			dash.play()
+
+func play_ui(cue: StringName) -> void:
+	ui_audio.playback_enabled = playback_enabled
+	ui_audio.play_cue(cue)
 
 func finish_round(is_knockout: bool) -> void:
 	stop_round()

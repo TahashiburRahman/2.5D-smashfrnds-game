@@ -3,9 +3,9 @@
 These are three separate stages:
 
 - **OS launcher / prelaunch:** Windows and macOS export presets and Android's main launcher icon already point to the approved SmashFrnds PNG. This patch does not change icons or signing. Android may style or mask the icon independently, especially for themed icons. On iOS, the Godot 4.3 exporter defaults storyboard images and background to the project's boot image and color unless overridden. The Xcode app icon is a separate asset catalog; a simulator or device export must be checked separately.
-- **Godot boot splash:** `project.godot` now explicitly chooses `res://assets/ui/loading_roster_11.png` (the eleven-fighter banner, including Taal) and a dark background rather than falling back to the Godot logo. It aspect-fits and is held for at least 650 ms at engine boot so it does not vanish on a fast cold start. This sets a minimum, not an extra 650 ms after loading; it does not extend the separate OS-controlled launch screen. Godot 4.3 accepts PNG here, not the roster WebP.
-- **Title:** The opening banner plays a short Titan dash, then reveals a START button before entering match setup. It is not shown on rematch or a return to the menu.
-- **Loading a fight:** The eleven-fighter art and a small Titan dash accompany loading a fight. Keep its composition centered and its background covering the entire window, including a wide touch viewport. Ignore late transitions superseded by a newer screen.
+- **Godot boot splash:** `project.godot` now explicitly chooses `res://assets/ui/boot_illustration.png` (the illustrated banner, exported as PNG for early boot) and a dark background rather than falling back to the Godot logo. It aspect-fits and is held for at least 650 ms at engine boot so it does not vanish on a fast cold start. This sets a minimum, not an extra 650 ms after loading; it does not extend the separate OS-controlled launch screen. Godot 4.3 accepts PNG here, not the roster WebP.
+- **Title:** The original illustrated artwork fills the title. Titan dashes inside an isolated strip while the game preloads. The whole strip is removed before START appears. It is not shown on rematch or a return to the menu.
+- **Loading a fight:** The original illustrated artwork and a separate Titan strip accompany loading a fight. Keep its composition centered and its background covering the entire window, including a wide touch viewport. Ignore late transitions superseded by a newer screen.
 
 ## Verify
 

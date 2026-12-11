@@ -7,3 +7,7 @@
 
 Generation source: [tools/audio/synthesize_round_current.py](../tools/audio/synthesize_round_current.py).
 Effect sources: [scripts/battle_audio.gd](../scripts/battle_audio.gd) synthesizes original light/heavy impact, block, jump, dash, and KO cues using oscillators, decay envelopes and a dedicated seeded PRNG. No audio feeds from the host, third-party sound libraries, or recorded samples are used.
+
+## Menu and winner cues
+
+[UiAudio](../scripts/ui_audio.gd) renders four short original signals from mathematical sine oscillators and an attack/decay envelope, with no samples or imported melodies. Focus, confirm and cancel are under 150 ms; the winner sting is 490 ms. All four are local to the device and respect the saved SFX and Master levels. No generated UI audio is stored as a separate binary, and there is no effect on match logic or the network protocol.

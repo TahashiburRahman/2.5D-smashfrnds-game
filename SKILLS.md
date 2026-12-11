@@ -8,7 +8,8 @@ Read [AGENTS.md](AGENTS.md) for the working contract, [the project skill](.agent
 | Combat/collision | combat_geometry.gd, projectile_system.gd, combat_profiles.json | swept collision, release frames, all signature skills |
 | Sprite atlas integration | assets/characters/animations/ | actual dimensions, RGBA, cell anchors, hashes |
 | UI/UX and low-end graphics | main.gd, graphics_quality.gd | graphical UI and animation probes, local FPS feedback |
-| Fighter-select usability | [Readable interface](.agents/skills/smashfrnds-readable-interface/SKILL.md) | Real compact capture, target sizes, both roster pages and input probes |
+| Fighter-select usability | [Readable interface](.agents/skills/smashfrnds-readable-interface/SKILL.md) | Real compact capture, tap areas, complete roster navigation and input probes |
+| Launch-to-rematch presentation | [Presentation QA](.agents/skills/smashfrnds-presentation-qa/SKILL.md) | Full playthrough, real arena art, wrapped carousel, distinct K.O./Time Up and rematch |
 | Fighter voices and optional audio | [Voice casting](.agents/skills/smashfrnds-voice-casting/SKILL.md) | Exact line/clip match, playback, cooldown and no-preview fallback |
 | Mobile touch editor | [Mobile touch QA](.agents/skills/smashfrnds-touch-qa/SKILL.md) | Per-button size and opacity, save/reload/reset, left-handed fit and distinct hit areas |
 | QA and balance | tests/, runtime_probe.gd | exact CI logs; 45 pairings, seeded diagnostics |

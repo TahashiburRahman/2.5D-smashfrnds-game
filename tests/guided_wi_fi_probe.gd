@@ -22,8 +22,10 @@ func run() -> void:
 		var mode_index := setup_mode.item_count-1
 		check(setup_mode.selected==0,"CPU remains the default")
 		check(setup_mode.get_item_text(mode_index)=="Same Wi-Fi (1 vs 1)","Wi-Fi in guided mode selector")
-		setup_mode.select(mode_index)
-		(game.menu.find_child("SetupArena",true,false) as OptionButton).select(4)
+		var wi_fi := game.menu.find_child("SetupModeChoice%d" % mode_index,true,false) as Button
+		check(wi_fi != null and wi_fi.visible,"Wi-Fi is a visible choice, not hidden in a popup")
+		wi_fi.pressed.emit()
+		(game.menu.find_child("SetupPreviousArena",true,false) as Button).pressed.emit()
 		game.menu.find_child("SetupReady",true,false).pressed.emit()
 		await process_frame
 		check(game.guided_wi_fi and game.cpu_difficulty_option.disabled,"Wi-Fi picker hides CPU difficulty")
@@ -39,7 +41,7 @@ func run() -> void:
 		await process_frame
 		setup_mode = game.menu.find_child("SetupMode",true,false) as OptionButton
 		check(setup_mode.selected==mode_index,"return to setup preserves the Wi-Fi mode")
-		setup_mode.select(0)
+		(game.menu.find_child("SetupModeChoice0",true,false) as Button).pressed.emit()
 		game.menu.find_child("SetupReady",true,false).pressed.emit()
 		await process_frame
 		cta = game.menu.find_child("FightAction",true,false) as Button

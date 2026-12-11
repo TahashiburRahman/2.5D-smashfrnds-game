@@ -48,7 +48,7 @@ func show_taal_lab_button(shell: Control) -> void:
 		if tile:
 			tile.pressed.emit())
 	button.name = &"FeaturedTaal"
-	button.tooltip_text = "Choose Taal for the selected slot. Available offline and in Wi-Fi 1v1."
+	button.hide() # Legacy harness only; Taal is a normal member of the carousel.
 
 func create_hud(stage_name: String) -> void:
 	super.create_hud(stage_name)

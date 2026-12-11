@@ -31,12 +31,20 @@ This is the current Android build with the two-thumb layout, per-button settings
 
 [Earlier V4 multi-platform release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.0-builds.1)
 
-## What's new in V4
+## In development: presentation redesign
+
+The following changes are in source, not in the [published v4.0.4 builds](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.4).
+
+- **Mode & Arena:** Visible mode buttons and an arena preview you can swipe, drag or browse with arrows. **Ready** opens Hero Select.
+- **Hero Select:** One wrapping carousel instead of pages. Swipe, drag, tap cards or use arrows to browse all 11 fighters. P1 and P2 keep separate picks.
+- **Round finish:** K.O., Double K.O. or Time Up appears in the arena before the winner or Draw. A lower results bar then offers Rematch and Main Menu.
+
+## What’s in the published V4 build
 
 - **Guided launch:** An 11-fighter loading banner and Titan dash lead to Start, Mode & Arena, and then Hero Select.
 - **Widescreen and touch:** The arena stays proportional without a duplicate edge image; the picker opens Controls without requiring a fight.
 - **Optional heal:** Turn it on in Match Options. A clean heavy hit restores up to 8 HP, with an 18-second cooldown per fighter. Off by default. In Wi-Fi, the host chooses and both players use the same rule.
-- **Fighter select:** Animated face-offs, character stories, and 130 optional voiced cues with captions.
+- **Fighter select:** Animated face-offs, character stories and separate P1/P2 choices.
 - **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
 - **Made for two thumbs:** Original touch-button sprites, with two aligned four-button clusters. Jump sits over the arrows, and Light stays at the outer edge of the attack cluster. Move, resize, and change opacity for each button, or mirror the layout.
 - **11 fighters and 5 offline arenas:** Play Taal and pick Ferry Ghat at Dusk or Storm Observatory without opening a separate lab.
@@ -64,9 +72,9 @@ This is the current Android build with the two-thumb layout, per-button settings
 
 Reach **0 HP** and you’re knocked out. Falling out of the arena costs **25 HP** and respawns you on the opposite side if you survive. Dropping through an upper platform to the floor is safe. If time runs out, higher HP wins; a tie is a draw.
 
-## Try Taal offline
+## Play Taal and the new arenas
 
-In the latest source build, choose **Taal** in the normal fighter picker or tap **Featured Fighter · Taal**. He can be either player in a local match or the CPU opponent. His **Downbeat** heavy rewards timing on the rhythm. Taal is still a balance preview.
+Choose **Taal** in Hero Select. In the source redesign, move to the previous card from Blaze to wrap to Taal. He can be either player in a local match or the CPU opponent. His **Downbeat** heavy rewards timing on the rhythm. Taal is still a balance preview.
 
 Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the normal **Arena** selector. All five arenas and all eleven fighters are available offline and in **Wi-Fi 1v1 Preview**. Both players need the same release.
 
@@ -97,7 +105,7 @@ Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show colli
 
 ## V4 platform status
 
-In the current release, Windows and both Mac architectures passed exported smoke tests, Android installed and launched in an emulator, and the unsigned iPhone package compiled for arm64. The table below is historical CI for the earlier V4 Preview, not physical-device testing.
+Published **v4.0.4** reached a match on a wide Android 14 emulator and received native desktop checks. Its arm64 iPhone IPA is unsigned and not installable until signed and provisioned. The table below documents the older V4 Preview CI, not the source redesign or physical-device testing.
 
 | Platform | V4 format | Verification |
 | --- | --- | --- |

@@ -76,8 +76,8 @@ func run() -> void:
 		var roster := game.menu.find_child("SharedRoster",true,false) as Control
 		var fight := game.menu.find_child("FightAction",true,false) as Button
 		verify(fits(safe,roster) and fits(safe,fight),"picker and Fight fit %s" % physical)
-		verify(roster.get_node("Roster0").visible and (physical.x/(float(physical.y)) < 1.7 or not roster.get_node("Roster9").visible),
-			"iPhone-sized aspect uses paged roster %s" % physical)
+		verify(roster.get_node("Roster0").visible and roster.get_node("Roster9").visible and not roster.get_node("Roster5").visible,
+			"iPhone-sized carousel shows centered fighter and wraparound neighbors %s" % physical)
 		tap(roster.get_node("Roster2"))
 		verify(game.pick1.selected == 2,"transformed roster accepts pointer input %s" % physical)
 		game.show_loading()
@@ -177,8 +177,10 @@ func run() -> void:
 			"Android Fight enters a live match with unscaled touch targets %s" % physical)
 		if android.running:
 			verify(fits(safe,android.mobile_pause),"Android Pause fits %s" % physical)
-			verify(fill.get_shader_parameter("is_menu") == false and not android.stage_root.get_child(0).visible,
-				"Android match renders authored arena only once %s" % physical)
+			var stage_art := android.stage_root.get_child(0) as Sprite2D
+			verify(fill.get_shader_parameter("is_menu") == false and stage_art.visible and
+				(stage_art.texture.get_size()*stage_art.scale).is_equal_approx(android.VIEW),
+				"Android match keeps the collision-aligned arena sprite visible above the edge shader %s" % physical)
 			android.toggle_pause()
 			verify(fits(safe,android.overlay),"Android pause menu fits %s" % physical)
 		android.queue_free()

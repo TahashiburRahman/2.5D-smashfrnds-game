@@ -26,11 +26,11 @@ func run() -> void:
 	game = Phone.new()
 	root.add_child(game)
 	await process_frame
-	var options := game.menu.find_child("OfflineRecoveryOption",true,false) as OptionButton
+	var options := game.menu.find_child("RecoveryCycle",true,false) as Button
 	var toggle := game.menu.find_child("MatchOptionsToggle",true,false) as Button
 	var fight := game.menu.find_child("FightAction",true,false) as Button
 	check(options != null and toggle != null and fight != null,"normal Android-size picker contains recovery option")
-	check(options.selected == 0 and not game.recovery_enabled,"starts disabled")
+	check(options.text.contains("Off") and not game.recovery_enabled,"starts disabled")
 	toggle.pressed.emit()
 	check(options.is_visible_in_tree() and not fight.get_global_rect().intersects(options.get_global_rect()),"recovery option visible and does not cover Fight")
 	fight.pressed.emit()
@@ -42,9 +42,8 @@ func run() -> void:
 	check(is_equal_approx(a.health(),80.0),"default clean heavy does not heal")
 	game.show_menu()
 	await process_frame
-	options = game.menu.find_child("OfflineRecoveryOption",true,false) as OptionButton
-	options.select(1)
-	options.item_selected.emit(1)
+	options = game.menu.find_child("RecoveryCycle",true,false) as Button
+	options.pressed.emit()
 	game.menu.find_child("FightAction",true,false).pressed.emit()
 	a = game.fighters[0]
 	b = game.fighters[1]

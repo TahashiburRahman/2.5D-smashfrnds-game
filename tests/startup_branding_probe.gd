@@ -15,7 +15,7 @@ func check(ok: bool, reason: String) -> void:
 func run() -> void:
 	var boot: String = ProjectSettings.get_setting("application/boot_splash/image", "")
 	check(ProjectSettings.get_setting("application/boot_splash/show_image", false), "engine boot logo is enabled")
-	check(boot == "res://assets/ui/loading_roster_11.png", "full-roster banner replaces default boot image")
+	check(boot == "res://assets/ui/boot_illustration.png", "illustrated banner replaces default boot image")
 	var raw_png := Image.new()
 	var decode := raw_png.load_png_from_buffer(FileAccess.get_file_as_bytes(boot))
 	check(decode == OK and raw_png.get_size() == Vector2i(1280, 720), "engine can decode boot PNG")
@@ -38,8 +38,9 @@ func run() -> void:
 	check(loading.mouse_filter == Control.MOUSE_FILTER_STOP and is_instance_valid(art), "loading owns a centered composition and blocks menu presses")
 	check(loading.get_child(0).anchor_right == 1.0 and loading.get_child(0).anchor_bottom == 1.0, "backdrop covers expanded mobile viewport")
 	check(art != null and art.size.is_equal_approx(Vector2(1280, 720)) and art.anchor_left == 0.5, "authored composition stays centered at original aspect")
-	check(game.loading_portraits == 11 and art.get_child(0).texture.resource_path == boot, "match loading uses same approved eleven-fighter art")
-	check(is_instance_valid(art.get_node_or_null("LoadingTitanDash")), "match loading includes the animated Titan")
+	check(game.loading_portraits == 10 and art.get_child(0).texture.resource_path == "res://assets/ui/loading_roster.webp", "match loading uses the original illustrated banner")
+	var lane := art.get_node_or_null("MatchLoadingLane") as Control
+	check(lane != null and lane.clip_contents and is_instance_valid(lane.get_node_or_null("LoadingTitanDash")), "Titan is confined to an isolated match-loading strip")
 	check(not game.menu.is_visible_in_tree(), "loading hides otherwise live menu controls")
 	for state in [true,false]:
 		var tab := InputEventAction.new()

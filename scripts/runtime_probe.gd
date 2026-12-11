@@ -151,10 +151,10 @@ func run(game) -> int:
 		await game.get_tree().process_frame
 		check(game.ended,"timeout ends match")
 		check(not game.guide_open and not game.guide_button.visible,"results hide guide")
-		check(is_instance_valid(game.finish_banner) and game.finish_banner.text=="FINISH!" and game.overlay==null,"FINISH shown before results")
-		check(not a.is_physics_processing() and not b.is_physics_processing(),"fighters freeze during FINISH")
+		check(is_instance_valid(game.finish_banner) and game.finish_banner.text=="TIME UP" and game.overlay==null,"time-up banner shown before results")
+		check(not a.is_physics_processing() and not b.is_physics_processing(),"fighters freeze during time-up presentation")
 		await ticks(game,65)
-		check(game.finish_banner==null and is_instance_valid(game.overlay),"FINISH transitions to results")
+		check(game.finish_banner==null and is_instance_valid(game.overlay),"finish presentation transitions to results")
 	await test_signature_combat(game)
 	await test_clashes_and_blink(game)
 	await test_paladin_reflect(game)
@@ -186,7 +186,7 @@ func run(game) -> int:
 	player.position.y = 900
 	await game.get_tree().process_frame
 	await game.get_tree().process_frame
-	check(game.ended and player.health()==0.0 and is_instance_valid(game.finish_banner),"lethal fall shows FINISH")
+	check(game.ended and player.health()==0.0 and is_instance_valid(game.finish_banner) and game.finish_banner.text=="K.O.","lethal fall shows K.O.")
 	check(game.health_bars[0].value==0.0 and player.respawn_epoch==epoch_before_ko_fall,"lethal fall leaves zero HP without respawning")
 	await ticks(game,65)
 	check(is_instance_valid(game.overlay),"KO results shown")

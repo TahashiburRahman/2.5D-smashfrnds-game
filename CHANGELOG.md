@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: launch-to-rematch redesign
+
+- Restored the illustrated loading banner with Titan’s animation in a separate strip. Start opens Mode & Arena with direct mode choices and swipeable arena art.
+- Replaced paginated fighter browsing with one wrapping eleven-card Hero Select carousel, keeping separate P1 and P2 choices.
+- Show K.O., Double K.O. or Time Up before the winner or Draw, then reveal the lower results bar and its Rematch and Main Menu controls.
+- These source changes are not included in the published v4.0.4 downloads.
+
 ## V4.0.4: keep Android arena artwork visible
 
 - The unmodified arena sprite stays visible even if a device cannot draw the decorative widescreen shader. The stage dimensions and collision geometry are unchanged.

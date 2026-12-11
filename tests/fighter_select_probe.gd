@@ -1,6 +1,6 @@
 extends SceneTree
 
-class AndroidMenu extends "res://scripts/main.gd":
+class AndroidMenu extends "res://scripts/standard_game.gd":
 	func runtime_platform() -> String:
 		return "Android"
 
@@ -26,6 +26,16 @@ func activate(control: Control, action: StringName) -> void:
 		await process_frame
 
 func click(control: Control) -> void:
+	if str(control.name).begins_with("Roster"):
+		var carousel = control.get_parent()
+		var want := int(str(control.name).substr(6))
+		for i in range(carousel.cards.size()):
+			if control.visible:
+				break
+			var use_next := posmod(want-carousel.active_index,carousel.cards.size()) <= floori(carousel.cards.size()*0.5)
+			carousel.get_node("NextFighter" if use_next else "PreviousFighter").pressed.emit()
+		if DisplayServer.get_name()!="headless":
+			await create_timer(0.17).timeout
 	for pressed in [true,false]:
 		var event := InputEventMouseButton.new()
 		event.position = control.get_global_transform_with_canvas()*(control.size*0.5)
@@ -71,7 +81,9 @@ func run() -> void:
 	var next: Button = bench.get_node("NextFighter")
 	check(not game.pick1.visible and not game.pick2.visible,"the two fighter dropdowns are not rendered")
 	var options: Button = game.menu.find_child("MatchOptionsToggle",true,false)
-	check(not game.cpu_difficulty_option.is_visible_in_tree() and not game.quality_option.is_visible_in_tree(),"advanced controls start hidden")
+	var cpu_cycle := game.menu.find_child("CPUDifficultyCycle",true,false) as Button
+	var graphics_cycle := game.menu.find_child("GraphicsQualityCycle",true,false) as Button
+	check(not cpu_cycle.is_visible_in_tree() and not graphics_cycle.is_visible_in_tree(),"advanced controls start hidden")
 	check(not game.portrait1.flip_h and game.portrait2.flip_h,"poster mirrors only the right-side opponent")
 	check(tab1.button_pressed and not tab2.button_pressed,"P1 is the explicit initial edit slot")
 	if not mobile:
@@ -109,7 +121,7 @@ func run() -> void:
 		var saved: int = inactive.selected
 		var preview: Label = game.fighter_name1 if side==0 else game.fighter_name2
 		var portrait: TextureRect = game.portrait1 if side==0 else game.portrait2
-		for i in range(10):
+		for i in range(game.catalog.roster.size()):
 			var tile: Button = bench.get_node("Roster%d" % i)
 			await click(tile)
 			check(own.selected==i and preview.text==str(game.catalog.roster[i]["name"]).to_upper(),"tile click updates chosen slot %d index %d" % [side,i])
@@ -125,13 +137,17 @@ func run() -> void:
 				check(idle.offset==offset and absf(displacement.x)<=31.01 and displacement.y<=0.01 and displacement.y>=-17.01,"preview uses a stable atlas origin and stays in its motion bounds")
 			check(story_name.text==fighter["name"] and story_copy.text==fighter["bio"],"story follows the selected fighter in slot %d/%d" % [side,i])
 			check(story_copy.get_line_count()<=story_copy.get_visible_line_count() and story_copy.position.y+story_copy.size.y<=story.size.y,"wrapped bio fits %s: %d lines / %d visible, rect %.1f / %.1f" % [fighter["id"],story_copy.get_line_count(),story_copy.get_visible_line_count(),story_copy.position.y+story_copy.size.y,story.size.y])
-			for j in range(10):
+			for j in range(game.catalog.roster.size()):
 				check(bench.get_node("Roster%d" % j).button_pressed==(j==i),"selection highlight matches active fighter")
 	await click(options)
-	check(game.cpu_difficulty_option.is_visible_in_tree() and game.quality_option.is_visible_in_tree(),"match options reveals both controls")
+	check(cpu_cycle.is_visible_in_tree() and graphics_cycle.is_visible_in_tree(),"match options reveals both controls")
 	await click(options)
-	check(not game.quality_option.is_visible_in_tree(),"match options can close without changing the selected fighters")
+	check(not graphics_cycle.is_visible_in_tree(),"match options can close without changing the selected fighters")
 	if mobile:
+		for i in range(3):
+			next.pressed.emit()
+		if DisplayServer.get_name()!="headless":
+			await create_timer(0.17).timeout
 		await touch(bench.get_node("Roster3"))
 		check(game.pick2.selected==3,"simulated touchscreen reaches roster tile")
 		check(story_copy.text==game.catalog.roster[3]["bio"],"touch selection updates opponent story")

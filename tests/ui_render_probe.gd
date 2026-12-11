@@ -38,6 +38,12 @@ func capture(name: String) -> void:
 	if img!=null and not img.is_empty() and not directory.is_empty():
 		check(img.save_png(directory+"/"+name+".png")==OK,name+" saved")
 
+func portrait_draws(portrait: TextureRect) -> bool:
+	if portrait.texture != null:
+		return true
+	var idle := portrait.get_node_or_null("IdlePreview") as AnimatedSprite2D
+	return idle != null and idle.visible and idle.sprite_frames != null and idle.sprite_frames.has_animation(idle.animation) and idle.sprite_frames.get_frame_count(idle.animation) > 0
+
 func run() -> void:
 	if DisplayServer.get_name()=="headless":
 		quit(1)
@@ -54,7 +60,7 @@ func run() -> void:
 		game.pick1.select(i)
 		game.pick2.select(9-i)
 		game.refresh_previews(0)
-		check(game.portrait1.texture!=null and game.portrait2.texture!=null,"both portraits loaded")
+		check(portrait_draws(game.portrait1) and portrait_draws(game.portrait2),"both static or animated portraits loaded")
 		check(game.fighter_name1.text==str(game.catalog.roster[i]["name"]).to_upper(),"selection identity")
 	for i in range(3):
 		game.set_graphics_quality(i)
@@ -64,7 +70,7 @@ func run() -> void:
 	game.refresh_previews(0)
 	await capture("01-character-selection")
 	game.show_loading()
-	check(game.loading_portraits==11 and is_instance_valid(game.loading_screen),"all eleven on loading composition")
+	check(game.loading_portraits==10 and is_instance_valid(game.loading_screen),"original illustrated loading composition")
 	await capture("00-loading-screen")
 	game.start_match()
 	await frames(30)
