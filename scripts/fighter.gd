@@ -51,6 +51,7 @@ var art: AnimatedSprite2D
 var shield: Polygon2D
 const StatusEffects = preload("res://scripts/status_effects.gd")
 const Geometry = preload("res://scripts/combat_geometry.gd")
+const FighterKeyline = preload("res://shaders/fighter_keyline.tres")
 var profile: Dictionary = {}
 var fighter_id := ""
 var statuses = StatusEffects.new()
@@ -102,6 +103,7 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	art.offset = visual["offset"]
 	art.scale = visual["scale"]
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.material = FighterKeyline
 	art.flip_h = facing < 0
 	add_child(art)
 	art.play(&"idle")
