@@ -92,6 +92,8 @@ func run_client(port: int) -> void:
 	if not check(await wait_until(func(): return adapter.active_epoch == 1 and game.fighters.size() == 2 and game.fighters[0].health() < 3.0), "guest renders actual host HP and position"):
 		return
 	check_touch_leave_caption()
+	game.toggle_pause()
+	check(is_instance_valid(adapter.leave_prompt), "open Leave confirmation while fight continues")
 	check(not game.fighters[0].is_physics_processing() and not game.fighters[1].is_physics_processing(), "guest does not simulate fighter combat")
 	# Wait for host staging positions to settle, then tap using the actual shared binding.
 	await create_timer(0.20).timeout
@@ -102,6 +104,7 @@ func run_client(port: int) -> void:
 	if not check(await wait_until(func(): return game.ended and is_instance_valid(game.overlay)), "guest receives host KO and opens actual results"):
 		return
 	check(game.fighters[0].health() == 0.0 and adapter.session.result == 2, "guest mirrors exact host result and final HP")
+	check(not is_instance_valid(adapter.leave_prompt), "KO results dismiss stale in-match Leave prompt")
 	press_rematch()
 	if not check(await wait_until(func(): return adapter.active_epoch == 2 and game.running), "guest rematch starts"):
 		return

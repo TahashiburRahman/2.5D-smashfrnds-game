@@ -816,6 +816,10 @@ func show_loading() -> void:
 	loading_screen = screen()
 	loading_screen.z_index = 80
 	loading_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Covered controls must leave the keyboard focus chain as well as mouse hit-testing.
+	for covered in [menu,overlay]:
+		if is_instance_valid(covered):
+			covered.hide()
 	# Cover the expanded viewport, independently of the fitted iOS composition.
 	var backdrop := ColorRect.new()
 	backdrop.color = INK
@@ -1463,6 +1467,7 @@ func finish_match(authority_winner: int = -2) -> void:
 	if authority_winner != -2:
 		winner = authority_winner
 	if lan:
+		lan.dismiss_leave_prompt()
 		lan.publish_finish(winner)
 	for f in fighters:
 		f.clear_shadow_echo()

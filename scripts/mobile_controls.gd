@@ -26,6 +26,8 @@ var preserve_ios_default_spacing := false
 var ios_default_offsets := [Vector2.ZERO,Vector2.ZERO]
 # Positions are normalized to the viewport, in right-handed orientation.
 var custom_positions: Dictionary = {}
+# Transient correction for distinct saved buttons clamped onto the same pixel.
+var projected_custom_centers: Dictionary = {}
 var editing := false
 var drag_fingers: Dictionary = {}
 var drag_offsets: Dictionary = {}
@@ -43,6 +45,7 @@ func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_h
 	custom_positions = sanitize_positions(positions)
 	if preserve_ios_default_spacing:
 		update_ios_default_offsets()
+	reflow_custom_collisions()
 	queue_redraw()
 
 static func sanitize_positions(value: Variant) -> Dictionary:
@@ -97,7 +100,7 @@ func keep_inside(center: Vector2, radius: float) -> Vector2:
 	lo.y = maxf(lo.y,LAYOUT_TOP+radius)
 	return center.clamp(lo,hi.max(lo))
 
-func button_center(button: Dictionary) -> Vector2:
+func projected_center(button: Dictionary) -> Vector2:
 	var center := default_center(button)
 	var action: String = button["action"]
 	if custom_positions.has(action):
@@ -108,6 +111,50 @@ func button_center(button: Dictionary) -> Vector2:
 	elif preserve_ios_default_spacing:
 		center += ios_default_offsets[default_group(button)]
 	return keep_inside(center,button_radius(button))
+
+func button_center(button: Dictionary) -> Vector2:
+	return projected_custom_centers.get(button["action"],projected_center(button))
+
+func reflow_custom_collisions() -> void:
+	projected_custom_centers.clear()
+	if custom_positions.is_empty():
+		return
+	var occupied: Array[Vector2] = []
+	# Don't move authored controls to make room for a saved placement.
+	for button in BUTTONS:
+		if not custom_positions.has(button["action"]):
+			occupied.append(projected_center(button))
+	for button in BUTTONS:
+		var action: String = button["action"]
+		if not custom_positions.has(action):
+			continue
+		var center := projected_center(button)
+		var collapsed := false
+		for other in occupied:
+			if center.distance_squared_to(other) < 1.0:
+				collapsed = true
+				break
+		if collapsed:
+			var found := false
+			var radius := button_radius(button)
+			# First fit is deterministic and still respects the current safe area.
+			for step in range(1,9):
+				for direction in [Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN,
+						Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+					var next := keep_inside(center+Vector2(direction).normalized()*radius*0.5*step,radius)
+					var clear := true
+					for other in occupied:
+						if next.distance_squared_to(other) < radius*radius*0.5:
+							clear = false
+							break
+					if clear:
+						projected_custom_centers[action] = next
+						center = next
+						found = true
+						break
+				if found:
+					break
+		occupied.append(center)
 
 func move_button(action: String, point: Vector2) -> void:
 	for button in BUTTONS:
@@ -123,11 +170,13 @@ func move_button(action: String, point: Vector2) -> void:
 		if mirrored:
 			normalized.x = 1.0-normalized.x
 		custom_positions[action] = normalized
+		reflow_custom_collisions()
 		queue_redraw()
 		return
 
 func reset_layout() -> void:
 	custom_positions.clear()
+	projected_custom_centers.clear()
 	drag_fingers.clear()
 	drag_offsets.clear()
 	queue_redraw()
