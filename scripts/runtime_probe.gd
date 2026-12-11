@@ -1,4 +1,5 @@
 extends RefCounted
+const Geometry = preload("res://scripts/combat_geometry.gd")
 ## Shared runtime probe for source and exported build; does not replace human playtesting.
 var failures := 0
 var checks := 0
@@ -190,14 +191,20 @@ func run(game) -> int:
 	check(game.health_bars[0].value==0.0 and player.respawn_epoch==epoch_before_ko_fall,"lethal fall leaves zero HP without respawning")
 	await ticks(game,65)
 	check(is_instance_valid(game.overlay),"KO results shown")
-	# A vertical center fall with no horizontal travel has a deterministic safe side.
+	# Nonzero subpixel center offsets still use each fighter's starting side.
 	game.start_match()
 	await ticks(game,25)
-	player = game.fighters[0]
-	player.position = Vector2((player.stage_floor.x+player.stage_floor.y)*0.5,900)
-	player.velocity = Vector2.ZERO
-	player.fall_out()
-	check(player.health()==75.0 and player.position.x>640.0 and player.facing==-1,"center fall respawns opposite to starting side")
+	for i in range(2):
+		var centered = game.fighters[i]
+		var middle: float = (centered.stage_floor.x+centered.stage_floor.y)*0.5
+		var expected_side := 1 if i==0 else -1
+		centered.position = Vector2(middle+float(expected_side)*0.00012,900.0)
+		centered.velocity = Vector2.ZERO
+		var measured: float = centered.position.x-middle
+		check(signf(measured)==expected_side and absf(measured)<0.001,"P%d center fall uses a real subpixel offset" % (i+1))
+		centered.fall_out()
+		check(centered.health()==75.0 and signf(centered.position.x-middle)==expected_side
+			and centered.facing==-expected_side,"P%d near center fall respawns opposite starting side" % (i+1))
 	# Reproduce the reported Frost vs Volt case: damage must end the match.
 	game.selection = [1,roster_index(game,"frost"),roster_index(game,"volt"),1]
 	game.start_match()
@@ -237,6 +244,7 @@ func run(game) -> int:
 	await ticks(game,45)
 	check(game.ended and volt.health()==0.0 and not volt.active,"lethal ice shard triggers health KO")
 	check(game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"KO retires projectiles")
+	await test_packaged_motion_arenas(game)
 	game.show_menu()
 	await game.get_tree().process_frame
 	check(game.fighters.is_empty() and not game.running,"menu clears match")
@@ -244,6 +252,38 @@ func run(game) -> int:
 	check(game.health_bars.is_empty() and game.finish_banner==null,"menu clears health and finish references")
 	print("SMASHFRNDS_SMOKE_RESULT checks=%d failures=%d" % [checks,failures])
 	return 0 if failures==0 else 1
+
+func test_packaged_motion_arenas(game) -> void:
+	# Run in the exported EXE/app as well as source. A missing packed texture
+	# must fail rather than silently falling back to the older static arena.
+	for stage_id in ["forest","storm_observatory"]:
+		var index := -1
+		for i in range(game.arena_pool.size()):
+			if game.arena_pool[i]["id"] == stage_id:
+				index = i
+				break
+		check(index >= 0,stage_id+" exists in the normal arena list")
+		if index < 0:
+			continue
+		var texture_path: String = game.FOREST_CHAIN_BACKGROUND if stage_id == "forest" else game.STORM_RAIL_BACKGROUND
+		check(ResourceLoader.exists(texture_path,"Texture2D"),stage_id+" moving background is present in this build")
+		game.selection = [1,0,1,index]
+		game.start_match()
+		await ticks(game,5)
+		var moves_left: Node2D = game.forest_chain if stage_id == "forest" else game.storm_rail
+		var moves_right: Node2D = game.forest_chain_right if stage_id == "forest" else null
+		var stage_root: Node = game.stage_root
+		check(is_instance_valid(moves_left),stage_id+" normal match activates the left moving platform")
+		check(stage_root.get_child_count()>0 and stage_root.get_child(0) is Sprite2D and stage_root.get_child(0).texture.resource_path==texture_path,stage_id+" match loads the new artwork instead of its static fallback")
+		check(is_instance_valid(moves_right)==(stage_id=="forest"),stage_id+" normal match uses the approved number of moving platforms")
+		if not is_instance_valid(moves_left):
+			continue
+		var left_start: Vector2 = moves_left.position
+		var right_start: Vector2 = moves_right.position if is_instance_valid(moves_right) else Vector2.ZERO
+		await ticks(game,40)
+		check(moves_left.position.distance_to(left_start)>2.0,stage_id+" packed left platform actually moves")
+		if is_instance_valid(moves_right):
+			check(moves_right.position.distance_to(right_start)>2.0,stage_id+" packed right platform actually moves")
 
 func roster_index(game,id: String) -> int:
 	for i in range(game.catalog.roster.size()):
@@ -377,14 +417,17 @@ func test_clashes_and_blink(game) -> void:
 	b = game.fighters[1]
 	a.set_physics_process(false)
 	b.set_physics_process(false)
-	a.position = Vector2(100,348)
-	b.position = Vector2(580,348)
+	var ledge: Vector3 = game.projectile_platforms[1]
+	var intersects_y := ledge.z+6.0-Geometry.MUZZLE.y
+	a.position = Vector2(ledge.x-55.0,intersects_y)
+	b.position = Vector2(ledge.y+70.0,intersects_y)
 	a.facing = 1
 	game.resolve_strike(a,false)
+	check(game.get_tree().get_nodes_in_group("match_projectile").size()==1,"intersecting shot launches before reaching ledge")
 	await ticks(game,55)
 	check(b.damage==0 and game.get_tree().get_nodes_in_group("match_projectile").is_empty(),"ledge blocks projectile before target")
-	a.position.y = 300
-	b.position.y = 300
+	a.position.y = ledge.z-25.0-Geometry.MUZZLE.y
+	b.position.y = a.position.y
 	game.resolve_strike(a,false)
 	await ticks(game,55)
 	check(b.damage>0,"shot above ledge passes")
@@ -409,12 +452,14 @@ func test_clashes_and_blink(game) -> void:
 	Input.action_release("p1_dodge")
 	check(absf(a.position.x-blink_x)<2,"blink cannot repeat during cooldown")
 	await ticks(game,65)
-	a.position.x = 1190
+	var safe_right: float = a.stage_floor.y-Geometry.BODY_SIZE.x*0.5-2.0
+	var edge_start := safe_right-28.0
+	a.position.x = edge_start
 	a.facing = 1
 	Input.action_press("p1_dodge")
 	await ticks(game,2)
 	Input.action_release("p1_dodge")
-	check(a.position.x>=1190 and a.position.x<=1215.1,"blink respects safe stage endpoint")
+	check(a.position.x>edge_start and a.position.x<=safe_right+0.1,"blink advances without crossing the actual safe stage endpoint")
 	await ticks(game,65)
 	a.position.x = 400
 	b.position.x = 555

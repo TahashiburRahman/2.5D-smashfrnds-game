@@ -1,5 +1,12 @@
 # Changelog
 
+## V4.0.6: responsive arenas
+
+- Rebuilt all five arenas as centered panoramas; the playable floor and ledges match the artwork across screen shapes.
+- Storm Observatory has one moving upper deck. Forest Ruins has two swinging decks with a decorative connecting chain. Riders move with the surface and can jump or drop through.
+- Same-Wi-Fi sessions require matching arena builds and reset platform motion on rematch.
+- Fixed a near-center fall edge case so respawn uses the fighter’s starting side when needed.
+
 ## Unreleased: launch-to-rematch redesign
 
 - Restored the illustrated loading banner with Titan’s animation in a separate strip. Start opens Mode & Arena with direct mode choices and swipeable arena art.

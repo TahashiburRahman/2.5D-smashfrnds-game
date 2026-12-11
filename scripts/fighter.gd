@@ -603,7 +603,10 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 	if cross_arena:
 		var mid := (stage_floor.x+stage_floor.y)*0.5
 		var half_width := (stage_floor.y-stage_floor.x)*0.5
-		var exit_side := signf(position.x-mid)
+		# Test proximity before taking the sign: Float32 position rounding can
+		# place a vertical center fall a fraction of a pixel to either side.
+		var from_center := position.x-mid
+		var exit_side := 0.0 if absf(from_center)<0.01 else signf(from_center)
 		# Vertical center exits use travel direction, then the fighter's starting side.
 		if is_zero_approx(exit_side):
 			exit_side = signf(velocity.x)
