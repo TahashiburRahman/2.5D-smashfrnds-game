@@ -40,7 +40,7 @@ func run():
 	root.add_child(game)
 	await process_frame
 	check(game.arena_pool.size()==5 and game.arena_pool[0]["id"]=="neon","Original map ID and five arena entries retained")
-	check(Transport.VERSION>=6,"New geometry is protected by the mixed-version guard")
+	check(Transport.VERSION>=7,"New geometry is protected by the mixed-version guard")
 	game.selection=[0,0,1,0]
 	game.start_match()
 	await process_frame

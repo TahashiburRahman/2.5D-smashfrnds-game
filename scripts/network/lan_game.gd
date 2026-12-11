@@ -243,6 +243,9 @@ func apply_snapshot() -> void:
 		return
 	var first_snapshot := applied_tick == -1
 	applied_tick = frame.tick
+	# Snapshot precedes this tick's host physics update; render the last
+	# integrated platform state beside the authoritative fighter positions.
+	game.apply_storm_rail_tick(maxi(0,frame.tick-1))
 	game.time_left = frame.seconds
 	for i in range(2):
 		var fighter = game.fighters[i]

@@ -41,7 +41,14 @@ const LAB_MAPS = [
 		"play_frame":Rect2(-107.3600,68.4000,1494.7200,583.2000),
 		"preview_crop":Rect2(40,227.4000,1456,655.2000),
 		"fall_x":Vector2(-196.1600,1476.1600)},
-	{"id":"storm_observatory", "name":"Storm Observatory", "path":LAB_MAP_ROOT + "storm_observatory.webp", "floor":Vector3(45,1235,470), "ledges":[Vector3(229,462,278),Vector3(817,1052,278)]},
+	{"id":"storm_observatory", "name":"Storm Observatory", "path":LAB_MAP_ROOT + "storm_observatory.webp",
+		"floor":Vector3(-72.3200,1352.3200,475.5400),
+		"ledges":[Vector3(151.3400,414.2200,299.5800),Vector3(880.6200,1143.5000,299.5800)],
+		"world_frame":Rect2(-131.6800,12.7440,1543.3600,694.5120),
+		"image_rect":Rect2(-174.0800,-217.7000,1628.1600,1085.4400),
+		"play_frame":Rect2(-89.2800,68.5000,1458.5600,583.0000),
+		"preview_crop":Rect2(40,217.4000,1456,655.2000),
+		"fall_x":Vector2(-177.3200,1457.3200)},
 ]
 
 const CLIPS = ["idle","run","jump","fall","light_attack","heavy_attack","block","dodge","hit","knockout"]

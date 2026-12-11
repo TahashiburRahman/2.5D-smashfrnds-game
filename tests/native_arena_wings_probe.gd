@@ -55,8 +55,12 @@ func run() -> void:
 			check(game.arena_feather.visible and game.arena_feather.feather_only
 				and Wings.FEATHER_PX < arena["floor"].x and Wings.ARENA.x-Wings.FEATHER_PX > arena["floor"].y,
 				"Native feather is outside the authored platform span")
-		check(game.projectile_platforms[0]==arena["floor"] and game.projectile_platforms[1]==arena["ledges"][0]
-			and game.projectile_platforms[2]==arena["ledges"][1],"Floor and ledge collisions keep original coordinates")
+		var left: Vector3 = game.projectile_platforms[1]
+		var home: Vector3 = arena["ledges"][0]
+		var left_ok: bool = left==home if not is_instance_valid(game.storm_rail) else (
+			is_equal_approx(left.z,home.z) and is_equal_approx(left.y-left.x,home.y-home.x))
+		check(game.projectile_platforms[0]==arena["floor"] and left_ok
+			and game.projectile_platforms[2]==arena["ledges"][1],"Floor and fixed ledges retain their registered coordinates")
 	game.show_menu()
 	await process_frame
 	check(game.mobile_backdrop.visible and not game.arena_wings.visible,"Return restores the menu backdrop")

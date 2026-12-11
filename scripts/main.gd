@@ -59,6 +59,11 @@ var mobile_backdrop: TextureRect
 const ArenaWings = preload("res://scripts/arena_wings.gd")
 const ResponsiveArena = preload("res://scripts/responsive_arena.gd")
 var active_art_stage: Dictionary = {}
+const StormRail = preload("res://scripts/storm_rail_platform.gd")
+const STORM_RAIL_BACKGROUND := "res://extras/arena_lab/art/storm_observatory_motion.webp"
+var storm_rail: StormRail
+var storm_local_tick := 0
+var storm_visible_tick := 0
 var arena_wings: ArenaWings
 var arena_feather: ArenaWings
 const Marquee = preload("res://scripts/arena_marquee.gd")
@@ -692,6 +697,9 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	return node
 
 func clear_match() -> void:
+	storm_rail = null
+	storm_local_tick = 0
+	storm_visible_tick = 0
 	if not active_art_stage.is_empty():
 		active_art_stage.clear()
 		update_arena_camera()
@@ -1475,7 +1483,8 @@ func start_match() -> void:
 	stage_root.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(stage_root)
 	var background := Sprite2D.new()
-	background.texture = load(Catalog.map_texture_path(stage))
+	var has_storm_rail: bool = stage["id"] == "storm_observatory" and ResourceLoader.exists(STORM_RAIL_BACKGROUND,"Texture2D")
+	background.texture = load(STORM_RAIL_BACKGROUND if has_storm_rail else Catalog.map_texture_path(stage))
 	if is_instance_valid(arena_wings):
 		# Match wings use native canvas drawing. The arena itself remains the only
 		# Sprite2D in the collision-aligned central rectangle on every platform.
@@ -1507,8 +1516,19 @@ func start_match() -> void:
 	combat_debug.game = self
 	debug_lines.add_child(combat_debug)
 	create_platform(stage["floor"],false)
-	for ledge in stage["ledges"]:
-		create_platform(ledge,true)
+	for i in range(stage["ledges"].size()):
+		var ledge: Vector3 = stage["ledges"][i]
+		if has_storm_rail and i == 0:
+			stage_root.add_child(StormRail.rail_art(ledge))
+			storm_rail = StormRail.new()
+			if lan and lan.is_guest_match():
+				storm_rail.sync_to_physics = false
+			storm_rail.name = "StormMovingDeck"
+			storm_rail.setup(ledge)
+			stage_root.add_child(storm_rail)
+			projectile_platforms.append(ledge)
+		else:
+			create_platform(ledge,true)
 	debug_lines.visible = stage_debug
 	var floor_line: Vector3 = stage["floor"]
 	for i in range(2):
@@ -1894,12 +1914,23 @@ func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
 	tween.tween_property(popup,"modulate:a",0.0,0.45)
 	tween.chain().tween_callback(popup.queue_free)
 
+func apply_storm_rail_tick(tick: int) -> void:
+	if is_instance_valid(storm_rail):
+		storm_visible_tick = tick
+		projectile_platforms[1] = storm_rail.set_phase(tick)
+
 func _physics_process(delta: float) -> void:
 	if lan:
 		lan.tick()
 		if lan.is_guest_match():
 			return
 	if running and not paused and not ended and is_instance_valid(stage_root):
+		if is_instance_valid(storm_rail):
+			if lan and lan.is_lan_match():
+				apply_storm_rail_tick(lan.snapshot_tick)
+			else:
+				storm_local_tick += 1
+				apply_storm_rail_tick(storm_local_tick)
 		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash,reflect_flash,defense_flash)
 
 func defense_flash(point: Vector2,kind: String) -> void:
