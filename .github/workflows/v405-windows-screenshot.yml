@@ -54,7 +54,7 @@ jobs:
             return $colors.Count -gt 35
           }
           $log = Join-Path $PWD 'evidence/launch.log'
-          $p = Start-Process -FilePath $exe -ArgumentList @('--resolution','900x506','--position','36,36','--log-file',('" + $log + '")) -PassThru
+          $p = Start-Process -FilePath $exe -WorkingDirectory $PWD.Path -ArgumentList @('--resolution','900x506','--position','36,36','--log-file','evidence/launch.log') -PassThru
           try {
             $live = $false
             foreach ($i in 1..75) {
