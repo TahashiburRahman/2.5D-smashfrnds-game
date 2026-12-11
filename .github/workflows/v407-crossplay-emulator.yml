@@ -131,6 +131,9 @@ jobs:
           expected = re.sub(r"[^A-Z0-9]", "", target)
           regions.update({"SAME WI-FI (1 VS 1)": (0, 220, 1100, 800), "WI-FI LOBBY": (1320, 735, 2395, 1060), "JOIN": (1350, 400, 1800, 585)})
           l, t, r, b = (round(v * (1280/2400 if i%2==0 else 720/1080)) for i, v in enumerate(regions[target]))
+          # At 720p the original JOIN region also contains the HOST border.
+          if target == "JOIN":
+              l, t, r, b = (780, 314, 922, 350)
           cropped = im.crop((l, t, r, b))
           png = BytesIO()
           # Native 720p buttons gave Tesseract no unique text at 1×.
