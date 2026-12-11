@@ -13,13 +13,27 @@ const MAPS = [
 		"play_frame":Rect2(-109.4505,63.2967,1498.9011,626.3736),
 		"preview_crop":Rect2(40,227.4000,1456,655.2000),
 		"fall_x":Vector2(-230,1510)},
-	{"id":"forest", "name":"Forest Ruins", "file":"forest_ruins_arena.png", "floor":Vector3(38,1242,465), "ledges":[Vector3(113,425,292),Vector3(864,1168,292)]},
+	{"id":"forest", "name":"Forest Ruins", "file":"forest_ruins_arena.png",
+		"floor":Vector3(-63.0000,1343.0000,465.0000),
+		"ledges":[Vector3(167.0000,439.0000,294.0000),Vector3(843.0000,1115.0000,294.0000)],
+		"world_frame":Rect2(-88.0000,32.4000,1456.0000,655.2000),
+		"image_rect":Rect2(-128.0000,-150.0000,1536.0000,1024.0000),
+		"play_frame":Rect2(-74.0000,70.0000,1428.0000,580.0000),
+		"preview_crop":Rect2(40,182.4000,1456,655.2000),
+		"fall_x":Vector2(-168.0000,1448.0000)},
 	{"id":"bazaar", "name":"Golden Bazaar", "file":"golden_bazaar_sunset_arena.png", "floor":Vector3(48,1232,434), "ledges":[Vector3(139,383,305),Vector3(899,1138,305)]}
 ]
 # Keep these out of the base protocol catalog. Arena Lab is local play only.
 const LAB_MAP_ROOT = "res://extras/arena_lab/art/"
 const LAB_MAPS = [
-	{"id":"ferry_ghat", "name":"Ferry Ghat at Dusk", "path":LAB_MAP_ROOT + "ferry_ghat_at_dusk.webp", "floor":Vector3(45,1235,470), "ledges":[Vector3(220,462,277),Vector3(816,1058,277)]},
+	{"id":"ferry_ghat", "name":"Ferry Ghat at Dusk", "path":LAB_MAP_ROOT + "ferry_ghat_at_dusk.webp",
+		"floor":Vector3(-91.1600,1371.1600,479.8800),
+		"ledges":[Vector3(119.4400,407.8000,302.7600),Vector3(873.2800,1161.6400,302.7600)],
+		"world_frame":Rect2(-146.2400,6.1920,1572.4800,707.6160),
+		"image_rect":Rect2(-189.4400,-239.4000,1658.8800,1105.9200),
+		"play_frame":Rect2(-107.3600,68.4000,1494.7200,583.2000),
+		"preview_crop":Rect2(40,227.4000,1456,655.2000),
+		"fall_x":Vector2(-196.1600,1476.1600)},
 	{"id":"storm_observatory", "name":"Storm Observatory", "path":LAB_MAP_ROOT + "storm_observatory.webp", "floor":Vector3(45,1235,470), "ledges":[Vector3(229,462,278),Vector3(817,1052,278)]},
 ]
 
