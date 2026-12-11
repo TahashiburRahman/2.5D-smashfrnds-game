@@ -1313,8 +1313,8 @@ func start_match() -> void:
 	if is_instance_valid(mobile_backdrop):
 		mobile_backdrop.texture = background.texture
 		(mobile_backdrop.material as ShaderMaterial).set_shader_parameter("is_menu",false)
-		# The fullscreen canvas now draws the unmodified centre and softened margins once.
-		background.hide()
+		# The shader is decorative behind the native arena sprite. The collision-aligned
+		# artwork must still render even when a phone cannot draw the edge shader.
 	background.centered = false
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	background.scale = VIEW/background.texture.get_size()

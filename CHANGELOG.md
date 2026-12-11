@@ -1,5 +1,9 @@
 # Changelog
 
+## V4.0.4: keep Android arena artwork visible
+
+- The unmodified arena sprite stays visible even if a device cannot draw the decorative widescreen shader. The stage dimensions and collision geometry are unchanged.
+
 ## V4.0.3: expanded same-Wi-Fi and audio
 
 - Same-Wi-Fi support now covers all 11 fighters and five arenas, with optional host-controlled healing. Both machines need the new protocol.
