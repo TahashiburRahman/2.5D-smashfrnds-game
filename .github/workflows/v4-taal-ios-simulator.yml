@@ -18,8 +18,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     env:
-      GAME_SHA: d2a36cae8c68715e42edee71f30e4aa73833e75e
-      GAME_TREE: 0484fe2e1a7eb2300609d139ba28b9e3912d079f
+      GAME_SHA: b602992cd3b14df7d73ee92c2e115a879ee1d9fb
+      GAME_TREE: 90da5ae64dbd33252482f2d52ee799f1dc6977ef
       GODOT_BASE: https://github.com/godotengine/godot-builds/releases/download/4.3-stable
       TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
     steps:
@@ -110,7 +110,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: SmashFrnds-V4-d2a36ca-iPhone-Simulator-Evidence
+          name: SmashFrnds-V4-b602992-iPhone-Simulator-Evidence
           path: ${{ runner.temp }}/v4-taal-evidence/
           if-no-files-found: warn
           retention-days: 3
