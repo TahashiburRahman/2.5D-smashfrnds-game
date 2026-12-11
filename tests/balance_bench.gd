@@ -34,7 +34,7 @@ func run_bench() -> void:
 func tournament(phase: String) -> void:
 	var totals: Dictionary = {}
 	for entry in game.catalog.roster:
-		totals[entry["id"]] = {"win":0,"loss":0,"draw":0,"stock_margin":0}
+		totals[entry["id"]] = {"win":0,"loss":0,"draw":0,"hp_margin":0}
 	for i in range(10):
 		for j in range(i+1,10):
 			for side in range(2):
@@ -50,7 +50,7 @@ func tournament(phase: String) -> void:
 				await process_frame
 				var a = game.fighters[0]
 				var b = game.fighters[1]
-				var margin: int = a.stocks-b.stocks
+				var margin: float = a.health()-b.health()
 				var damage_margin: float = b.damage-a.damage
 				var winner := 0
 				if margin>0 or (margin==0 and damage_margin>0.01):
@@ -59,9 +59,9 @@ func tournament(phase: String) -> void:
 					winner = -1
 				totals[a.fighter_id]["win" if winner==1 else ("loss" if winner==-1 else "draw")] += 1
 				totals[b.fighter_id]["win" if winner==-1 else ("loss" if winner==1 else "draw")] += 1
-				totals[a.fighter_id]["stock_margin"] += margin
-				totals[b.fighter_id]["stock_margin"] -= margin
-				print("BALANCE_MATCH ",phase," ",JSON.stringify({"left":a.fighter_id,"right":b.fighter_id,"winner":winner,"arena":arena,"stocks":[a.stocks,b.stocks],"damage":[snappedf(a.damage,0.1),snappedf(b.damage,0.1)]}))
+				totals[a.fighter_id]["hp_margin"] += margin
+				totals[b.fighter_id]["hp_margin"] -= margin
+				print("BALANCE_MATCH ",phase," ",JSON.stringify({"left":a.fighter_id,"right":b.fighter_id,"winner":winner,"arena":arena,"health":[a.health(),b.health()],"damage":[snappedf(a.damage,0.1),snappedf(b.damage,0.1)]}))
 				game.show_menu()
 				await process_frame
 	for id in totals:

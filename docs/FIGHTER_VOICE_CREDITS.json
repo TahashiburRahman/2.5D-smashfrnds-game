@@ -1,0 +1,23 @@
+{
+  "credit": "Original SmashFrnds dialogue synthesized offline with Kokoro-82M v1.0 stock voices. Not a recording or imitation of a named actor.",
+  "model": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "model_license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "voice_documentation": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
+  "runtime": "https://github.com/thewh1teagle/kokoro-onnx",
+  "runtime_license": "https://github.com/thewh1teagle/kokoro-onnx/blob/main/LICENSE",
+  "official_onnx_files": "https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0",
+  "distribution": "Ship only the synthesized clips and data, not the Kokoro weights, voice data, Python libraries or FFmpeg. Kokoro Apache 2.0 and runtime MIT notices apply if separately distributing those components; no use of actor likeness, endorsement or trademark is claimed.",
+  "stock_voice_mapping": {
+    "aegis": "bm_george",
+    "blaze": "am_puck",
+    "dune": "am_michael",
+    "frost": "bf_emma",
+    "meilin": "af_heart",
+    "nyx": "af_bella",
+    "shade": "bm_lewis",
+    "thorn": "bm_daniel",
+    "titan": "am_fenrir",
+    "volt": "am_echo"
+  },
+  "casting_note": "Thorn uses a measured UK-English masculine stock voice to match the bearded caretaker design. The original bio does not specify pronouns."
+}

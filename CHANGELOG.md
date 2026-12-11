@@ -1,5 +1,34 @@
 # Changelog
 
+## V4 submission candidate
+
+- Replaced the drop-down flow with a two-slot face-off: inward-facing animated fighters, a shared picker, stories, and compact pagination.
+- Added branded startup/loading, clearer compact touch targets, and a readable Leave control in the touch LAN interface.
+- Added 130 voiced selection, intro, signature, and victory cues with captions. The optional original Coinlight menu loop is off by default.
+- Checked the Windows, macOS and Android packages and reran gameplay and two-process LAN probes. This is not a public release, an iPhone build, or evidence of physical-device cross-play. See the [V4 checkpoint](docs/V4_CHECKPOINT.md).
+
+## V3 development preview (not released)
+
+- Added the optional Arcade Night local tournament bracket and prepared an unsigned iOS simulator build. The V3 simulator result does not apply to V4.
+
+## V2 development candidate (not released)
+
+- Added dedicated Windows, macOS and Android Wi-Fi preview exports and host-authoritative local-network matches. Cross-device tests gate promotion.
+- Arena falls still cost 25 HP. Surviving fighters now respawn on the opposite side; 0 HP never respawns.
+
+- Added movable mobile controls, clearer health cards, and consistent Frost ice effects across platforms.
+- Added Easy, Normal and Hard CPU behavior and fixed a cooldown issue that could prevent edge recovery.
+
+- Retuned five fighters for health-only combat using matched and held-out AI bouts; preserved their signature effects. The tests found narrower disparities, not competitive parity.
+- Consolidated duplicate projectile-lifetime bookkeeping without changing hit rules. Cross-platform validation of this combined candidate is pending.
+
+## Unreleased — health-only candidate
+
+- Replaced displayed percentages and stocks with 100 HP, zero-HP KOs, a 25 HP fall penalty, HP-based timeout results, and full-health rematches.
+- Repaired projectile ownership on reflection and invalidation on fighter respawn or KO. Added regression checks for normal HP loss, lethal projectiles and lingering shots.
+- Added Android developer export, wide-screen support, touch controls, and emulator checks, plus offline desktop validation. LAN transport is groundwork, not playable multiplayer.
+- Added a same-commit Windows, macOS, and Android test-bundle procedure. See the [current checkpoint](docs/ANDROID_CHECKPOINT.md) for verified and pending platform results. This candidate is not the v1.5.0 public download.
+
 ## v1.5.0
 
 - Ten distinct signature fighters and three arenas with revised HD artwork.

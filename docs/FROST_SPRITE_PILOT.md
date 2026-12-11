@@ -1,0 +1,5 @@
+# V3 Frost sprite pilot (proposed)
+
+Approve one portrait/concept direction first. Keep the silver braid and ice bracer as silhouette cues. Pilot only idle, run and one attack. The current runtime atlas is 1024×1024 RGBA8, 4×4 of 256px cells, right facing, anchor (128,224). Keep those cells, anchors, clip timing, gameplay hitboxes and the current 216 logical pixel rendered cell unchanged. The separate portrait is not an atlas. No new art has been installed.
+
+Estimated decoded RGBA8 memory: 4 MiB per 1024 atlas vs 16 MiB at 2048 before mipmaps; 40 vs 160 MiB for ten resident atlases (not real-device measurements). Improve silhouette before changing size. Use identical in-game captures on bright and dark arenas at 800×360; test both facings. Look for clear idle/run/attack poses, planted feet within two output pixels, the same strike frame, no clipping or texture bleed, and no confusing VFX. Keep the same approved pilot assets across Windows/macOS/Android/iOS rather than platform-specific artwork. Physically test rendering before calling it cross-platform verified.

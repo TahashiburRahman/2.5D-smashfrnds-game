@@ -10,7 +10,13 @@ var spawn := Vector2.ZERO
 var floor_y := 0.0
 var stage_floor := Vector3(45,1235,470)
 var damage := 0.0
-var stocks := 3
+# Invalidates in-flight attacks when a fighter respawns.
+var respawn_epoch := 0
+const MAX_HP := 100.0
+const FALL_DAMAGE := 25.0
+
+func health() -> float:
+	return clampf(MAX_HP-damage,0.0,MAX_HP)
 var facing := 1
 var active := true
 var guard := false
@@ -29,7 +35,11 @@ var jumps := 2
 var coyote := 0.0
 var jump_buffer := 0.0
 var shadow: Polygon2D
+const CpuDifficulty = preload("res://scripts/cpu_difficulty.gd")
+var bot_difficulty := CpuDifficulty.Level.NORMAL
 var bot_tick := 0.0
+var bot_recovery_tick := 0.0
+var bot_guard_left := 0.0
 var bot_jump := false
 var bot_light := false
 var bot_heavy := false
@@ -135,7 +145,11 @@ func clip(name: StringName) -> void:
 	if art.animation != name or (art.sprite_frames.get_animation_loop(name) and not art.is_playing()):
 		art.play(name)
 
+var external_input := Callable()
+
 func action(name: String, held: bool = false) -> bool:
+	if external_input.is_valid():
+		return external_input.call(name, held)
 	var key := "p%d_%s" % [player,name]
 	return Input.is_action_pressed(key) if held else Input.is_action_just_pressed(key)
 
@@ -150,17 +164,21 @@ func bot_controls() -> float:
 	var dx: float = opponent.position.x-position.x
 	var dy: float = opponent.position.y-position.y
 	if position.x < 115 or position.x > 1165 or position.y > floor_y+45:
-		if jumps > 0 and velocity.y > -80 and bot_tick <= 0:
+		# A recent attack decision must not prevent using the remaining jump.
+		if jumps > 0 and velocity.y > -80 and bot_recovery_tick <= 0 and stun <= 0 and not statuses.locked() and not statuses.has("root"):
 			bot_jump = true
-			bot_tick = 0.25
+			bot_recovery_tick = 0.25
+			bot_tick = maxf(bot_tick, bot_recovery_tick)
 		return signf(640-position.x)
 	if attack_left <= 0 and dodge_left <= 0 and stun <= 0 and reflect_left <= 0 and absf(dx) > 4:
 		facing = 1 if dx >= 0 else -1
 	var preferred := float(profile["preferred_range"])
 	var light: Dictionary = profile["light"]
 	var heavy: Dictionary = profile["heavy"]
-	if bot_tick <= 0:
-		bot_tick = 0.18+randf()*0.18
+	var decide_now := bot_tick <= 0.0
+	var easy := bot_difficulty == CpuDifficulty.Level.EASY
+	if decide_now:
+		bot_tick = CpuDifficulty.think_interval(bot_difficulty, randf())
 		if absf(dy)<65:
 			var can_light := absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
 			var can_heavy := absf(dx)<float(heavy["reach"])*0.85*(Geometry.MELEE_REACH_SCALE if heavy["kind"]=="melee" else 1.0)
@@ -168,7 +186,11 @@ func bot_controls() -> float:
 			bot_light = can_light and not bot_heavy
 		elif dy < -70 and jumps > 0:
 			bot_jump = true
-	bot_guard = opponent.attack_left > 0 and absf(dx) < 100 and not (bot_light or bot_heavy)
+	var guard_threat: bool = opponent.attack_left > 0 and absf(dx) < 100
+	if easy and decide_now and guard_threat and not (bot_light or bot_heavy):
+		bot_guard_left = 0.16
+	bot_guard = guard_threat and not (bot_light or bot_heavy) and (not easy or bot_guard_left > 0)
+	var try_reaction := not easy or decide_now
 	# Keep a raised parry active for its full window; don't drop it merely
 	# because the cooldown started on the preceding physics tick.
 	if reflect_left>0 and guard and stun<=0 and not statuses.locked():
@@ -176,7 +198,7 @@ func bot_controls() -> float:
 		bot_light = false
 		bot_heavy = false
 		return 0.0
-	if profile.has("reflect_window") and reflect_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0:
+	if try_reaction and profile.has("reflect_window") and reflect_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0:
 		for shot in get_tree().get_nodes_in_group("match_projectile"):
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self or shot.reflected:
 				continue
@@ -187,7 +209,7 @@ func bot_controls() -> float:
 				bot_light = false
 				bot_heavy = false
 				break
-	if attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
+	if try_reaction and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
 		for shot in get_tree().get_nodes_in_group("match_projectile"):
 			if shot.get_parent()!=get_parent() or not shot.valid_shot() or shot.target!=self:
 				continue
@@ -208,7 +230,7 @@ func bot_controls() -> float:
 				bot_guard = false
 				return 0.0
 	# Blaze can spend his longer dodge cooldown to enter melee range.
-	if (profile.has("rush") or bool(profile.get("approach_dash",false))) and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
+	if try_reaction and (profile.has("rush") or bool(profile.get("approach_dash",false))) and dodge_cd<=0 and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root") and absf(dy)<55 and absf(dx)>135 and absf(dx)<230 and position.x>155 and position.x<1125:
 		facing = 1 if dx>0 else -1
 		bot_dodge = true
 		bot_light = false
@@ -226,7 +248,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_instance_valid(shadow_echo):
 		shadow_echo.tick(delta)
-	damage += statuses.tick(delta)
+	damage = clampf(damage+statuses.tick(delta),0.0,MAX_HP)
+	if health() <= 0.0:
+		return
 	reflect_left = maxf(0.0,reflect_left-delta)
 	reflect_cd = maxf(0.0,reflect_cd-delta)
 	deflect_cd = maxf(0.0,deflect_cd-delta)
@@ -239,6 +263,8 @@ func _physics_process(delta: float) -> void:
 	dodge_cd = maxf(0,dodge_cd-delta)
 	drop_left = maxf(0,drop_left-delta)
 	bot_tick = maxf(0,bot_tick-delta)
+	bot_recovery_tick = maxf(0,bot_recovery_tick-delta)
+	bot_guard_left = maxf(0,bot_guard_left-delta)
 	set_collision_mask_value(3,drop_left <= 0)
 	jump_buffer = maxf(0,jump_buffer-delta)
 	coyote = maxf(0,coyote-delta)
@@ -264,7 +290,7 @@ func _physics_process(delta: float) -> void:
 		guard_now = bot_guard
 		dodge_now = bot_dodge
 	else:
-		axis = Input.get_axis("p%d_left" % player,"p%d_right" % player)
+		axis = float(action("right", true)) - float(action("left", true)) if external_input.is_valid() else Input.get_axis("p%d_left" % player,"p%d_right" % player)
 		jump_now = action("jump")
 		light_now = action("light")
 		heavy_now = action("heavy")
@@ -503,6 +529,8 @@ func consume_charge() -> void:
 	# The one-shot armor does not grant a second immunity window.
 
 func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
+	if not active or health() <= 0.0:
+		return false
 	var resist: Dictionary = profile.get("status_resist",{})
 	var applied: bool = statuses.apply(kind,duration*float(resist.get(kind,1.0)),dot)
 	if applied and kind=="root" and is_on_floor():
@@ -510,11 +538,11 @@ func apply_status(kind: String,duration: float,dot: float = 0.0) -> bool:
 	return applied
 
 func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float = 1.0) -> bool:
-	if not active or invuln > 0:
+	if not active or health() <= 0.0 or invuln > 0:
 		return false
 	clear_shadow_echo()
 	var blocked := guard and facing == -direction
-	damage += amount*float(profile["damage_taken"])*(float(profile["guard"]) if blocked else 1.0)
+	damage = clampf(damage+amount*float(profile["damage_taken"])*(float(profile["guard"]) if blocked else 1.0),0.0,MAX_HP)
 	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
 	power *= multiplier
 	if is_on_floor():
@@ -545,7 +573,30 @@ func clear_shadow_echo() -> void:
 	if is_instance_valid(shadow_echo):
 		shadow_echo.clear()
 
-func lose_stock() -> void:
+func fall_out() -> void:
+	if not active or health() <= 0.0:
+		return
+	damage = minf(MAX_HP,damage+FALL_DAMAGE)
+	if health() <= 0.0:
+		return
+	reset_after_fall(true)
+
+func reset_after_fall(cross_arena: bool = false) -> void:
+	var respawn_x := spawn.x
+	var respawn_facing := 1 if player == 1 else -1
+	if cross_arena:
+		var mid := (stage_floor.x+stage_floor.y)*0.5
+		var half_width := (stage_floor.y-stage_floor.x)*0.5
+		var exit_side := signf(position.x-mid)
+		# Vertical center exits use travel direction, then the fighter's starting side.
+		if is_zero_approx(exit_side):
+			exit_side = signf(velocity.x)
+		if is_zero_approx(exit_side):
+			exit_side = -1.0 if player == 1 else 1.0
+		var offset := clampf(absf(spawn.x-mid),half_width*0.25,half_width*0.65)
+		respawn_x = mid-exit_side*offset
+		respawn_facing = int(exit_side)
+	respawn_epoch += 1
 	clear_shadow_echo()
 	reflect_left = 0.0
 	reflect_cd = 0.0
@@ -554,23 +605,18 @@ func lose_stock() -> void:
 	rush_ready = false
 	statuses.clear()
 	status_label.text = ""
-	stocks -= 1
-	if stocks <= 0:
-		active = false
-		hide()
-		set_physics_process(false)
-		return
-	position = spawn+Vector2(0,-100)
+	position = Vector2(respawn_x,spawn.y-100)
 	velocity = Vector2.ZERO
-	facing = 1 if player == 1 else -1
+	facing = respawn_facing
 	jump_buffer = 0
 	coyote = 0
 	attack_elapsed = 0
 	attack_fired = false
 	strike_active_tick = false
 	bot_tick = 0
+	bot_recovery_tick = 0
+	bot_guard_left = 0
 	shield.hide()
-	damage = 0
 	jumps = 2
 	stun = 0
 	attack_left = 0

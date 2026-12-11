@@ -1,0 +1,93 @@
+extends SceneTree
+const Catalog = preload("res://scripts/catalog.gd")
+var game
+var checks := 0
+var failed := 0
+func _initialize() -> void:
+	call_deferred("run")
+func frames(n: int) -> void:
+	for _i in range(n):
+		await physics_frame
+		await process_frame
+func ck(ok: bool,label: String) -> void:
+	checks += 1
+	if not ok:
+		failed += 1
+		print("FAIL ",label)
+func set_pose(f,p: Vector2,v: Vector2 = Vector2.ZERO) -> void:
+	f.position = p
+	f.velocity = v
+	f.drop_left = 0.0
+	f.coyote = 0.0
+	f.jump_buffer = 0.0
+	f.set_collision_mask_value(3,true)
+func landed(f,y: float) -> bool:
+	return f.is_on_floor() and absf(f.position.y-y)<=2.0
+func run() -> void:
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await frames(2)
+	for si in range(Catalog.MAPS.size()):
+		var stage: Dictionary = Catalog.MAPS[si]
+		var floor_seg: Vector3 = stage["floor"]
+		for fi in range(game.catalog.roster.size()):
+			game.selection = [1,fi,(fi+1)%10,si]
+			game.start_match()
+			await frames(3)
+			var f = game.fighters[0]
+			game.fighters[1].set_physics_process(false)
+			var prefix: String = str(stage["id"])+"/"+f.fighter_name+" "
+			for li in range(2):
+				var ledge: Vector3 = stage["ledges"][li]
+				var x := (ledge.x+ledge.y)*0.5
+				var tag := prefix+"ledge"+str(li)+" "
+				set_pose(f,Vector2(x,ledge.z-70.0))
+				await frames(32)
+				ck(landed(f,ledge.z) and f.health()==100.0,tag+"center landing")
+				Input.action_press("p1_down")
+				Input.action_press("p1_jump")
+				await frames(2)
+				Input.action_release("p1_jump")
+				Input.action_release("p1_down")
+				await frames(45)
+				ck(landed(f,floor_seg.z) and f.health()==100.0,tag+"drop lands on solid lower floor")
+				set_pose(f,Vector2(x,ledge.z+50.0),Vector2(0,-500))
+				var passed := false
+				for _tick in range(55):
+					await frames(1)
+					passed = passed or f.position.y < ledge.z-6.0
+				ck(passed and landed(f,ledge.z) and f.health()==100.0,tag+"pass through upwards and land")
+				set_pose(f,Vector2(x,ledge.z-18.0))
+				await frames(22)
+				var action := "p1_left" if li==0 else "p1_right"
+				Input.action_press(action)
+				for _tick in range(90):
+					await frames(1)
+					if f.position.y>ledge.z+5.0: break
+				Input.action_release(action)
+				await frames(40)
+				ck(landed(f,floor_seg.z) and f.health()==100.0,tag+"walk off reaches solid floor")
+			var floor_center := (floor_seg.x+floor_seg.y)*0.5
+			for edge in [-1,1]:
+				var start_x := floor_seg.x+25.0 if edge<0 else floor_seg.y-25.0
+				set_pose(f,Vector2(start_x,floor_seg.z-14.0))
+				await frames(20)
+				var old_epoch: int = f.respawn_epoch
+				var old_hp: float = f.health()
+				var action := "p1_left" if edge<0 else "p1_right"
+				Input.action_press(action)
+				for _tick in range(145):
+					await frames(1)
+					if f.respawn_epoch!=old_epoch: break
+				Input.action_release(action)
+				var expected_x: float = floor_center+absf(f.spawn.x-floor_center)*-edge
+				var where := "left" if edge<0 else "right"
+				ck(f.health()==old_hp-25.0 and f.respawn_epoch==old_epoch+1,prefix+where+" lower edge deducts 25 HP once")
+				ck(absf(f.position.x-expected_x)<24.0 and signf(f.position.x-floor_center)==-edge and f.facing==edge,prefix+where+" lower edge respawns opposite and faces in")
+				await frames(24)
+				ck(landed(f,floor_seg.z) and not game.ended,prefix+where+" respawn lands safely")
+			print("AUDITED ",prefix)
+	print("SMASHFRNDS_RAMP_RESULT checks=%d failures=%d" % [checks,failed])
+	game.queue_free()
+	await process_frame
+	quit(0 if failed==0 else 1)
