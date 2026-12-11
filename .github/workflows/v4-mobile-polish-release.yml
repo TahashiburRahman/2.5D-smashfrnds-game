@@ -1,0 +1,676 @@
+name: SmashFrnds V4.0.1 — verify and publish
+on:
+  push:
+    branches: [release/v4-mobile-polish]
+    paths: ['.github/workflows/v4-mobile-polish-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: smashfrnds-v4-mobile-polish
+  cancel-in-progress: false
+env:
+  GAME_SHA: 8d8c5ee438c9a221c4ee96345a2778e49e2bf922
+  GAME_TREE: 6f20881f1bef8556fe32be988fd90a02bfb81ffa
+  TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
+jobs:
+  build-and-launch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: 8d8c5ee438c9a221c4ee96345a2778e49e2bf922
+      SOURCE_TREE: 6f20881f1bef8556fe32be988fd90a02bfb81ffa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8d8c5ee438c9a221c4ee96345a2778e49e2bf922
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the pinned source using its committed V4 preset
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          mkdir -p emulator-evidence "$RUNNER_TEMP/godot"
+          sdk="${ANDROID_HOME:?Android SDK not found}"
+          build_tools="$sdk/build-tools/34.0.0"
+          if [[ ! -x "$build_tools/apksigner" || ! -f "$sdk/platforms/android-34/android.jar" ]]; then
+            sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          fi
+          cd "$RUNNER_TEMP/godot"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o editor.zip
+          unzip -q editor.zip
+          godot="$PWD/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$godot"
+          "$godot" --version | grep -F '4.3.stable.'
+          curl -fLsS --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.zip
+          xdg="$RUNNER_TEMP/godot-xdg"
+          export XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" XDG_CACHE_HOME="$xdg/cache"
+          dest="$XDG_DATA_HOME/godot/export_templates/4.3.stable"
+          mkdir -p "$dest" "$XDG_CONFIG_HOME/godot" "$XDG_CACHE_HOME"
+          unzip -p templates.zip templates/android_debug.apk > "$dest/android_debug.apk"
+          cat > "$XDG_CONFIG_HOME/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$sdk"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          key="$RUNNER_TEMP/debug.keystore"
+          keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$key"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          cd "$GITHUB_WORKSPACE"
+          apk="$RUNNER_TEMP/SmashFrnds-V4.apk"
+          "$godot" --headless --path . --editor --import > emulator-evidence/import.log 2>&1
+          "$godot" --headless --path . --export-debug 'Android V4 Submission' "$apk" > "$RUNNER_TEMP/export-check.tmp" 2>&1
+          if grep -E '^ERROR:|SCRIPT ERROR|Parse Error|Export failed' emulator-evidence/import.log "$RUNNER_TEMP/export-check.tmp"; then
+            rm -f "$RUNNER_TEMP/export-check.tmp"
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/export-check.tmp"
+          test -s "$apk"
+          "$build_tools/apksigner" verify "$apk"
+          "$build_tools/zipalign" -c 4 "$apk"
+          "$build_tools/aapt" dump badging "$apk" > emulator-evidence/apk-badging.txt
+          grep -F "package: name='io.github.tahashiburrahman.smashfrnds.v4submission'" emulator-evidence/apk-badging.txt
+          grep -F "launchable-activity: name='com.godot.game.GodotApp'" emulator-evidence/apk-badging.txt
+          grep -F "'x86_64'" emulator-evidence/apk-badging.txt
+          grep -F "'arm64-v8a'" emulator-evidence/apk-badging.txt
+          unzip -Z1 "$apk" | grep -Fx 'assets/assets/ui/touch_arcade.svg.import'
+          python3 - "$apk" <<'PY'
+          import json
+          import sys
+          from zipfile import ZipFile
+          with ZipFile(sys.argv[1]) as z:
+              approve = json.loads(z.read("assets/extras/taal/art/approved.json").rstrip(b"\0"))
+              assert approve["id"] == "taal"
+              assert all(len(approve[k]) == 64 for k in ("portrait_sha256","atlas_sha256"))
+              for s in ("taal.png","taal_animations.png"):
+                  assert "assets/extras/taal/art/" + s + ".import" in z.namelist(), s
+              assert any(n.startswith("assets/extras/taal/offline_roster.") for n in z.namelist())
+          PY
+          printf 'Independent CI rebuild under a CI debug key. Not the byte-identical private APK.\nSource: %s\nTree: %s\n' "$SOURCE_SHA" "$SOURCE_TREE" > emulator-evidence/BUILD_IDENTITY.txt
+          sha256sum "$apk" | awk '{print $1}' > emulator-evidence/APK_SHA256.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PNG verification dependency
+        run: python3 -m pip install 'Pillow==11.3.0'
+      - name: Install OCR for evidence-backed menu and HUD verification
+        run: |
+          if ! command -v tesseract >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends tesseract-ocr
+          fi
+          tesseract --list-langs | grep -Fx eng
+      - name: Prepare same-run APK smoke probe
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          cat > "$RUNNER_TEMP/v4-smoke.sh" <<'BASH'
+          set -euo pipefail
+          pkg=io.github.tahashiburrahman.smashfrnds.v4submission
+          cleanup() {
+            adb logcat -d > emulator-evidence/final.log || true
+            adb exec-out screencap -p > emulator-evidence/final.png || true
+          }
+          trap cleanup EXIT
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          timeout 90 adb install --no-incremental "$RUNNER_TEMP/SmashFrnds-V4.apk" | tee emulator-evidence/install.log
+          grep -Fx Success emulator-evidence/install.log
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          # WindowManager rotated the prior disposable emulator during Godot's
+          # first activity, recreating the fragment before its native startup finished.
+          # Settle the emulator's own display before the first application process.
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          # 20:9 wide phone in landscape; do not change density between launch and match.
+          adb shell wm size 1080x2400
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell wm user-rotation lock 1
+          adb shell wm fixed-to-user-rotation enabled
+          ready=0
+          for ((attempt=0; attempt<20; attempt++)); do
+            adb exec-out screencap -p > "$RUNNER_TEMP/prelaunch-display.png"
+            dims="$(python3 -c 'from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)' "$RUNNER_TEMP/prelaunch-display.png")"
+            if [[ "$dims" == "2400 1080" ]]; then
+              ready=$((ready+1))
+              if ((ready >= 2)); then break; fi
+            else
+              ready=0
+            fi
+            sleep 2
+          done
+          ((ready >= 2))
+          printf 'window before app start: %s\n' "$dims" | tee emulator-evidence/prelaunch-orientation.txt
+          adb shell am force-stop "$pkg"
+          adb logcat -c
+          timeout 60 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee emulator-evidence/launch.log
+          grep -Fx 'Status: ok' <(tr -d '\r' < emulator-evidence/launch.log)
+          for ((i=0; i<40; i++)); do
+            pid="$(adb shell pidof -s "$pkg" | tr -d '\r' || true)"
+            if [[ "$pid" =~ ^[0-9]+$ ]]; then
+              adb logcat -d --pid="$pid" > emulator-evidence/launch-game.log
+              if grep -q SMASHFRNDS_LAUNCH_START_READY emulator-evidence/launch-game.log; then break; fi
+            fi
+            sleep 2
+          done
+          wait_for_marker() {
+            local marker="$1" evidence="$2"
+            for ((i=0; i<30; i++)); do
+              [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]] || return 1
+              adb logcat -d --pid="$pid" > "$evidence"
+              if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' "$evidence"; then return 1; fi
+              if grep -Fq "$marker" "$evidence"; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          capture_wide() {
+            adb exec-out screencap -p > "$1"
+            python3 -c 'from PIL import Image; import sys; assert Image.open(sys.argv[1]).size == (2400,1080)' "$1"
+          }
+          cat > "$RUNNER_TEMP/find-button.py" <<'PY'
+          import csv
+          import re
+          import subprocess
+          import sys
+          from collections import defaultdict
+
+          image, target = sys.argv[1:]
+          target = target.upper().split()
+          for psm in ("11", "12", "6"):
+              rows = defaultdict(list)
+              tsv = subprocess.check_output(
+                  ["tesseract", image, "stdout", "--psm", psm, "tsv"],
+                  text=True, stderr=subprocess.DEVNULL)
+              for row in csv.DictReader(tsv.splitlines(), delimiter="\t"):
+                  word = re.sub(r"[^A-Z0-9]+", "", row["text"].upper())
+                  if word and float(row["conf"]) >= 30:
+                      rows[tuple(row[k] for k in ("block_num","par_num","line_num"))].append((word, row))
+              hits = []
+              for words in rows.values():
+                  if [word for word, _ in words] != target:
+                      continue
+                  left = min(int(r["left"]) for _, r in words)
+                  top = min(int(r["top"]) for _, r in words)
+                  right = max(int(r["left"]) + int(r["width"]) for _, r in words)
+                  bottom = max(int(r["top"]) + int(r["height"]) for _, r in words)
+                  hits.append(((left + right) // 2, (top + bottom) // 2))
+              if len(hits) == 1:
+                  print(*hits[0])
+                  sys.exit(0)
+          sys.exit(f"Could not find a unique on-screen {target!r}")
+          PY
+          locate_button() {
+            local image="$1" name="$2" point
+            for ((i=0; i<8; i++)); do
+              capture_wide "$image"
+              if point="$(python3 "$RUNNER_TEMP/find-button.py" "$image" "$name")"; then
+                printf '%s\n' "$point"
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
+          tap_button() {
+            local image="$1" name="$2" point x y
+            point="$(locate_button "$image" "$name")"
+            read -r x y <<< "$point"
+            printf '%s @ %s,%s\n' "$name" "$x" "$y" | tee -a emulator-evidence/GUIDED_TAPS.txt
+            adb shell input tap "$x" "$y"
+          }
+
+          wait_for_marker SMASHFRNDS_LAUNCH_START_READY emulator-evidence/launch-game.log
+          tap_button emulator-evidence/01-launch.png "START"
+          tap_button emulator-evidence/02-mode-and-arena.png "READY"
+          wait_for_marker SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/fighter-select.log
+          tap_button emulator-evidence/03-fighter-select.png "START MATCH"
+          wait_for_marker SMASHFRNDS_ANDROID_MATCH_READY emulator-evidence/offline-match.log
+          sleep 2
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          adb logcat -d --pid="$pid" > emulator-evidence/full-guided-session.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/full-guided-session.log; then exit 1; fi
+          capture_wide emulator-evidence/04-offline-match.png
+          printf '%s\n' 'offline_match=pass viewport=2400x1080 guided_setup=pass process=alive' > emulator-evidence/RELEASE_GATE.txt
+          echo 'SMASHFRNDS_ANDROID_GUIDED_RESULT start=pass ready=pass offline_match=pass viewport=2400x1080 process=alive'
+          BASH
+          bash -n "$RUNNER_TEMP/v4-smoke.sh"
+
+      - name: Enable hardware-accelerated emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+
+      - name: Install and launch the pinned APK on an x86_64 Android 14 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash "$RUNNER_TEMP/v4-smoke.sh"
+
+
+      - name: Assemble APK, license notices, and checksum
+        run: |
+          set -euo pipefail
+          grep -Fx 'offline_match=pass viewport=2400x1080 guided_setup=pass process=alive' emulator-evidence/RELEASE_GATE.txt
+          mkdir -p public-android/license-files
+          cp "$RUNNER_TEMP/SmashFrnds-V4.apk" "public-android/SmashFrnds-V4-Android-Touch.apk"
+          test "$(sha256sum "public-android/SmashFrnds-V4-Android-Touch.apk" | cut -d' ' -f1)" = "$(cat emulator-evidence/APK_SHA256.txt)"
+          cp LICENSE LICENSING.md public-android/license-files/
+          cp assets/LICENSE.md public-android/license-files/Artwork-LICENSE.md
+          cp licenses/*.txt public-android/license-files/
+          cp docs/FIGHTER_VOICE_CREDITS.json public-android/license-files/
+          (
+            cd public-android
+            zip -q -r SmashFrnds-V4-Android-Notices.zip license-files
+            sha256sum SmashFrnds-V4-Android-Touch.apk SmashFrnds-V4-Android-Notices.zip > SHA256SUMS.txt
+            rm -rf license-files
+          )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-widescreen-hotfix-android-files
+          path: public-android/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widescreen-hotfix-android-emulator-evidence
+          path: emulator-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          ref: ${{ env.GAME_SHA }}
+          persist-credentials: false
+
+      - name: Validate PNGs and JSON
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne $env:GAME_SHA) { throw 'Unexpected source commit' }
+          if ((git rev-parse 'HEAD^{tree}') -ne $env:GAME_TREE) { throw 'Unexpected source tree' }
+          python tests/check_assets.py
+          if ($LASTEXITCODE -ne 0) { throw 'Asset validation failed' }
+
+      - name: Install Godot 4.3 and matching templates
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.3-stable'
+          $dir = Join-Path $env:RUNNER_TEMP 'godot43'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest "$base/Godot_v4.3-stable_win64.exe.zip" -OutFile "$dir/editor.zip"
+          Expand-Archive "$dir/editor.zip" -DestinationPath "$dir/editor" -Force
+          $godot = Get-ChildItem "$dir/editor" -Recurse -Filter '*_console.exe' | Select-Object -First 1
+          if (-not $godot) { throw 'Godot console executable missing' }
+          "GODOT=$($godot.FullName)" >> $env:GITHUB_ENV
+          & $godot.FullName --version
+          if ($LASTEXITCODE -ne 0) { throw 'Godot version check failed' }
+          Invoke-WebRequest "$base/Godot_v4.3-stable_export_templates.tpz" -OutFile "$dir/templates.zip"
+          if ((Get-FileHash "$dir/templates.zip" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:TEMPLATE_SHA256) { throw 'Template checksum mismatch' }
+          Expand-Archive "$dir/templates.zip" -DestinationPath "$dir/extracted" -Force
+          $dest = Join-Path $env:APPDATA 'Godot/export_templates/4.3.stable'
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item "$dir/extracted/templates/*" $dest -Recurse -Force
+          if (-not (Test-Path "$dest/windows_release_x86_64.exe")) { throw 'Windows export template missing' }
+          Invoke-WebRequest 'https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe' -OutFile "$dir/rcedit.exe"
+          $settings = Join-Path $env:APPDATA 'Godot/editor_settings-4.3.tres'
+          $rc = ("$dir/rcedit.exe").Replace('\','/')
+          @"
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/windows/rcedit = "$rc"
+          "@ | Set-Content -Path $settings
+
+      - name: Import and compile project
+        shell: pwsh
+        run: |
+          & $env:GODOT --headless --path . --editor --import --log-file "$env:RUNNER_TEMP/import.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Godot import failed' }
+          if (Select-String -Path "$env:RUNNER_TEMP/import.log" -Pattern 'SCRIPT ERROR|Parse Error|ERROR:' -Quiet) { throw 'Engine reported import errors' }
+
+      - name: Export standalone Windows EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force builds | Out-Null
+          & $env:GODOT --headless --path . --export-release 'Windows V4 Submission' builds/SmashFrnds-V4.exe --log-file "$env:RUNNER_TEMP/export.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows export failed' }
+          if (Select-String -Path "$env:RUNNER_TEMP/export.log" -Pattern 'SCRIPT ERROR|Parse Error|ERROR:' -Quiet) { throw 'Export reported errors' }
+          if (-not (Test-Path builds/SmashFrnds-V4.exe)) { throw 'EXE missing' }
+          if ((Get-Item builds/SmashFrnds-V4.exe).Length -lt 1000000) { throw 'EXE unexpectedly small' }
+
+      - name: Launch and test exported EXE
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path builds/SmashFrnds-V4.exe).Path
+          $log = Join-Path $env:RUNNER_TEMP 'export-smoke.log'
+          $p = Start-Process -FilePath $exe -ArgumentList @('--headless','--fixed-fps','60','--log-file',('"' + $log + '"'),'--','--smashfrnds-smoke') -PassThru
+          if (-not $p.WaitForExit(120000)) {
+            Stop-Process -Id $p.Id -Force
+            throw 'Exported game timed out'
+          }
+          if ($p.ExitCode -ne 0) { throw "EXE runtime probe failed: $($p.ExitCode)" }
+          Get-Content $log
+          if (-not (Select-String -Path $log -Pattern 'SMASHFRNDS_SMOKE_RESULT checks=[1-9][0-9]* failures=0' -Quiet)) { throw 'Missing exported game success marker' }
+          if (Select-String -Path $log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:' -Quiet) { throw 'Exported game engine errors' }
+
+
+      - name: Package unsigned Windows test build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force output | Out-Null
+          Copy-Item builds/SmashFrnds-V4.exe,LICENSE,LICENSING.md output/
+          Copy-Item licenses output/ -Recurse
+          "Unsigned Windows build; source commit $env:GAME_SHA, tree $env:GAME_TREE" | Set-Content output/TEST-README.txt
+          (Get-FileHash output/SmashFrnds-V4.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content output/EXE-SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V4-Windows-logs
+          path: ${{ runner.temp }}/*.log
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmashFrnds-V4-Windows-x64
+          path: output/
+          retention-days: 7
+          if-no-files-found: error
+  mac-build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          ref: ${{ env.GAME_SHA }}
+          persist-credentials: false
+      - name: Validate assets
+        run: |
+          test "$(git rev-parse HEAD)" = "$GAME_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$GAME_TREE"
+          python3 tests/check_assets.py
+      - name: Install matching Godot 4.3 editor and templates
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          dir="$RUNNER_TEMP/godot43"
+          mkdir -p "$dir"
+          curl --fail --location --retry 3 "$base/Godot_v4.3-stable_macos.universal.zip" -o "$dir/editor.zip"
+          ditto -x -k "$dir/editor.zip" "$dir/editor"
+          godot="$dir/editor/Godot.app/Contents/MacOS/Godot"
+          test -x "$godot"
+          "$godot" --version
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+          curl --fail --location --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$dir/templates.zip"
+          printf '%s  %s\n' "$TEMPLATE_SHA256" "$dir/templates.zip" | shasum -a 256 -c -
+          unzip -q "$dir/templates.zip" -d "$dir/extracted"
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$dest"
+          cp "$dir/extracted/templates/macos.zip" "$dest/"
+          test -s "$dest/macos.zip"
+      - name: Import and compile source
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --editor --import --log-file "$RUNNER_TEMP/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+      - name: Export and verify universal ad-hoc signed app
+        run: |
+          set -euo pipefail
+          mkdir -p builds payload output
+          "$GODOT" --headless --path . --export-release 'macOS V4 Submission' builds/SmashFrnds.app --log-file "$RUNNER_TEMP/export.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/export.log"; then exit 1; fi
+          app=builds/SmashFrnds.app
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          lipo "$app/Contents/MacOS/$binary" -verify_arch x86_64 arm64
+          codesign --verify --deep --strict "$app"
+          ditto "$app" payload/SmashFrnds.app
+          cp LICENSE LICENSING.md payload/
+          cp -R licenses payload/
+          printf 'Ad-hoc signed; not notarized. Built on GitHub Actions. Commit: %s\nTree: %s\n' "$GAME_SHA" "$GAME_TREE" > payload/TEST-README.txt
+          ditto -c -k --sequesterRsrc payload output/SmashFrnds-V4-macOS.zip
+          (cd output && shasum -a 256 SmashFrnds-V4-macOS.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V4-Mac-build-logs
+          path: ${{ runner.temp }}/*.log
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmashFrnds-V4-macOS-Universal
+          path: output/
+          retention-days: 7
+          if-no-files-found: error
+  mac-test:
+    needs: mac-build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-macOS-Universal
+          path: output
+      - name: Test exported universal game
+        run: |
+          set -euo pipefail
+          (cd output && shasum -a 256 -c SHA256SUMS.txt)
+          mkdir unpacked
+          ditto -x -k output/SmashFrnds-V4-macOS.zip unpacked
+          app=unpacked/SmashFrnds.app
+          binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/$binary" -verify_arch x86_64 arm64
+          "$app/Contents/MacOS/$binary" --headless --fixed-fps 60 --log-file "$RUNNER_TEMP/mac-health.log" -- --smashfrnds-smoke
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[1-9][0-9]* failures=0' "$RUNNER_TEMP/mac-health.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mac-health.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: V4-Mac-${{ matrix.runner }}-logs
+          path: ${{ runner.temp }}/mac-health.log
+          retention-days: 7
+          if-no-files-found: ignore
+  compile:
+    if: github.ref == 'refs/heads/release/v4-mobile-polish'
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      GAME_SHA: 8d8c5ee438c9a221c4ee96345a2778e49e2bf922
+      GAME_TREE: 6f20881f1bef8556fe32be988fd90a02bfb81ffa
+      GODOT_BASE: https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+      TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
+    steps:
+      - name: Checkout compile gate and full source history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve exact game source and iPhoneOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GAME_SHA" =~ ^[0-9a-f]{40}$ && "$GAME_TREE" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "${GAME_SHA}^{commit}" || git fetch --no-tags origin "$GAME_SHA"
+          git worktree add --detach "$RUNNER_TEMP/v4-game-source" "$GAME_SHA"
+          test "$(git -C "$RUNNER_TEMP/v4-game-source" rev-parse HEAD)" = "$GAME_SHA"
+          test "$(git -C "$RUNNER_TEMP/v4-game-source" rev-parse 'HEAD^{tree}')" = "$GAME_TREE"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install official Godot 4.3 editor and iOS export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/v4-godot"
+          templates="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$tools" "$templates"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_macos.universal.zip" -o "$tools/editor.zip"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_export_templates.tpz" -o "$tools/templates.tpz"
+          printf '%s  %s\n' "$TEMPLATE_SHA256" "$tools/templates.tpz" | shasum -a 256 -c -
+          ditto -x -k "$tools/editor.zip" "$tools/editor"
+          unzip -q -o -j "$tools/templates.tpz" templates/ios.zip -d "$templates"
+          godot="$tools/editor/Godot.app/Contents/MacOS/Godot"
+          version="$("$godot" --version)"
+          printf '%s\n' "$version"
+          [[ "$version" == 4.3.stable.official.77dcf97d8 ]]
+          printf 'GODOT=%s\n' "$godot" >>"$GITHUB_ENV"
+
+      - name: Generate pinned V4 Xcode project without signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/v4-project"
+          mkdir -p "$TMPDIR"
+          if ! bash "$RUNNER_TEMP/v4-game-source/tools/verify-ios-simulator.sh" --project-only; then
+            find "$TMPDIR" \( -name import.log -o -name export.log \) -exec tail -n 75 {} \;
+            exit 1
+          fi
+
+      - name: Build unsigned iPhoneOS arm64 binary and verify IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/v4-iphoneos"
+          mkdir -p "$TMPDIR" "$RUNNER_TEMP/v4-unsigned-evidence"
+          shopt -s nullglob
+          projects=("$RUNNER_TEMP"/v4-project/smashfrnds-ios-v4.*/xcode)
+          [[ "${#projects[@]}" == 1 ]]
+          if ! EXPECTED_GAME_SHA="$GAME_SHA" bash tools/build-unsigned-iphoneos.sh "${projects[0]}"; then
+            find "$TMPDIR" -name xcodebuild.log -exec tail -n 120 {} \;
+            exit 1
+          fi
+          runs=("$TMPDIR"/smashfrnds-v4-iphoneos.*)
+          [[ "${#runs[@]}" == 1 ]]
+          evidence="$RUNNER_TEMP/v4-unsigned-evidence"
+          ipas=("${runs[0]}"/SmashFrnds-V4-*-UNSIGNED-DO-NOT-INSTALL.ipa)
+          [[ "${#ipas[@]}" == 1 && -s "${ipas[0]}" ]]
+          cp "${ipas[0]}" "$evidence/SmashFrnds-V4-${GAME_SHA:0:7}-UNSIGNED-DO-NOT-INSTALL.ipa"
+          cp "${runs[0]}/macho-platform.log" "${runs[0]}/xcode-version.txt" "$evidence/"
+          cp "${projects[0]}/../source-sha.txt" \
+            "${projects[0]}/../IOS-PACKAGING-CONFIGURATION.diff" "$evidence/"
+          (
+            cd "$evidence"
+            shasum -a 256 SmashFrnds-V4-${GAME_SHA:0:7}-UNSIGNED-DO-NOT-INSTALL.ipa > SHA256SUMS.txt
+            printf 'source=%s\nworkflow_commit=%s\nplatform=iPhoneOS-arm64\nunsigned=yes\ninstall_or_launch=not_run\n' \
+              "$GAME_SHA" "$GITHUB_SHA" > RESULT.txt
+          )
+
+      - name: Upload unsigned IPA and validation receipts only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SmashFrnds-V4-hotfix-unsigned-iPhoneOS-compile
+          path: ${{ runner.temp }}/v4-unsigned-evidence/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+  android-release:
+    needs: build-and-launch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-widescreen-hotfix-android-files
+          path: public
+      - name: Publish verified Android demo first
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd public
+          sha256sum -c SHA256SUMS.txt
+          tag=v4.0.1-android-demo.1
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GAME_SHA" --title "SmashFrnds V4.0.1 — Android UI demo" --prerelease --latest=false --notes "Widescreen Android demo. Verified on the Android 14 emulator through setup, fighter selection and match launch. Debug-signed; if an older APK uses a different certificate, Android requires a clean install. Uninstalling can remove local settings." ./*
+          fi
+  full-release:
+    needs: [android-release, build-and-launch, windows, mac-test, compile]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-widescreen-hotfix-android-files
+          path: incoming/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-Windows-x64
+          path: incoming/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-macOS-Universal
+          path: incoming/mac
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-hotfix-unsigned-iPhoneOS-compile
+          path: incoming/ios
+      - name: Verify and bundle exact downloaded builds
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GAME_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$GAME_TREE"
+          (cd incoming/android && sha256sum -c SHA256SUMS.txt)
+          (cd incoming/mac && sha256sum -c SHA256SUMS.txt)
+          (cd incoming/ios && sha256sum -c SHA256SUMS.txt && grep -Fx "source=$GAME_SHA" RESULT.txt)
+          test "$(sha256sum incoming/windows/SmashFrnds-V4.exe | cut -d' ' -f1)" = "$(tr -d '\r\n' <incoming/windows/EXE-SHA256.txt)"
+          mkdir -p public/NOTICES
+          cp incoming/android/SmashFrnds-V4-Android-Touch.apk incoming/windows/SmashFrnds-V4.exe incoming/mac/SmashFrnds-V4-macOS.zip public/
+          cp incoming/ios/SmashFrnds-V4-*-UNSIGNED-DO-NOT-INSTALL.ipa public/SmashFrnds-V4-iPhone-UNSIGNED.ipa
+          cp LICENSE LICENSING.md public/NOTICES/
+          cp assets/LICENSE.md public/NOTICES/Artwork-LICENSE.md
+          cp licenses/*.txt docs/FIGHTER_VOICE_CREDITS.json public/NOTICES/
+          printf 'SmashFrnds source %s\nWindows unsigned, Mac ad-hoc not notarized, Android debug-signed, iPhone unsigned and not installable.\n' "$GAME_SHA" > public/NOTICES/BUILD.txt
+          (
+            cd public
+            zip -q -r SmashFrnds-V4-Licenses.zip NOTICES
+            zip -0q SmashFrnds-V4-Four-Platform.zip SmashFrnds-V4.exe SmashFrnds-V4-macOS.zip SmashFrnds-V4-Android-Touch.apk SmashFrnds-V4-iPhone-UNSIGNED.ipa SmashFrnds-V4-Licenses.zip
+            unzip -tq SmashFrnds-V4-Four-Platform.zip
+            sha256sum SmashFrnds-V4* > SHA256SUMS.txt
+            rm -r NOTICES
+          )
+      - name: Publish all four builds and fast-forward main safely
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: eebf91fcaa9861072492680b562d558f60ca8bd1
+        run: |
+          set -euo pipefail
+          tag=v4.0.1
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GAME_SHA" --title "SmashFrnds V4.0.1 — Mobile UI update" --latest --notes "All downloads use the same source. Branded 11-fighter launch, guided mode and map selection, widescreen safe-area polish, visible Controls, and full offline roster and stages. Android was launched to a match on a wide Android 14 emulator. Desktop checks were run natively. The iPhone IPA is unsigned and not installable until signed and provisioned." public/*
+          fi
+          main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$main" == "$BASE_SHA" ]]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f "sha=$GAME_SHA" -F force=false -q .object.sha
+          elif [[ "$main" != "$GAME_SHA" ]]; then
+            echo "::warning::Main moved during verification, so it was not changed."
+          fi
