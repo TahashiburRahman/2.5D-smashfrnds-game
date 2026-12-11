@@ -883,8 +883,15 @@ jobs:
           timeout 260s python3 tests/run_lan_two_process.py --godot "$godot" --touch-match --expanded | tee "$RUNNER_TEMP/same-wifi.log"
           grep -F 'LAN scenario: --expanded-no-heal' "$RUNNER_TEMP/same-wifi.log"
           grep -F 'LAN scenario: --expanded-heal' "$RUNNER_TEMP/same-wifi.log"
-          timeout 150 "$godot" --headless --path . --fixed-fps 60 --script tests/command_special_probe.gd | tee "$RUNNER_TEMP/command-special.log"
-          grep -E 'SMASHFRNDS_COMMAND_SPECIALS_RESULT checks=[1-9][0-9]* failures=0' "$RUNNER_TEMP/command-special.log"
+          for repeat in 1 2 3; do
+            for probe in storm_rail_probe forest_chain_probe command_special_probe mobile_input_probe; do
+              log="$RUNNER_TEMP/command-$probe-$repeat.log"
+              timeout 150 "$godot" --headless --path . --fixed-fps 60 --script "tests/$probe.gd" >"$log" 2>&1
+              cat "$log"
+              grep -E 'RESULT .*failures=0' "$log"
+              if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then exit 1; fi
+            done
+          done
           timeout 150 "$godot" --headless --path . --fixed-fps 60 --script tests/command_special_pose_probe.gd | tee "$RUNNER_TEMP/command-pose.log"
           grep -E 'COMMAND_SPECIAL_POSE_RESULT fighters=11 checks=[1-9][0-9]* failures=0' "$RUNNER_TEMP/command-pose.log"
           mkdir -p "$RUNNER_TEMP/command-host-data" "$RUNNER_TEMP/command-guest-data"

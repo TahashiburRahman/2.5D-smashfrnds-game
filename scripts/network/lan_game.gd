@@ -16,7 +16,7 @@ var wanted_recovery := false
 var active_epoch := 0
 var snapshot_tick := 0
 var applied_tick := -1
-var guest_held_previous := 0
+var guest_pressed_previous := 0
 var remote_held := 0
 var remote_edges := 0
 var started_at_ms := 0
@@ -174,12 +174,14 @@ func tick() -> void:
 	else:
 		if session.phase == Session.Phase.MATCH:
 			var held: int = Session.local_input()
-			var rising := held & ~guest_held_previous
-			guest_held_previous = held
-			var edges := 0
+			# Mirror Fighter.fresh_action: a touch hold may be sampled before
+			# its event edge, but it must produce only one reliable packet.
+			var pressed := held & 0xfc
 			for i in [2,3,4,5,6,7]:
-				if (rising & (1 << i))!=0 or Input.is_action_just_pressed("p1_" + Session.ACTIONS[i]):
-					edges |= 1 << i
+				if Input.is_action_just_pressed("p1_" + Session.ACTIONS[i]):
+					pressed |= 1 << i
+			var edges := pressed & ~guest_pressed_previous
+			guest_pressed_previous = pressed
 			session.submit_input(held,edges)
 		apply_snapshot()
 		if session.phase == Session.Phase.RESULTS and game.running:
@@ -194,7 +196,7 @@ func load_match() -> void:
 	active_epoch = session.epoch
 	applied_tick = -1
 	snapshot_tick = 0
-	guest_held_previous = 0
+	guest_pressed_previous = 0
 	var config: Vector3i = session.config
 	if config.x >= game.catalog.roster.size() or config.y >= game.catalog.roster.size() or config.z >= game.arena_pool.size():
 		# Defense in depth if a custom build omits one of the public assets.

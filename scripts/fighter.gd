@@ -178,11 +178,14 @@ var external_input := Callable()
 var held_edge_state := 0
 
 func fresh_action(name: String, bit: int) -> bool:
-	# Touch action_press can land between physics frames. A held-state rising
-	# edge still counts exactly once, while event edges preserve rapid key taps.
-	var held := action(name,true)
-	var fresh := action(name) or (held and (held_edge_state & bit) == 0)
-	if held:
+	if external_input.is_valid():
+		# The host already receives one ordered reliable edge from the guest.
+		return action(name)
+	# A touch hold can be seen before Godot's just-pressed flag reaches the
+	# physics tick. Latch their union so one press cannot fire again next tick.
+	var pressed := action(name,true) or action(name)
+	var fresh := pressed and (held_edge_state & bit) == 0
+	if pressed:
 		held_edge_state |= bit
 	else:
 		held_edge_state &= ~bit
