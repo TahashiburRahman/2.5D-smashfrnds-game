@@ -6,7 +6,7 @@
 - The separate Android APK `SmashFrnds-V4-Touch-Android.apk` is debug-signed. SHA-256: `6c226d344f8a602c1a5d88f5c13e6d06006645b45508e47568d5077eb3a046dd`. Prior judging archive and public preview assets are unchanged.
 - Default movement and action diamonds are aligned; Jump is centered above Left/Right and Down. The touch editor saves per-button size, opacity, and position. Invalid settings safely fall back on load.
 - Godot 4.3 checks: 101 shared input, 37 iPhone touch, 2,175 adaptive layout, and 9 custom-layout collision checks passed. These source checks do not claim physical-device testing.
-- [Matching iPhoneOS CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48724357258) is for an **unsigned** device-target export; installation and TestFlight are not verified for this update.
+- [Matching iPhoneOS CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48724713908) is for an **unsigned** device-target export; installation and TestFlight are not verified for this update.
 
 ## Final judging build
 
