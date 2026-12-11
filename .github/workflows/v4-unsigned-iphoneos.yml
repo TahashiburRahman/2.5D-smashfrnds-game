@@ -1,0 +1,109 @@
+name: V4 unsigned iPhoneOS compile
+on:
+  push:
+    branches:
+      - qa/v4-iphoneos-compile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v4-unsigned-iphoneos
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/qa/v4-iphoneos-compile'
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      GAME_SHA: 4e707b9b7398947529bb53f6cc57ea992c2086b7
+      GAME_TREE: d4c4fafa3d9d90c7c1374f91e27bcee0f6c39af4
+      GODOT_BASE: https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+      TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
+    steps:
+      - name: Checkout compile gate and full source history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve exact game source and iPhoneOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file -e "${GAME_SHA}^{commit}"
+          git merge-base --is-ancestor "$GAME_SHA" HEAD
+          git worktree add --detach "$RUNNER_TEMP/v4-game-source" "$GAME_SHA"
+          test "$(git -C "$RUNNER_TEMP/v4-game-source" rev-parse HEAD)" = "$GAME_SHA"
+          test "$(git -C "$RUNNER_TEMP/v4-game-source" rev-parse 'HEAD^{tree}')" = "$GAME_TREE"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install official Godot 4.3 editor and iOS export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/v4-godot"
+          templates="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$tools" "$templates"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_macos.universal.zip" -o "$tools/editor.zip"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_export_templates.tpz" -o "$tools/templates.tpz"
+          printf '%s  %s\n' "$TEMPLATE_SHA256" "$tools/templates.tpz" | shasum -a 256 -c -
+          ditto -x -k "$tools/editor.zip" "$tools/editor"
+          unzip -q -o -j "$tools/templates.tpz" templates/ios.zip -d "$templates"
+          godot="$tools/editor/Godot.app/Contents/MacOS/Godot"
+          version="$("$godot" --version)"
+          printf '%s\n' "$version"
+          [[ "$version" == 4.3.stable.official.77dcf97d8 ]]
+          printf 'GODOT=%s\n' "$godot" >>"$GITHUB_ENV"
+
+      - name: Generate pinned V4 Xcode project without signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/v4-project"
+          mkdir -p "$TMPDIR"
+          if ! bash "$RUNNER_TEMP/v4-game-source/tools/verify-ios-simulator.sh" --project-only; then
+            find "$TMPDIR" \( -name import.log -o -name export.log \) -exec tail -n 75 {} \;
+            exit 1
+          fi
+
+      - name: Build unsigned iPhoneOS arm64 binary and verify IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/v4-iphoneos"
+          mkdir -p "$TMPDIR" "$RUNNER_TEMP/v4-unsigned-evidence"
+          shopt -s nullglob
+          projects=("$RUNNER_TEMP"/v4-project/smashfrnds-ios-v4.*/xcode)
+          [[ "${#projects[@]}" == 1 ]]
+          if ! EXPECTED_GAME_SHA="$GAME_SHA" bash tools/build-unsigned-iphoneos.sh "${projects[0]}"; then
+            find "$TMPDIR" -name xcodebuild.log -exec tail -n 120 {} \;
+            exit 1
+          fi
+          runs=("$TMPDIR"/smashfrnds-v4-iphoneos.*)
+          [[ "${#runs[@]}" == 1 ]]
+          evidence="$RUNNER_TEMP/v4-unsigned-evidence"
+          cp "${runs[0]}/SmashFrnds-V4-f70eb63-UNSIGNED-DO-NOT-INSTALL.ipa" "$evidence/"
+          cp "${runs[0]}/macho-platform.log" "${runs[0]}/xcode-version.txt" "$evidence/"
+          cp "${projects[0]}/../source-sha.txt" \
+            "${projects[0]}/../IOS-PACKAGING-CONFIGURATION.diff" "$evidence/"
+          (
+            cd "$evidence"
+            shasum -a 256 SmashFrnds-V4-f70eb63-UNSIGNED-DO-NOT-INSTALL.ipa > SHA256SUMS.txt
+            printf 'source=%s\nworkflow_commit=%s\nplatform=iPhoneOS-arm64\nunsigned=yes\ninstall_or_launch=not_run\n' \
+              "$GAME_SHA" "$GITHUB_SHA" > RESULT.txt
+          )
+
+      - name: Upload unsigned IPA and validation receipts only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SmashFrnds-V4-f70eb63-unsigned-iPhoneOS-compile
+          path: ${{ runner.temp }}/v4-unsigned-evidence/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0

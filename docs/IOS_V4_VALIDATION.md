@@ -28,3 +28,20 @@ Project generation and asset loading may be checked on Linux, but native
 simulator linking and launch still need the Mac described above. An actual
 iPhone installation needs normal Apple signing and a compatible physical
 device; do not apply simulator signing overrides to that path.
+
+## Unsigned iPhoneOS compile-only check for the final f70eb63 handoff
+
+This is separate from the simulator check and only needs a Mac with full
+Xcode and the iPhoneOS SDK. It does not require a paid Apple Developer
+account. Run the following against the extracted exact V4 Xcode project:
+
+```sh
+bash tools/build-unsigned-iphoneos.sh /path/to/extracted/Xcode-project
+```
+
+The helper builds the arm64 iPhoneOS target without signing, checks both
+the binary's Mach-O platform and Xcode's bundle platform, compares the
+embedded game pack to the original, and only then packages the real
+device-format app as an explicitly unsigned IPA. It does not install,
+launch, attempt provisioning, or change Apple/device settings. A later
+install or distribution build requires normal Apple signing.
