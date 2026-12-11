@@ -48,6 +48,10 @@ var mobile_opacity_button: Button
 var mobile_hand_button: Button
 var mobile_edit_overlay: Control
 var mobile_positions: Dictionary = {}
+var mobile_button_styles: Dictionary = {}
+var mobile_edit_hint: Label
+var mobile_edit_size_button: Button
+var mobile_edit_opacity_button: Button
 var mobile_size_index := 1
 var mobile_opacity_index := 1
 var mobile_mirrored := false
@@ -238,7 +242,8 @@ func update_mobile_layout() -> void:
 			ios_loading_cover.size = visible_size
 	if is_instance_valid(mobile_controls):
 		var positions := mobile_controls.custom_positions if mobile_controls.editing else mobile_positions
-		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,positions,safe_area)
+		var styles := mobile_controls.button_styles if mobile_controls.editing else mobile_button_styles
+		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,positions,safe_area,styles)
 
 func mobile_settings_path() -> String:
 	return MOBILE_SETTINGS_PATH
@@ -246,10 +251,14 @@ func mobile_settings_path() -> String:
 func load_mobile_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(mobile_settings_path()) == OK:
-		mobile_size_index = clampi(int(cfg.get_value("touch","size",1)),0,2)
-		mobile_opacity_index = clampi(int(cfg.get_value("touch","opacity",1)),0,2)
-		mobile_mirrored = bool(cfg.get_value("touch","mirrored",false))
+		var saved_size: Variant = cfg.get_value("touch","size",1)
+		var saved_opacity: Variant = cfg.get_value("touch","opacity",1)
+		var saved_mirror: Variant = cfg.get_value("touch","mirrored",false)
+		mobile_size_index = clampi(saved_size,0,2) if saved_size is int else 1
+		mobile_opacity_index = clampi(saved_opacity,0,2) if saved_opacity is int else 1
+		mobile_mirrored = saved_mirror if saved_mirror is bool else false
 		mobile_positions = MobileControls.sanitize_positions(cfg.get_value("touch","positions",{}))
+		mobile_button_styles = MobileControls.sanitize_styles(cfg.get_value("touch","button_styles",{}))
 
 func change_mobile_setting(kind: String) -> void:
 	match kind:
@@ -266,14 +275,15 @@ func save_mobile_settings() -> void:
 	cfg.set_value("touch","opacity",mobile_opacity_index)
 	cfg.set_value("touch","mirrored",mobile_mirrored)
 	cfg.set_value("touch","positions",mobile_positions)
+	cfg.set_value("touch","button_styles",mobile_button_styles)
 	if cfg.save(mobile_settings_path()) != OK:
 		push_warning("Unable to save touch control preferences")
 
 func update_mobile_setting_labels() -> void:
 	if is_instance_valid(mobile_size_button):
-		mobile_size_button.text = "BUTTON SIZE: "+MobileControls.SIZE_NAMES[mobile_size_index]
+		mobile_size_button.text = "DEFAULT SIZE: "+MobileControls.SIZE_NAMES[mobile_size_index]
 	if is_instance_valid(mobile_opacity_button):
-		mobile_opacity_button.text = "OPACITY: "+MobileControls.OPACITY_NAMES[mobile_opacity_index]
+		mobile_opacity_button.text = "DEFAULT OPACITY: "+MobileControls.OPACITY_NAMES[mobile_opacity_index]
 	if is_instance_valid(mobile_hand_button):
 		mobile_hand_button.text = "LAYOUT: "+("LEFT-HANDED" if mobile_mirrored else "RIGHT-HANDED")
 
@@ -283,15 +293,29 @@ func begin_mobile_layout_edit() -> void:
 	overlay.hide()
 	mobile_controls.set_editing(true)
 	mobile_edit_overlay = screen()
-	var toolbar := panel(mobile_edit_overlay,Rect2(390,12,500,108),Color(0.035,0.06,0.11,0.98))
-	text_at(toolbar,"DRAG TOUCH BUTTONS TO MOVE THEM",Vector2(32,10),21)
-	button_at(toolbar,"RESET",Rect2(32,48,202,46),mobile_controls.reset_layout)
-	button_at(toolbar,"DONE",Rect2(266,48,202,46),finish_mobile_layout_edit)
+	var toolbar := panel(mobile_edit_overlay,Rect2(148,12,984,108),Color(0.035,0.06,0.11,0.98))
+	mobile_edit_hint = text_at(toolbar,"",Vector2(22,10),21)
+	mobile_edit_size_button = button_at(toolbar,"",Rect2(22,48,220,46),mobile_controls.cycle_edit_style.bind("size"))
+	mobile_edit_opacity_button = button_at(toolbar,"",Rect2(258,48,230,46),mobile_controls.cycle_edit_style.bind("opacity"))
+	button_at(toolbar,"RESET ALL",Rect2(510,48,206,46),mobile_controls.reset_layout)
+	button_at(toolbar,"DONE",Rect2(738,48,224,46),finish_mobile_layout_edit)
+	if not mobile_controls.edit_selection_changed.is_connected(update_mobile_edit_labels):
+		mobile_controls.edit_selection_changed.connect(update_mobile_edit_labels)
+	update_mobile_edit_labels()
+
+func update_mobile_edit_labels() -> void:
+	if not is_instance_valid(mobile_edit_overlay) or not is_instance_valid(mobile_edit_hint):
+		return
+	var action := mobile_controls.edit_action
+	mobile_edit_hint.text = "TAP TO SELECT · DRAG TO MOVE     |     "+mobile_controls.edit_action_label()
+	mobile_edit_size_button.text = "SIZE: "+MobileControls.SIZE_NAMES[mobile_controls.style_index(action,"size")]
+	mobile_edit_opacity_button.text = "OPACITY: "+MobileControls.OPACITY_NAMES[mobile_controls.style_index(action,"opacity")]
 
 func finish_mobile_layout_edit() -> void:
 	if not is_instance_valid(mobile_edit_overlay):
 		return
 	mobile_positions = mobile_controls.custom_positions.duplicate()
+	mobile_button_styles = mobile_controls.button_styles.duplicate(true)
 	mobile_controls.set_editing(false)
 	mobile_edit_overlay.hide()
 	mobile_edit_overlay.queue_free()

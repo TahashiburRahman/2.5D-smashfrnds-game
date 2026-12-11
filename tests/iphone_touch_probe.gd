@@ -4,6 +4,8 @@ const MobilePlatform = preload("res://scripts/mobile_platform.gd")
 const Controls = preload("res://scripts/mobile_controls.gd")
 
 class SimulatedPhone extends "res://scripts/main.gd":
+	func mobile_settings_path() -> String:
+		return "user://iphone_touch_styles_test.cfg"
 	func runtime_platform() -> String:
 		return "iOS"
 
@@ -42,9 +44,15 @@ func run() -> void:
 	check(MobilePlatform.safe_area_in_viewport(view,Vector2i.ZERO,Rect2i()) == Rect2(Vector2.ZERO,view),"Unavailable native geometry uses the viewport")
 	check(MobilePlatform.safe_area_in_viewport(view,Vector2i(3200,1440),Rect2i(0,0,1000,3000)) == Rect2(Vector2.ZERO,view),"Stale portrait geometry uses the viewport")
 
+	var broken := ConfigFile.new()
+	broken.set_value("touch","size",{"bad":true})
+	broken.set_value("touch","opacity",["bad"])
+	broken.set_value("touch","mirrored","false")
+	broken.save("user://iphone_touch_styles_test.cfg")
 	var game := SimulatedPhone.new()
 	root.add_child(game)
 	await process_frame
+	check(game.mobile_size_index == 1 and game.mobile_opacity_index == 1 and not game.mobile_mirrored,"Ill-typed saved controls settings fall back safely")
 	check(game.mode.item_count == 1 and game.mode.get_item_text(0) == "Player vs CPU","iPhone opens the touch-first menu")
 	game.start_match()
 	var controls = game.mobile_controls
@@ -68,7 +76,15 @@ func run() -> void:
 	check(game.paused and not controls.active and is_instance_valid(game.mobile_hand_button),"Touch settings appear in the iPhone pause menu")
 	game.begin_mobile_layout_edit()
 	check(controls.editing and controls.visible,"Touch layout editing is available on iPhone")
+	var next_size: int = (controls.style_index("p1_light","size")+1)%3
+	var next_opacity: int = (controls.style_index("p1_light","opacity")+1)%3
+	tap_gui(game.mobile_edit_size_button)
+	tap_gui(game.mobile_edit_opacity_button)
+	check(controls.style_index("p1_light","size") == next_size and controls.style_index("p1_light","opacity") == next_opacity,"iPhone editor toolbar adjusts the selected control")
 	game.finish_mobile_layout_edit()
+	var profile := ConfigFile.new()
+	check(profile.load(game.mobile_settings_path()) == OK and profile.get_value("touch","button_styles",{}).has("p1_light"),"Done persists individual iPhone button styles")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.mobile_settings_path()))
 	game.toggle_pause()
 	check(not game.paused and controls.active,"Resuming iPhone play re-enables touch")
 	game.queue_free()

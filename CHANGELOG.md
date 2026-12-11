@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: mobile controls
+
+- Redesigned the eight touch controls and aligned them in movement and action diamonds. Jump is on the movement side; Light sits at the outer edge of the attack side.
+- Touch Layout editor now saves per-button size and opacity as well as placement. Left/right-handed modes and global defaults still work. Malformed saved values fall back safely.
+- This is newer source than the public V4 Preview downloads.
+
 ## V4 submission candidate
 
 - Replaced the drop-down flow with a two-slot face-off: inward-facing animated fighters, a shared picker, stories, and compact pagination.

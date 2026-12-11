@@ -1,5 +1,6 @@
 extends Node2D
 ## Shared handheld action overlay. No combat logic lives here.
+signal edit_selection_changed
 const BUTTONS := [
 	{"action":"p1_left","label":"<","center":Vector2(86,512),"radius":64.0},
 	{"action":"p1_right","label":">","center":Vector2(250,512),"radius":64.0},
@@ -29,13 +30,15 @@ var preserve_ios_default_spacing := false
 var ios_default_offsets := [Vector2.ZERO,Vector2.ZERO]
 # Positions are normalized to the viewport, in right-handed orientation.
 var custom_positions: Dictionary = {}
+var button_styles: Dictionary = {}
+var edit_action := "p1_light"
 # Transient correction for distinct saved buttons clamped onto the same pixel.
 var projected_custom_centers: Dictionary = {}
 var editing := false
 var drag_fingers: Dictionary = {}
 var drag_offsets: Dictionary = {}
 
-func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_handed: bool, positions: Dictionary = {}, safe_area: Rect2 = Rect2()) -> void:
+func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_handed: bool, positions: Dictionary = {}, safe_area: Rect2 = Rect2(), styles: Dictionary = {}) -> void:
 	release_all()
 	layout_view = view_size
 	var visible := Rect2(Vector2.ZERO,view_size)
@@ -46,6 +49,7 @@ func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_h
 	opacity_index = clampi(opacity_choice,0,OPACITIES.size()-1)
 	mirrored = left_handed
 	custom_positions = sanitize_positions(positions)
+	button_styles = sanitize_styles(styles)
 	if preserve_ios_default_spacing:
 		update_ios_default_offsets()
 	reflow_custom_collisions()
@@ -60,6 +64,46 @@ static func sanitize_positions(value: Variant) -> Dictionary:
 			if point is Vector2 and point.is_finite():
 				clean[action] = point.clamp(Vector2.ZERO,Vector2.ONE)
 	return clean
+
+static func sanitize_styles(value: Variant) -> Dictionary:
+	var clean: Dictionary = {}
+	if value is Dictionary:
+		for button in BUTTONS:
+			var action: String = button["action"]
+			var entry: Variant = value.get(action)
+			if entry is Dictionary:
+				var style: Dictionary = {}
+				for key in ["size","opacity"]:
+					var option: Variant = entry.get(key)
+					if option is int:
+						style[key] = clampi(option,0,2)
+				if not style.is_empty():
+					clean[action] = style
+	return clean
+
+func style_index(action: String, kind: String) -> int:
+	var defaults := size_index if kind == "size" else opacity_index
+	var style: Dictionary = button_styles.get(action,{})
+	return int(style.get(kind,defaults))
+
+func cycle_edit_style(kind: String) -> void:
+	if not editing or kind not in ["size","opacity"]:
+		return
+	var style: Dictionary = button_styles.get(edit_action,{}).duplicate()
+	style[kind] = (style_index(edit_action,kind)+1)%3
+	button_styles[edit_action] = style
+	if kind == "size":
+		if preserve_ios_default_spacing:
+			update_ios_default_offsets()
+		reflow_custom_collisions()
+	queue_redraw()
+	edit_selection_changed.emit()
+
+func edit_action_label() -> String:
+	for button in BUTTONS:
+		if button["action"] == edit_action:
+			return "LEFT" if edit_action == "p1_left" else ("RIGHT" if edit_action == "p1_right" else button["label"])
+	return ""
 
 func default_center(button: Dictionary) -> Vector2:
 	var center: Vector2 = button["center"]
@@ -179,6 +223,10 @@ func move_button(action: String, point: Vector2) -> void:
 
 func reset_layout() -> void:
 	custom_positions.clear()
+	button_styles.clear()
+	if preserve_ios_default_spacing:
+		update_ios_default_offsets()
+	edit_selection_changed.emit()
 	projected_custom_centers.clear()
 	drag_fingers.clear()
 	drag_offsets.clear()
@@ -191,7 +239,7 @@ func set_editing(value: bool) -> void:
 	queue_redraw()
 
 func button_radius(button: Dictionary) -> float:
-	return float(button["radius"])*float(SIZES[size_index])
+	return float(button["radius"])*float(SIZES[style_index(button["action"],"size")])
 
 var active := false
 # Each finger owns an action; aggregate ownership prevents one release
@@ -247,6 +295,8 @@ func edit_input(event: InputEvent) -> void:
 			var action := action_at(point)
 			if action.is_empty():
 				return
+			edit_action = action
+			edit_selection_changed.emit()
 			# A second finger on the same button does not take ownership.
 			if not drag_fingers.values().has(action):
 				for button in BUTTONS:
@@ -311,8 +361,10 @@ func _draw() -> void:
 		var target := Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.0)
 		var frame := Rect2(i*ARCADE_CELL,ARCADE_CELL if pressed else 0.0,ARCADE_CELL,ARCADE_CELL)
 		# The sprite atlas has padded cells and does not participate in input.
-		var alpha := 1.0 if pressed else float(OPACITIES[opacity_index])
+		var alpha := 1.0 if pressed else float(OPACITIES[style_index(action,"opacity")])
 		draw_texture_rect_region(ARCADE_SKIN,target,frame,Color(1,1,1,alpha))
+		if editing and action == edit_action:
+			draw_arc(center,radius-2.0,0.0,TAU,48,Color("fff1cc"),2.0,true)
 		if caption.length() == 1:
 			continue
 		var size := roundi(radius*0.29)

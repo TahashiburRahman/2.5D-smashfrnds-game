@@ -12,7 +12,7 @@
 
 - **Fighter select:** Animated face-offs, character stories, and 130 optional voiced cues with captions.
 - **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
-- **Made for two thumbs:** Original touch-button sprites, with two aligned four-button clusters. Jump sits over the arrows, and Light stays at the outer edge of the attack cluster. Move buttons individually, adjust size and opacity, or mirror the layout.
+- **Made for two thumbs:** Original touch-button sprites, with two aligned four-button clusters. Jump sits over the arrows, and Light stays at the outer edge of the attack cluster. Move, resize, and change opacity for each button, or mirror the layout.
 - **Taal Lab · Offline:** An eleventh fighter with a rhythm-timed heavy attack, plus Ferry Ghat at Dusk and Storm Observatory.
 
 ## Download V4 Preview
@@ -58,7 +58,7 @@ Choose **Back · Standard Roster** to return to the regular ten-fighter menu and
 | Block | H | L |
 | Dodge / signature movement | R | U |
 
-Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show collision geometry, and **F4** to show FPS. On Android and iPhone, open **Pause → Edit Touch Layout** to move individual controls. Size, opacity, and handedness are in the same pause menu.
+Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show collision geometry, and **F4** to show FPS. On Android and iPhone, open **Pause → Edit Touch Layout** to move individual controls. Tap a control in the editor to set its size and opacity. Default size, default opacity, and handedness are in the pause menu.
 
 ## V4 platform status
 
