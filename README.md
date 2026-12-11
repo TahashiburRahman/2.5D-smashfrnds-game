@@ -10,9 +10,9 @@
   <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
 </p>
 
-![Blaze versus Meilin on Neon Rooftop, with the two-thumb touch controls visible](docs/screenshots/v4-mobile-match.webp)
+![Blaze and Meilin fight on the rebuilt Neon Rooftop, with all eight customizable Android controls visible](docs/screenshots/v406-android-neon-rooftop.webp)
 
-*V4 gameplay capture, shown with the mobile layout. This layout is included in the latest Android APK.*
+*Actual 4.0.6 Android emulator capture from the published APK. [Test and capture evidence](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48767584446).*
 
 ## Download V4 for all platforms
 
