@@ -73,8 +73,8 @@ func run() -> void:
 	check(game.uses_touch_ui()==phone and track!=null,"correct desktop or Android-sized picker")
 	check(not left.flip_h and right.flip_h,"fighters face inward")
 	var home: Array[Vector2] = [
-		Vector2(game.portrait1.size.x*0.5,game.portrait1.size.y-10.0),
-		Vector2(game.portrait2.size.x*0.5,game.portrait2.size.y-10.0)]
+		Vector2(game.portrait1.size.x*0.5,game.portrait1.size.y-18.0),
+		Vector2(game.portrait2.size.x*0.5,game.portrait2.size.y-18.0)]
 	var max_in := [0.0,0.0]
 	var max_up := [0.0,0.0]
 	var launch_frames: Array = [[],[]]

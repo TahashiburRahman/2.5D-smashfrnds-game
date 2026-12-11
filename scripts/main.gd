@@ -89,6 +89,8 @@ var mobile_settings_from_menu := false
 var mobile_positions: Dictionary = {}
 var mobile_button_styles: Dictionary = {}
 var mobile_edit_hint: Label
+var desktop_shortcuts: Control
+var fighter_hud_cards: Array[Control] = []
 var mobile_edit_size_button: Button
 var mobile_edit_opacity_button: Button
 var mobile_size_index := 1
@@ -825,9 +827,10 @@ func show_match_setup() -> void:
 	selected_stage.add_theme_color_override("font_color",Color("f5ddb6"))
 	var counter := muted_at(preview_plate,"",Vector2(80,381),16)
 	counter.name = &"SetupArenaCounter"
-	var hint := muted_at(preview_plate,"SWIPE OR TAP ARROWS" if uses_touch_ui() else "DRAG OR USE ARROWS",Vector2(339,381),14)
-	hint.size.x = 175
+	var hint := muted_at(preview_plate,"SWIPE OR TAP" if uses_touch_ui() else "DRAG OR USE ARROWS",Vector2(319,378),17)
+	hint.size.x = 198
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.add_theme_color_override("font_color",Color("d2dde2"))
 
 	muted_at(card,"GAME MODE",Vector2(36,151),20)
 	var modes: Array = ["Player vs CPU"] if uses_touch_ui() else ["Player vs CPU","Local 1 vs 1"]
@@ -1075,7 +1078,7 @@ func show_menu() -> void:
 		if not uses_touch_ui():
 			text_at(setup,"Same Wi-Fi (1 vs 1)" if guided_wi_fi else mode.get_item_text(mode.selected),Vector2(18,88),22)
 		text_at(setup,pickmap.get_item_text(pickmap.selected),Vector2(18,181),18)
-		var change := button_at(setup,"CHANGE MODE / ARENA",Rect2(18,203,252,40),func():
+		var change := button_at(setup,"CHANGE MODE / ARENA",Rect2(18,214,252,42),func():
 			battle_audio.play_ui(&"cancel")
 			selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
 			show_match_setup())
@@ -1084,7 +1087,7 @@ func show_menu() -> void:
 
 	var details := Control.new()
 	details.name = &"MatchOptionsDetails"
-	details.position = Vector2(18,299)
+	details.position = Vector2(18,307)
 	details.size = Vector2(252,135)
 	details.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	setup.add_child(details)
@@ -1110,7 +1113,7 @@ func show_menu() -> void:
 	picker_option_cycle(details,recovery_option,&"RecoveryCycle")
 	mode.item_selected.connect(func(_index: int): cpu_cycle.disabled = cpu_difficulty_option.disabled)
 	details.hide()
-	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,244,252,48),func(): details.visible = not details.visible)
+	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,259,252,44),func(): details.visible = not details.visible)
 	settings_toggle.name = &"MatchOptionsToggle"
 	details.visibility_changed.connect(func():
 		settings_toggle.text = "−  Match options" if details.visible else "+  Match options")
@@ -1135,8 +1138,8 @@ func show_menu() -> void:
 		arcade.add_menu_button(shell)
 	var footer_y := 650
 	var footer_line := rule(shell,Rect2(24,footer_y,840 if compact_roster else 1172,1),Color("494e4c"))
-	if not compact_roster:
-		muted_at(shell,"100 HP   /   3 minutes   /   Falls cost 25 HP",Vector2(24,652),14)
+	var rules := muted_at(shell,"100 HP   /   3 minutes   /   Falls cost 25 HP",Vector2(24,652),14 if not compact_roster else 17)
+	rules.name = &"HeroMatchRules"
 	show_taal_lab_button(shell)
 	if show_exit:
 		var exit := button_at(shell,"Exit",Rect2(1060,18,136,64),func(): get_tree().quit())
@@ -1328,7 +1331,7 @@ func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 				# Frame cells all share one origin. Scale the atlas cell, not each pose.
 				idle.offset = offset
 				idle.scale = Vector2.ONE*fit
-				idle.position = Vector2(portrait.size.x*0.5,portrait.size.y-10.0)
+				idle.position = Vector2(portrait.size.x*0.5,portrait.size.y-18.0)
 				idle.flip_h = portrait.flip_h
 				idle.sprite_frames = frames
 				idle.show()
@@ -1375,7 +1378,7 @@ func apply_hero_preview_phase(phase: float) -> void:
 		var desired: StringName = &"jump" if air<1.0 and sprite.sprite_frames.has_animation(&"jump") else &"idle"
 		if sprite.animation!=desired or not sprite.is_playing():
 			sprite.play(desired)
-		var home := Vector2(portrait.size.x*0.5,portrait.size.y-10.0)
+		var home := Vector2(portrait.size.x*0.5,portrait.size.y-18.0)
 		sprite.position = home+Vector2(direction*27.0*fraction,-33.0*sin(PI*air))
 
 func sync_hero_preview_visibility(owner: Control) -> void:
@@ -1646,11 +1649,14 @@ func create_platform(line: Vector3, ledge: bool) -> void:
 	debug_lines.add_child(marker)
 
 func create_hud(stage_name: String) -> void:
+	desktop_shortcuts = null
+	fighter_hud_cards.clear()
 	var touch_hud := uses_touch_ui()
 	hud = screen()
 	for i in range(2):
 		var x := 22 if i==0 else 930
 		var card := panel(hud,Rect2(x,16,328,104),Color(0.025,0.045,0.075,0.90))
+		fighter_hud_cards.append(card)
 		rule(card,Rect2(0,0,328,3),Color("79bfc1") if i==0 else Color("d58f77"))
 		var data: Dictionary = catalog.roster[selection[i+1]]
 		texture_at(card,Rect2(8,6,78,90),roster_portrait(data))
@@ -1667,6 +1673,7 @@ func create_hud(stage_name: String) -> void:
 			recovery_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			recovery_labels.append(recovery_status)
 	var center := panel(hud,Rect2(500,16,280,112 if touch_hud else 104),Color(0.025,0.045,0.075,0.90))
+	fighter_hud_cards.append(center)
 	clock_label = text_at(center,"03:00",Vector2(0,3),30 if touch_hud else 34)
 	clock_label.size.x = 280
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1695,11 +1702,13 @@ func create_hud(stage_name: String) -> void:
 		pause_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		pause_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
-		var shortcuts := text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS",Vector2(20,682),16)
+		var caption := "P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS"
+		var shortcuts := text_at(hud,caption,Vector2(20,682),16)
 		var padding := Vector2(7,4)
-		var backing := panel(hud,Rect2(shortcuts.position-padding,shortcuts.get_combined_minimum_size()+2.0*padding),Color(0.02,0.034,0.055,0.74))
-		backing.name = &"DesktopShortcutsBacking"
-		hud.move_child(backing,shortcuts.get_index())
+		desktop_shortcuts = panel(hud,Rect2(shortcuts.position-padding,shortcuts.get_combined_minimum_size()+2.0*padding),Color(0.02,0.034,0.055,0.74))
+		desktop_shortcuts.name = &"DesktopShortcutsBacking"
+		shortcuts.reparent(desktop_shortcuts,false)
+		shortcuts.position = padding
 		create_guide(center)
 
 func make_health_bar(parent: Control, rect: Rect2) -> ProgressBar:
@@ -2077,8 +2086,37 @@ func update_arena_control_visibility(delta: float) -> void:
 			rects.append(projected*Rect2(origin,size))
 	mobile_controls.update_fighter_visibility(rects,delta)
 
+# World-space tags retain their normal placement unless the projected HUD
+# would obscure them (more common when a fighter rides an upper ledge).
+func avoid_fighter_tag_overlap() -> void:
+	if not running or ended or fighter_hud_cards.is_empty():
+		return
+	for fighter in fighters:
+		var marker: Label = fighter.fighter_marker
+		var status: Label = fighter.status_label
+		if not is_instance_valid(marker) or not is_instance_valid(status):
+			continue
+		marker.position = Vector2(-30,-128*Geometry.FIGHTER_SCALE)
+		status.position = Vector2(-100,-151*Geometry.FIGHTER_SCALE)
+		var marker_bounds := marker.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,marker.size)
+		var status_bounds := status.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,status.size)
+		var pack: Rect2 = marker_bounds if status.text.is_empty() else marker_bounds.merge(status_bounds)
+		var gap := 5.0
+		var drop := maxf(0.0,gap-pack.position.y)
+		for card in fighter_hud_cards:
+			if not is_instance_valid(card):
+				continue
+			var occupied: Rect2 = card.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,card.size)
+			if occupied.grow(gap).intersects(pack):
+				drop = maxf(drop,occupied.end.y+gap-pack.position.y)
+		if drop > 0.0:
+			var offset: Vector2 = fighter.get_global_transform_with_canvas().affine_inverse().basis_xform(Vector2(-15.0 if fighter.player==1 else 15.0,drop))
+			marker.position += offset
+			status.position += offset
+
 func _process(delta: float) -> void:
 	update_arena_control_visibility(delta)
+	avoid_fighter_tag_overlap()
 	if is_instance_valid(mobile_ui):
 		mobile_inset_poll -= delta
 		if mobile_inset_poll <= 0.0:
@@ -2229,6 +2267,8 @@ func finish_match(authority_winner: int = -2) -> void:
 		mobile_controls.set_active(false)
 	if is_instance_valid(mobile_pause):
 		mobile_pause.hide()
+	if is_instance_valid(desktop_shortcuts):
+		desktop_shortcuts.hide()
 	for projectile in get_tree().get_nodes_in_group("match_projectile"):
 		projectile.set_physics_process(false)
 		projectile.hide()
@@ -2257,6 +2297,7 @@ func finish_match(authority_winner: int = -2) -> void:
 		f.set_physics_process(false)
 		f.shield.hide()
 		f.status_label.hide()
+		f.fighter_marker.hide()
 		f.art.modulate.a = 1.0
 		if f.health()<=0.0:
 			show_ko_pose(f,reduced_motion)
@@ -2273,7 +2314,8 @@ func finish_match(authority_winner: int = -2) -> void:
 	if not is_instance_valid(banner) or finish_banner!=banner:
 		return
 	# An authored idle stance is the winner pose; no new fighter art is needed.
-	banner.text = "DRAW" if winner<0 else "%s WINS" % fighters[winner].fighter_name.to_upper()
+	var result: String = "DRAW" if winner<0 else "%s WINS" % fighters[winner].fighter_name.to_upper()
+	banner.text = result
 	banner.add_theme_font_size_override("font_size",43)
 	if winner>=0:
 		var victor = fighters[winner]
@@ -2297,7 +2339,6 @@ func finish_match(authority_winner: int = -2) -> void:
 	overlay.name = &"RoundResults"
 	var p := panel(overlay,Rect2(96,548,1088,146),Color(0.035,0.06,0.11,0.98))
 	rule(p,Rect2(24,20,4,104),ACCENT)
-	var result: String = "DRAW" if winner<0 else ("CPU" if fighters[winner].cpu else "PLAYER %d" % (winner+1))+" WINS"
 	var title := text_at(p,"%s  /  %s" % [result,cause],Vector2(43,19),28)
 	title.add_theme_color_override("font_color",ACCENT)
 	text_at(p,"%s  %d HP     •     %s  %d HP" % [a.fighter_name,ceili(a.health()),b.fighter_name,ceili(b.health())],Vector2(43,76),22)

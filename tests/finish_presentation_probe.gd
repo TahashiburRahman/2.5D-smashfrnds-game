@@ -108,7 +108,7 @@ func run() -> void:
 	check(banner.text.ends_with(" WINS") and game.fighters[0].art.animation==&"idle" and game.overlay==null,"winner presentation is visible before buttons")
 	await frames(23)
 	await shot("03-rematch")
-	check(game.finish_banner==null and is_instance_valid(game.overlay) and contains(game.overlay,"PLAYER 1 WINS"),"results agree with actual health winner")
+	check(game.finish_banner==null and is_instance_valid(game.overlay) and contains(game.overlay,game.fighters[0].fighter_name.to_upper()+" WINS"),"results agree with actual health winner")
 	check(defeated.visible and defeated.art.animation==&"knockout","results keep defeated fighter on stage")
 	if phone:
 		var rematch := button(game.overlay,"REMATCH")

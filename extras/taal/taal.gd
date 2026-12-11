@@ -20,6 +20,9 @@ static func in_beat_window(phase: float, grounded: bool) -> bool:
 func beat_open() -> bool:
 	return in_beat_window(beat_phase,is_on_floor())
 
+func cpu_heavy_ready() -> bool:
+	return beat_open()
+
 func _physics_process(delta: float) -> void:
 	if active and health()>0.0:
 		beat_phase = fposmod(beat_phase+delta,BEAT_PERIOD)

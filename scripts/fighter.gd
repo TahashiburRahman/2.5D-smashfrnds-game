@@ -40,6 +40,7 @@ const CpuDifficulty = preload("res://scripts/cpu_difficulty.gd")
 var bot_difficulty := CpuDifficulty.Level.NORMAL
 var bot_tick := 0.0
 var bot_recovery_tick := 0.0
+var bot_projectile_jump_cd := 0.0
 var bot_guard_left := 0.0
 var bot_jump := false
 var bot_drop := false
@@ -57,6 +58,7 @@ var profile: Dictionary = {}
 var fighter_id := ""
 var statuses = StatusEffects.new()
 var status_label: Label
+var fighter_marker: Label
 var reflect_left := 0.0
 var reflect_cd := 0.0
 var deflect_cd := 0.0
@@ -118,7 +120,8 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	shield.color = Color(tint.r,tint.g,tint.b,0.27)
 	shield.hide()
 	add_child(shield)
-	var marker := Label.new()
+	fighter_marker = Label.new()
+	var marker := fighter_marker
 	marker.text = "CPU" if cpu else "P%d" % player
 	marker.position = Vector2(-30,-128*Geometry.FIGHTER_SCALE)
 	marker.size = Vector2(60,24)
@@ -148,6 +151,10 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 func clip(name: StringName) -> void:
 	if art.animation != name or (art.sprite_frames.get_animation_loop(name) and not art.is_playing()):
 		art.play(name)
+
+# Specialized fighters can defer CPU heavy commitment without changing input.
+func cpu_heavy_ready() -> bool:
+	return true
 
 var external_input := Callable()
 
@@ -183,6 +190,10 @@ func bot_controls() -> float:
 	var preferred := float(profile["preferred_range"])
 	var light: Dictionary = profile["light"]
 	var heavy: Dictionary = profile["heavy"]
+	var idle_cpu := attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root")
+	var use_close_counter: bool = fighter_id=="meilin" and opponent.profile.has("reflect_window") and (opponent.reflect_cd<=0.20 or opponent.reflect_left>0.0) and bot_difficulty!=CpuDifficulty.Level.EASY
+	if use_close_counter:
+		preferred = 0.0
 	var decide_now := bot_tick <= 0.0
 	var easy := bot_difficulty == CpuDifficulty.Level.EASY
 	if decide_now:
@@ -193,17 +204,29 @@ func bot_controls() -> float:
 			bot_drop = true
 			return 0.0
 		if absf(dy)<65:
-			var can_light := absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
+			var can_light := not use_close_counter and absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
 			var can_heavy := absf(dx)<float(heavy["reach"])*0.85*(Geometry.MELEE_REACH_SCALE if heavy["kind"]=="melee" else 1.0)
-			bot_heavy = can_heavy and (not can_light or randf()<0.35)
+			bot_heavy = can_heavy and cpu_heavy_ready() and (not can_light or randf()<0.35)
 			bot_light = can_light and not bot_heavy
 		elif dy < -70 and jumps > 0:
 			bot_jump = true
+	# An on-beat opening can be shorter than an AI decision interval.
+	if fighter_id=="taal" and not easy and idle_cpu and attack_cd<=0 and cpu_heavy_ready() and absf(dy)<58 and absf(dx)<float(heavy["reach"])*0.85*Geometry.MELEE_REACH_SCALE:
+		bot_heavy = true
+		bot_light = false
 	var guard_threat: bool = opponent.attack_left > 0 and absf(dx) < 100
 	if easy and decide_now and guard_threat and not (bot_light or bot_heavy):
 		bot_guard_left = 0.16
 	bot_guard = guard_threat and not (bot_light or bot_heavy) and (not easy or bot_guard_left > 0)
 	var try_reaction := not easy or decide_now
+	# Blaze's committed rush makes contact before the ordinary melee-windup
+	# guard rule would see it. Read only the existing visible rush state.
+	if fighter_id=="meilin" and not easy and idle_cpu and is_on_floor() and opponent.rush_ready and opponent.dodge_left>0.0 and absf(dx)<150 and absf(dy)<45 and opponent.facing==-signf(dx):
+		bot_guard=true
+		bot_light=false
+		bot_heavy=false
+		return 0.0
+
 	# Keep a raised parry active for its full window; don't drop it merely
 	# because the cooldown started on the preceding physics tick.
 	if reflect_left>0 and guard and stun<=0 and not statuses.locked():
@@ -229,6 +252,16 @@ func bot_controls() -> float:
 			var gap: float = (position.x-shot.position.x)*shot.direction
 			if gap<0 or absf(shot.position.y-(position.y+Geometry.BODY_CENTER.y))>Geometry.BODY_SIZE.y*0.5+shot.radius:
 				continue
+			# Grounded melee CPU closes behind a single jump over an imminent
+			# projectile instead of walking straight into repeated hitstun.
+			if (fighter_id=="taal" or (fighter_id=="thorn" and decide_now and bot_projectile_jump_cd<=0.0)) and is_on_floor() and jumps>0 and absf(dx)>135 and gap>38 and gap<=float(shot.speed)*0.22+25:
+				bot_jump = true
+				if fighter_id=="thorn":
+					bot_projectile_jump_cd = 2.0
+				bot_light = false
+				bot_heavy = false
+				bot_guard = false
+				return signf(dx)
 			if profile.has("deflect_range") and not shot.reflected and deflect_cd<=0 and attack_cd<=0 and gap<=minf(float(profile["deflect_range"]),float(shot.speed)*0.10+24):
 				facing = -shot.direction
 				bot_light = true
@@ -277,6 +310,7 @@ func _physics_process(delta: float) -> void:
 	drop_left = maxf(0,drop_left-delta)
 	bot_tick = maxf(0,bot_tick-delta)
 	bot_recovery_tick = maxf(0,bot_recovery_tick-delta)
+	bot_projectile_jump_cd = maxf(0,bot_projectile_jump_cd-delta)
 	bot_guard_left = maxf(0,bot_guard_left-delta)
 	set_collision_mask_value(3,drop_left <= 0)
 	jump_buffer = maxf(0,jump_buffer-delta)
@@ -634,6 +668,7 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 	strike_active_tick = false
 	bot_tick = 0
 	bot_recovery_tick = 0
+	bot_projectile_jump_cd = 0
 	bot_guard_left = 0
 	shield.hide()
 	jumps = 2

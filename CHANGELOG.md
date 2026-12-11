@@ -1,5 +1,11 @@
 # Changelog
 
+## V4.0.8: playtest fixes
+
+- Corrected Blaze’s opening line and recording.
+- Improved CPU approach, defensive reactions, and Taal’s beat timing without changing human move stats.
+- Made fighter tags, touch arrows, and the desktop results screen easier to read.
+
 ## V4.0.7: Hero Select and Taal voice
 
 - Fighters swap who advances and retreats every half second until the matchup is confirmed.

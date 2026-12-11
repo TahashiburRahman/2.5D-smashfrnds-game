@@ -399,15 +399,32 @@ func _draw() -> void:
 		if editing and action == edit_action:
 			draw_arc(center,radius-2.0,0.0,TAU,48,Color("fff1cc"),2.0,true)
 		if caption.length() == 1:
+			if visibility > 0.0:
+				draw_faded_direction(center,radius,action=="p1_right",visibility,pressed)
 			continue
 		var size := roundi(radius*0.29)
 		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 		var baseline := (font.get_ascent(size)-font.get_descent(size))*0.5
 		var anchor := center+Vector2(-width*0.5,baseline+radius*0.30)
 		var ink := Color("101725")
-		ink.a = lerpf(1.0,0.30,visibility)
+		ink.a = lerpf(1.0,0.70,visibility)
 		var letters := Color("fff9ec")
-		letters.a = lerpf(1.0,0.33,visibility)
+		letters.a = lerpf(1.0,0.80,visibility)
 		if not pressed:
 			draw_string_outline(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,4,ink)
 		draw_string(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink if pressed and visibility < 0.4 else letters)
+
+# Redraw just the movement arrow above the faded skin, not the opaque fill.
+func draw_faded_direction(center: Vector2,radius: float,forward: bool,overlap: float,pressed: bool) -> void:
+	var direction := 1.0 if forward else -1.0
+	var tip := center+Vector2(radius*0.24*direction,0)
+	var shoulder := center-Vector2(radius*0.06*direction,0)
+	var end := center-Vector2(radius*0.28*direction,0)
+	var corners := PackedVector2Array([shoulder-Vector2(0,radius*0.22),tip,shoulder+Vector2(0,radius*0.22)])
+	var edge := Color(0.03,0.05,0.075,overlap*0.94)
+	var mark := Color("ffdfa5") if pressed else Color("f6faf8")
+	mark.a = overlap*0.88
+	draw_polyline(corners,edge,6.2,true)
+	draw_line(end,tip,edge,6.2,true)
+	draw_polyline(corners,mark,3.7,true)
+	draw_line(end,tip,mark,3.7,true)
