@@ -1,5 +1,9 @@
 # SmashFrnds V4 submission checkpoint
 
+## Current public V4 release
+
+[Matching four-platform release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.0-builds.1) from runtime source `499739d5e315d8ba53531b9bf680749f9a5357a3`. It includes Windows EXE, universal macOS app ZIP, Android APK, unsigned iPhoneOS IPA, a combined ZIP, and checksums. The older public preview and private judging archive remain unchanged. Windows and both Mac architectures passed native export smoke tests. The included Android APK was installed and launched on an emulator; the same runtime also ran an offline match in a separate Android run. The iPhone IPA is built for hardware but has no Apple install signing.
+
 ## Latest mobile controls
 
 - Runtime source: [`499739d`](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/tree/499739d5e315d8ba53531b9bf680749f9a5357a3). Subsequent documentation commits do not change the runtime.
