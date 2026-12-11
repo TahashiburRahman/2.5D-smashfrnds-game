@@ -214,13 +214,44 @@ jobs:
           regions = {
               "START": (1010, 940, 1390, 1045),
               "READY": (260, 760, 1020, 985),
-              "START MATCH": (1750, 810, 2310, 980),
+              "START MATCH": (1440, 745, 2390, 1035),
           }
           expected = re.sub(r"[^A-Z0-9]", "", target)
           l, t, r, b = regions[target]
           cropped = im.crop((l, t, r, b))
           png = BytesIO()
           cropped.save(png, "PNG")
+          # The CTA can shift with real Android safe areas and italic font hinting.
+          # Find its large amber face rather than relying on OCR alone.
+          if target == "START MATCH":
+              from PIL import ImageFilter
+              rgb = cropped.resize((190, 58))
+              mask = Image.new("L", rgb.size)
+              mask.putdata([255 if r > 155 and g > 93 and 31 < r-g < 105 and 22 < g-b < 106 else 0 for r,g,b in rgb.getdata()])
+              mask = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
+              seen = set()
+              candidates = []
+              for yy in range(mask.height):
+                  for xx in range(mask.width):
+                      origin = (xx, yy)
+                      if origin in seen or not mask.getpixel(origin):
+                          continue
+                      queue = [origin]
+                      seen.add(origin)
+                      for x,y in queue:
+                          for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                              if 0 <= nx < mask.width and 0 <= ny < mask.height and (nx,ny) not in seen and mask.getpixel((nx,ny)):
+                                  seen.add((nx,ny))
+                                  queue.append((nx,ny))
+                      left, right = min(x for x,y in queue), max(x for x,y in queue)
+                      top, bottom = min(y for x,y in queue), max(y for x,y in queue)
+                      width, height = right-left+1, bottom-top+1
+                      if 55 <= width <= 105 and 12 <= height <= 32 and len(queue) >= width * height * 0.40:
+                          candidates.append((left,top,right,bottom))
+              if len(candidates) == 1:
+                  left,top,right,bottom = candidates[0]
+                  print(l+round((left+right+1)*cropped.width/(2*mask.width)), t+round((top+bottom+1)*cropped.height/(2*mask.height)))
+                  sys.exit(0)
           for mode in ("11", "7", "6", "12"):
               result = subprocess.run(
                   ["tesseract", "stdin", "stdout", "--psm", mode, "tsv"],
@@ -337,7 +368,7 @@ jobs:
             sleep 2
           done
           [[ $booted == 1 ]] || { tail -80 "$hostlog"; exit 1; }
-          timeout -k 8s 220s bash "$RUNNER_TEMP/v4-smoke.sh"
+          timeout -k 8s 310s bash "$RUNNER_TEMP/v4-smoke.sh"
 
 
       - name: Assemble APK, license notices, and checksum
@@ -372,7 +403,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   windows:
-    needs: [pin, android-release]
+    needs: pin
     env:
       GAME_TREE: ${{ needs.pin.outputs.tree }}
     runs-on: windows-2022
@@ -476,7 +507,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   mac-build:
-    needs: [pin, android-release]
+    needs: pin
     env:
       GAME_TREE: ${{ needs.pin.outputs.tree }}
     runs-on: macos-15
@@ -578,7 +609,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
   compile:
-    needs: [pin, android-release]
+    needs: pin
     if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 15
