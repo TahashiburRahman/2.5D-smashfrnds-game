@@ -2,7 +2,7 @@
 
 **An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
 
-[Download the redesigned Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5-android-demo.1/SmashFrnds-V4-Android-Touch.apk) · [All V4 downloads](#download-v4-for-all-platforms) · [Play the latest source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
+[Download the redesigned Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-Android-Touch.apk) · [All V4 downloads](#download-v4-for-all-platforms) · [Play the latest source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
 <p align="center">
   <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
@@ -14,30 +14,26 @@
 
 ## Download V4 for all platforms
 
-**[Download all four builds in one ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.4/SmashFrnds-V4-Four-Platform.zip)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.4)
+**[Download all four builds in one ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-Four-Platform.zip)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.5)
 
 | Platform | Latest download | Install notes |
 | --- | --- | --- |
-| Windows | [Standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.4/SmashFrnds-V4.exe) | Unsigned. Export smoke-tested on Windows. |
-| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.4/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. Export smoke-tested on both. |
-| Android | [Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.4/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64, debug-signed. Verified emulator installation and launch. |
-| iPhone | [Unsigned iPhone IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.4/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned. |
+| Windows | [Standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4.exe) | Unsigned. Export smoke-tested on Windows. |
+| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. Export smoke-tested on both. |
+| Android | [Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64, debug-signed. Verified emulator installation and launch. |
+| iPhone | [Unsigned iPhone IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned. |
 
 ### Download for Android
 
-**[Download the redesigned Android APK (4.0.5)](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5-android-demo.1/SmashFrnds-V4-Android-Touch.apk)** · [Android release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.5-android-demo.1)
+**[Download SmashFrnds for Android](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-Android-Touch.apk)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.5)
 
-The 4.0.5 Android build was installed on a wide Android 14 emulator and played through to a live match. If Android reports a signing conflict with an older APK, uninstalling that build may be necessary and can clear local settings. The matched four-platform bundle above remains at 4.0.4 until all 4.0.5 downloads are ready.
+The released APK was installed on a wide Android 14 emulator and tested through a live match. It supports ARM64 and x86-64. If Android reports a signing conflict with an older APK, a clean install may be required; uninstalling can clear local settings.
 
-**[Download SmashFrnds V4 Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.4/SmashFrnds-V4-Android-Touch.apk)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.4)
-
-This is the current Android build with the two-thumb layout, per-button settings, Taal, and both offline Arena Lab stages. It supports ARM64 and x86-64. Android may ask you to allow app installs from your browser or file manager. Since this is a newly debug-signed APK, an earlier preview with a different signature may need to be removed before installation; uninstalling clears local settings.
-
-[Earlier V4 multi-platform release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.0-builds.1)
+[Previous four-platform release](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.4) · [All archived releases](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases)
 
 ## Presentation redesign (4.0.5)
 
-These changes are available in the Android download above and in source, but not in the [published v4.0.4 builds](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.4).
+The four downloads above share the same 4.0.5 source. Windows and both Mac architectures passed native export tests; the unsigned iPhone IPA was compiled, not installed on a device.
 
 - **Loading and widescreen:** Illustrated launch art, a Titan strip that disappears before Start, and stage-specific side art that leaves the original arena and platform collisions untouched.
 - **Mode & Arena:** Visible mode buttons and an arena preview you can swipe, drag or browse with arrows. **Ready** opens Hero Select.
