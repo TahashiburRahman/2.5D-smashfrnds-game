@@ -253,10 +253,12 @@ jobs:
           wait_for_marker SMASHFRNDS_ANDROID_LAN_SNAPSHOT_APPLIED emulator-evidence/lan-guest.log
           capture_wide emulator-evidence/06-live-pair.png
           for step in 1 2 3 4 5 6; do
+            wait_host "CROSSPLAY_INPUT_READY step=$step "
             x=250
             if (( step % 2 == 0 )); then x=86; fi
-            adb shell input swipe "$x" 512 "$x" 512 400
-            wait_host "CROSSPLAY_INPUT_APPLIED step=$step"
+            timeout 10 adb shell input swipe "$x" 512 "$x" 512 400
+            wait_host "CROSSPLAY_INPUT_PACKET step=$step "
+            wait_host "CROSSPLAY_INPUT_APPLIED step=$step "
           done
           # Capture while the remote host is still alive; the guest's Android
           # first-snapshot marker is one-shot and must not be reused as fresh proof.
