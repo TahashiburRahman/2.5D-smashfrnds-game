@@ -15,10 +15,12 @@
     "meilin": "af_heart",
     "nyx": "af_bella",
     "shade": "bm_lewis",
+    "taal": "am_adam",
     "thorn": "bm_daniel",
     "titan": "am_fenrir",
     "volt": "am_echo"
   },
   "casting_note": "Thorn uses a measured UK-English masculine stock voice to match the bearded caretaker design. The original bio does not specify pronouns.",
+  "taal_casting_note": "Original lines for the rhythm duelist; a masculine Kokoro am_adam stock voice, with the same offline rendering and loudness treatment as the existing cast. Ten selection cues plus intro, signature and victory.",
   "titan_processing_note": "Titan retains Kokoro am_fenrir stock voice and existing dialogue. All 13 clips are pitch-shifted down two semitones at unchanged duration, with formants preserved and light EQ. No new model, voice imitation, or recordings were added."
 }

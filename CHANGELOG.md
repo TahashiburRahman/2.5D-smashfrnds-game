@@ -1,5 +1,10 @@
 # Changelog
 
+## V4.0.7: Hero Select and Taal voice
+
+- Fighters swap who advances and retreats every half second until the matchup is confirmed.
+- Added original Taal dialogue for selection, match intro, Downbeat, and victory.
+
 ## V4.0.6: responsive arenas
 
 - Rebuilt all five arenas as centered panoramas; the playable floor and ledges match the artwork across screen shapes.

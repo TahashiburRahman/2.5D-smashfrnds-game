@@ -42,9 +42,26 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 	beat_phase = BEAT_PERIOD*0.5
 	last_heavy = ""
 
+# Uses the same aptly named cues and cadence as the standard fighter roster.
+static func character_dialogue() -> Dictionary:
+	var lines := {
+		"select":["Hear that? That's my count.", "Let the drum lead.", "I know this rhythm.", "One beat at a time.", "Ready on the downbeat.", "Keep your feet light.", "The festival can wait.", "I'll take the next beat.", "Listen before you strike.", "Let's find our tempo."],
+		"intro":["Follow the beat, if you can."],
+		"signature":["Downbeat!"],
+		"victory":["The drum comes home with me."],
+	}
+	for kind in lines:
+		var cues: Array = lines[kind]
+		for index in range(cues.size()):
+			cues[index] = {
+				"text":cues[index],
+				"audio":"res://assets/audio/fighter_dialogue/taal/%s-%02d.ogg" % [kind,index+1],
+			}
+	return lines
+
 static func lab_data() -> Dictionary:
 	return {
-		"id":"taal","name":"Taal",
+		"id":"taal","name":"Taal","dialogue":character_dialogue(),
 		"combat":{
 			"speed":290.0,"weight":1.06,"guard":0.25,"jump":720.0,
 			"dodge_speed":420.0,"dodge_cd":1.05,"tint":"eab057","damage_taken":1.0,

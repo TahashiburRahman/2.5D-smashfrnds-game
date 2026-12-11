@@ -120,6 +120,8 @@ var pickmap: OptionButton
 var arena_pool: Array = Catalog.MAPS
 var portrait1: TextureRect
 var portrait2: TextureRect
+var hero_preview_clock: Tween
+var hero_preview_phase := 0.0
 var stage_preview: TextureRect
 var selection := [0,0,1,0]
 var time_left := 180.0
@@ -703,6 +705,7 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	return node
 
 func clear_match() -> void:
+	stop_hero_previews()
 	storm_rail = null
 	forest_chain = null
 	forest_chain_right = null
@@ -1176,6 +1179,7 @@ func show_menu() -> void:
 			carousel.get_node("CarouselStatus").size.x = 504.0+extra
 			carousel.present(carousel.active_index,865.0+extra)
 		update_mobile_layout()
+	start_hero_previews()
 
 func fighter_card_style(accent: Color,featured: bool = false) -> StyleBoxFlat:
 	var style := ui_style(Color("233446") if featured else Color("182530"),ACCENT if featured else accent.darkened(0.52))
@@ -1303,7 +1307,7 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 	var id := str(fighter["id"])
 	if portrait.get_meta(&"fighter_id","") == id:
-		return # Map/other-slot changes must not reset the current idle loop.
+		return # Map/other-slot changes must not reset the shared hop phase.
 	portrait.set_meta(&"fighter_id",id)
 	var idle := portrait.get_node_or_null("IdlePreview") as AnimatedSprite2D
 	if not idle:
@@ -1311,10 +1315,6 @@ func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 		idle.name = &"IdlePreview"
 		idle.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		portrait.add_child(idle)
-	if idle.has_meta(&"entrance"):
-		var previous: Tween = idle.get_meta(&"entrance")
-		previous.kill()
-		idle.remove_meta(&"entrance")
 
 	var sheet := str(catalog.sheet_paths.get(id,""))
 	if not sheet.is_empty() and ResourceLoader.exists(sheet) and catalog.clips_for(id).has("idle"):
@@ -1336,7 +1336,8 @@ func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 				if portrait.flip_h:
 					idle.set_frame_and_progress(1,0.0)
 				portrait.texture = null
-				play_portrait_entrance(idle)
+				if hero_preview_clock and hero_preview_clock.is_valid():
+					apply_hero_preview_phase(hero_preview_phase)
 				return
 
 	idle.stop()
@@ -1344,32 +1345,65 @@ func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 	idle.sprite_frames = null
 	portrait.texture = roster_portrait(fighter)
 
-# A single entrance on fighter change. The tween is bound to this menu sprite,
-# so closing the menu also destroys its callbacks.
-func play_portrait_entrance(sprite: AnimatedSprite2D) -> void:
-	var frames := sprite.sprite_frames
-	if not frames.has_animation(&"run") or not frames.has_animation(&"jump"):
+# One menu-owned clock keeps opposite travel locked to the same half-second
+# beat, even when selecting a different fighter on just one side.
+func start_hero_previews() -> void:
+	hero_preview_phase = 0.0
+	hero_preview_clock = menu.create_tween().set_loops()
+	hero_preview_clock.tween_method(apply_hero_preview_phase,0.0,1.0,1.0)
+	menu.visibility_changed.connect(sync_hero_preview_visibility.bind(menu))
+	apply_hero_preview_phase(0.0)
+
+func apply_hero_preview_phase(phase: float) -> void:
+	hero_preview_phase = phase
+	var half := phase*2.0
+	var inward_beat := posmod(floori(half),2)==0
+	var cycle := fposmod(half,1.0)
+	# Each half-second reserves the final 100 ms for grounded anticipation.
+	var air: float = minf(cycle/0.8,1.0)
+	var travel := 0.5-0.5*cos(PI*air)
+	var inward := travel if inward_beat else 1.0-travel
+	for portrait in [portrait1,portrait2]:
+		if not is_instance_valid(portrait):
+			continue
+		var sprite := portrait.get_node_or_null("IdlePreview") as AnimatedSprite2D
+		if not sprite or not sprite.visible or not sprite.sprite_frames:
+			continue
+		var right: bool = portrait.flip_h
+		var direction := -1.0 if right else 1.0
+		var fraction := 1.0-inward if right else inward
+		var desired: StringName = &"jump" if air<1.0 and sprite.sprite_frames.has_animation(&"jump") else &"idle"
+		if sprite.animation!=desired or not sprite.is_playing():
+			sprite.play(desired)
+		var home := Vector2(portrait.size.x*0.5,portrait.size.y-10.0)
+		sprite.position = home+Vector2(direction*27.0*fraction,-33.0*sin(PI*air))
+
+func sync_hero_preview_visibility(owner: Control) -> void:
+	if owner!=menu or not hero_preview_clock or not hero_preview_clock.is_valid():
 		return
-	if frames.get_frame_count(&"run")==0 or frames.get_frame_count(&"jump")==0:
+	if owner.is_visible_in_tree():
+		hero_preview_clock.play()
+		apply_hero_preview_phase(hero_preview_phase)
+	else:
+		hero_preview_clock.pause()
+		for portrait in [portrait1,portrait2]:
+			if not is_instance_valid(portrait):
+				continue
+			var sprite := portrait.get_node_or_null("IdlePreview") as AnimatedSprite2D
+			if sprite:
+				sprite.pause()
+
+func stop_hero_previews() -> void:
+	if not hero_preview_clock:
 		return
-	var home := sprite.position
-	var direction := -1.0 if sprite.flip_h else 1.0
-	var step := home+Vector2(direction*21.0,0)
-	var landed := home+Vector2(direction*31.0,0)
-	var tween := sprite.create_tween()
-	sprite.set_meta(&"entrance",tween)
-	tween.tween_interval(0.32 if sprite.flip_h else 0.12)
-	tween.tween_callback(func(): sprite.play(&"run"))
-	tween.tween_property(sprite,"position",step,0.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func(): sprite.play(&"jump"))
-	tween.tween_method(func(t: float):
-		sprite.position = step.lerp(landed,t)+Vector2(0,-17.0*sin(PI*t))
-	,0.0,1.0,0.28)
-	tween.tween_callback(func(): sprite.play_backwards(&"run"))
-	tween.tween_property(sprite,"position",home,0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func():
-		sprite.play(&"idle")
-		sprite.remove_meta(&"entrance"))
+	hero_preview_clock.kill()
+	hero_preview_clock = null
+	for portrait in [portrait1,portrait2]:
+		if not is_instance_valid(portrait):
+			continue
+		var sprite := portrait.get_node_or_null("IdlePreview") as AnimatedSprite2D
+		if sprite:
+			sprite.pause()
 
 func refresh_previews(_index: int) -> void:
 	var a: Dictionary = catalog.roster[pick1.selected]
@@ -1452,6 +1486,7 @@ func start_selected() -> void:
 	if match_loading:
 		return
 	selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
+	stop_hero_previews()
 	if guided_wi_fi and lan:
 		lan.open_lobby()
 		return
