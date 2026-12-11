@@ -4,6 +4,10 @@
 
 [Download the latest Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-android-touch.1/SmashFrnds-V4-Android-Touch.apk) · [Play the latest source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
+<p align="center">
+  <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
+</p>
+
 ![Blaze versus Meilin on Neon Rooftop, with the two-thumb touch controls visible](docs/screenshots/v4-mobile-match.webp)
 
 *Actual V4 gameplay capture from the latest source, shown with the mobile layout. This layout is included in the latest Android APK.*
