@@ -76,6 +76,11 @@ jobs:
           grep -F "'x86_64'" emulator-evidence/apk-badging.txt
           printf 'Independent CI rebuild under a CI debug key. Not the byte-identical private APK.\nSource: %s\nTree: %s\n' "$SOURCE_SHA" "$SOURCE_TREE" > emulator-evidence/BUILD_IDENTITY.txt
           sha256sum "$apk" | awk '{print $1}' > emulator-evidence/APK_SHA256.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PNG verification dependency
+        run: python3 -m pip install 'Pillow==11.3.0'
       - name: Prepare same-run APK smoke probe
         run: |
           set -euo pipefail
@@ -148,7 +153,49 @@ jobs:
           adb logcat -d --pid="$pid" > emulator-evidence/game.log
           grep -q SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/game.log
           if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/game.log; then exit 1; fi
-          adb exec-out screencap -p > emulator-evidence/menu.png
+          # SystemUI's first-run overlay can be absent from UIAutomator. Match this
+          # emulator's previously observed title + Got it text pixels and panel color.
+          classify_fullscreen_capture() {
+            python3 - "$1" <<'PY'
+          from hashlib import sha256
+          import sys
+          from PIL import Image
+          
+          with Image.open(sys.argv[1]) as raw:
+              assert raw.size == (1920, 1080), f"Unexpected emulator capture size: {raw.size}"
+              im = raw.convert("RGB")
+          blue = (73, 93, 146)
+          score = sum(im.getpixel((x,y)) == blue
+                      for x in (510,650,790,930,1070,1210,1350,1410)
+                      for y in (22,100,220,330,365,445,480,580,626))
+          title = sha256(im.crop((650,240,1150,308)).tobytes()).hexdigest()
+          button = sha256(im.crop((1170,496,1305,547)).tobytes()).hexdigest()
+          if score >= 68 and title == "054824e5b8f02b20962fdd7335a4e8a1120e83575039add366dd9590230ae6bd" and button == "f2999937053787f14d4c10134611e4e181b08b3ba1c6a18a97b439bdd5796ffe":
+              print("known")
+          elif score >= 10:
+              print("unrecognized")
+          else:
+              print("absent")
+          PY
+          }
+          adb exec-out screencap -p > "$RUNNER_TEMP/v4-menu-probe.png"
+          classification="$(classify_fullscreen_capture "$RUNNER_TEMP/v4-menu-probe.png")"
+          if [[ "$classification" == known ]]; then
+            # Known Got it button on the exact 1920x1080 SystemUI tutorial only.
+            adb shell input tap 1238 528
+            sleep 2
+            echo 'ANDROID_FULL_SCREEN_TUTORIAL=matched_visual_signature_and_tapped'
+          elif [[ "$classification" != absent ]]; then
+            echo 'Unrecognized SystemUI-like overlay; refusing to tap or certify menu.png.' >&2
+            exit 1
+          fi
+          adb exec-out screencap -p > "$RUNNER_TEMP/v4-menu-final.png"
+          [[ "$(classify_fullscreen_capture "$RUNNER_TEMP/v4-menu-final.png")" == absent ]]
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          adb logcat -d --pid="$pid" > emulator-evidence/game.log
+          grep -q SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/game.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/game.log; then exit 1; fi
+          cp "$RUNNER_TEMP/v4-menu-final.png" emulator-evidence/menu.png
           python3 -c 'from pathlib import Path; p=Path("emulator-evidence/menu.png"); assert p.stat().st_size > 512 and p.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")'
           echo 'SMASHFRNDS_V4_ANDROID_EMULATOR_RESULT install=pass menu=pass process=alive'
           BASH
