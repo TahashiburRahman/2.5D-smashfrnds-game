@@ -5,14 +5,14 @@ description: Resume and maintain the SmashFrnds Godot 4 fighting game. Use for c
 
 # SmashFrnds project skill
 
-Read [current checkpoint](../../../docs/ANDROID_CHECKPOINT.md) first. For the three-platform bundle and source promotion use the [health release skill](../smashfrnds-health-release/SKILL.md). It supersedes dated status sections in AGENTS.md, README and HANDOVER.md. Repository and exact CI logs are authoritative. Do not replay the old chat or regenerate accepted assets.
+Read the [V4 checkpoint](../../../docs/V4_CHECKPOINT.md) first. The [health release skill](../smashfrnds-health-release/SKILL.md) covers an older baseline, not the V4 package. Repository and exact CI logs are authoritative. Do not replay the old chat or regenerate accepted assets.
 
 ## Working loop (minimal context)
 1. Inspect active development HEAD, main, relevant diff and CI. Retrieve only the files needed for the task. Read existing code before editing.
 2. Preserve owner-approved 1.25x art scale, feet origin, original controls, signature abilities, all existing art and three maps unless owner requests a change. Use data-driven profiles and shared geometry; avoid duplicated physics, render and collision logic.
 3. Implement the smallest coherent fix. Add focused regression tests. Validate assets, import, headless smoke, graphical and Windows export checks as relevant. Verify exact commit logs, not just workflow existence. Distinguish pending jobs, headless evidence, software-rendered evidence and owner's actual PC playtest.
-4. Push source via GitHub connector on development using a non-force expected-HEAD update. Check success and remote HEAD. If editing locally, preserve unstaged changes and only stage intended files. No force push, reset, deletion, or main promotion without explicit approval. Never claim a binary upload occurred if only source/docs were uploaded.
-5. Update docs/ANDROID_CHECKPOINT.md after meaningful milestones with dated current source SHA, test evidence, owner feedback, open blockers, and next action. Keep history in COMBAT_SYSTEM/BALANCE_AUDIT/RELEASE_READINESS. Avoid repeating long logs or old instructions in chat.
+4. If authorized to push, use a non-force expected-HEAD update to the intended development branch and verify remote HEAD. Keep private candidates local. If editing locally, preserve unstaged changes and only stage intended files. No force push, reset, deletion, or main promotion without explicit approval. Never claim a binary upload occurred if only source/docs were uploaded.
+5. Update docs/V4_CHECKPOINT.md after meaningful V4 milestones with dated current source SHA, test evidence, owner feedback, open blockers, and next action. Keep history in COMBAT_SYSTEM/BALANCE_AUDIT/RELEASE_READINESS. Avoid repeating long logs or old instructions in chat.
 
 ## Source routing
 - Fighter state/animation/AI: scripts/fighter.gd; metadata and frame loading: scripts/catalog.gd; assets/characters/animations/animations.json. Attack damage fires once on strike pose; physics authoritative.

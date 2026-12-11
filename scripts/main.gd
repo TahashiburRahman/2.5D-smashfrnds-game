@@ -10,6 +10,11 @@ const RuntimeProbe = preload("res://scripts/runtime_probe.gd")
 const MobileControls = preload("res://scripts/mobile_controls.gd")
 const MobilePlatform = preload("res://scripts/mobile_platform.gd")
 const LanGame = preload("res://scripts/network/lan_game.gd")
+const FighterDialogue = preload("res://scripts/fighter_dialogue.gd")
+var fighter_dialogue: FighterDialogue
+const MENU_MUSIC_PATH := "res://assets/audio/menu/smashfrnds-coinlight.ogg"
+const MENU_MUSIC_DUCK_DB := -14.0
+var menu_music: AudioStreamPlayer
 var lan: RefCounted
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("dfb975")
@@ -28,6 +33,11 @@ var catalog = Catalog.new()
 var stage_root: Node2D
 var projectile_platforms: Array = []
 var ui: CanvasLayer
+# Fit authored panels to the iOS safe area; keep gameplay touch targets full-size.
+var ios_ui: CanvasLayer
+var ios_safe_rect := Rect2()
+var ios_inset_poll := 0.0
+var ios_loading_cover: ColorRect
 var menu: Control
 var hud: Control
 var mobile_controls: MobileControls
@@ -91,6 +101,14 @@ func _ready() -> void:
 	load_graphics_settings()
 	ui = CanvasLayer.new()
 	add_child(ui)
+	if runtime_platform() == "iOS":
+		ios_ui = CanvasLayer.new()
+		ios_ui.layer = ui.layer + 1
+		add_child(ios_ui)
+	if dialogue_preview_enabled():
+		fighter_dialogue = FighterDialogue.new()
+		add_child(fighter_dialogue)
+		fighter_dialogue.setup(presentation_layer(),{})
 	if uses_touch_ui():
 		get_tree().debug_collisions_hint = false
 		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
@@ -112,9 +130,13 @@ func _ready() -> void:
 	fps_label.size = Vector2(220,24)
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fps_label.z_index = 100
-	ui.add_child(fps_label)
+	presentation_layer().add_child(fps_label)
 	fps_label.hide()
 	if catalog.initialize():
+		if "--smashfrnds-menu-music" in OS.get_cmdline_user_args():
+			setup_menu_music()
+		if is_instance_valid(fighter_dialogue):
+			fighter_dialogue.lines = FighterDialogue.lines_from_roster(catalog.roster)
 		show_menu()
 		if OS.has_feature("android"):
 			print("SMASHFRNDS_ANDROID_MENU_READY")
@@ -131,11 +153,51 @@ func _ready() -> void:
 		if "--smashfrnds-smoke" in OS.get_cmdline_user_args():
 			get_tree().quit(1)
 
+func setup_menu_music() -> void:
+	if not ResourceLoader.exists(MENU_MUSIC_PATH,"AudioStreamOggVorbis"):
+		return
+	var stream := load(MENU_MUSIC_PATH) as AudioStreamOggVorbis
+	if stream == null:
+		return
+	stream.loop = true
+	menu_music = AudioStreamPlayer.new()
+	menu_music.stream = stream
+	add_child(menu_music)
+
+func stop_menu_music() -> void:
+	if is_instance_valid(menu_music) and menu_music.playing:
+		menu_music.stop()
+
+func update_menu_music() -> void:
+	if not is_instance_valid(menu_music):
+		return
+	if match_loading or running or ended or (arcade and arcade.active) or not is_instance_valid(menu) or not menu.is_visible_in_tree():
+		stop_menu_music()
+		return
+	var caption_visible := is_instance_valid(fighter_dialogue) and fighter_dialogue.active_kind != ""
+	menu_music.volume_db = MENU_MUSIC_DUCK_DB if caption_visible else 0.0
+	if not menu_music.playing:
+		menu_music.play()
+
+func dialogue_preview_enabled() -> bool:
+	return OS.has_feature("fighter_dialogue_preview") or "--smashfrnds-fighter-dialogue" in OS.get_cmdline_user_args()
+
+func present_fighter_dialogue(kind: String, fighter) -> void:
+	if is_instance_valid(fighter_dialogue) and not (lan and lan.is_lan_match()):
+		fighter_dialogue.present(kind,fighter.fighter_id,fighter.fighter_name)
+
 func runtime_platform() -> String:
 	return OS.get_name()
 
 func uses_touch_ui() -> bool:
 	return MobilePlatform.uses_touch_ui(runtime_platform())
+
+func presentation_layer() -> CanvasLayer:
+	return ios_ui if is_instance_valid(ios_ui) else ui
+
+func ios_safe_area(view_size: Vector2) -> Rect2:
+	return MobilePlatform.safe_area_in_viewport(view_size,
+		DisplayServer.screen_get_size(), DisplayServer.get_display_safe_area())
 
 func update_mobile_layout() -> void:
 	if not uses_touch_ui():
@@ -144,12 +206,17 @@ func update_mobile_layout() -> void:
 	var offset := (visible_size-VIEW)*0.5
 	get_viewport().canvas_transform = Transform2D(0.0,offset)
 	ui.offset = offset
-	if is_instance_valid(mobile_backdrop):
-		mobile_backdrop.size = visible_size
+	var safe_area := Rect2(Vector2.ZERO,visible_size)
+	if is_instance_valid(ios_ui):
+		safe_area = ios_safe_area(visible_size)
+		ios_safe_rect = safe_area
+		var fit := MobilePlatform.fit_ui_rect(VIEW,safe_area)
+		ios_ui.scale = fit.size / VIEW
+		ios_ui.offset = fit.position
+		if is_instance_valid(ios_loading_cover):
+			ios_loading_cover.position = -offset
+			ios_loading_cover.size = visible_size
 	if is_instance_valid(mobile_controls):
-		var safe_area := Rect2(Vector2.ZERO,visible_size)
-		if runtime_platform() == "iOS":
-			safe_area = MobilePlatform.safe_area_in_viewport(visible_size,DisplayServer.screen_get_size(),DisplayServer.get_display_safe_area())
 		var positions := mobile_controls.custom_positions if mobile_controls.editing else mobile_positions
 		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,positions,safe_area)
 
@@ -257,8 +324,11 @@ func set_graphics_quality(value: int) -> void:
 func screen() -> Control:
 	var node := Control.new()
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(node)
-	node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	presentation_layer().add_child(node)
+	if is_instance_valid(ios_ui):
+		node.size = VIEW
+	else:
+		node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return node
 
 func make_label(value: String, font_size: int = 20) -> Label:
@@ -365,9 +435,18 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	return node
 
 func clear_match() -> void:
+	stop_menu_music()
+	if is_instance_valid(fighter_dialogue):
+		fighter_dialogue.clear_context()
 	if is_instance_valid(mobile_controls):
 		mobile_controls.set_editing(false)
 		mobile_controls.set_active(false)
+		if is_instance_valid(ios_ui):
+			mobile_controls.queue_free()
+	if is_instance_valid(ios_loading_cover):
+		ios_loading_cover.hide()
+		ios_loading_cover.queue_free()
+		ios_loading_cover = null
 	mobile_controls = null
 	mobile_pause = null
 	get_tree().paused = false
@@ -412,88 +491,319 @@ func show_menu() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	if is_instance_valid(mobile_backdrop):
 		mobile_backdrop.texture = bg.texture
-	bg.modulate = Color(0.25,0.27,0.29)
-	rule(menu,Rect2(0,0,1280,720),Color(0.035,0.055,0.078,0.62))
-	var shell := panel(menu,Rect2(30,24,1220,672),Color(0.045,0.065,0.085,0.95))
-	rule(shell,Rect2(24,22,5,63),ACCENT)
-	text_at(shell,"SMASHFRNDS",Vector2(42,12),40)
-	muted_at(shell,"SELECT YOUR FIGHTER",Vector2(44,65),16)
-	var version := muted_at(shell,"VERSION  "+str(ProjectSettings.get_setting("application/config/version")),Vector2(920,28),15)
-	version.size.x = 272
+	bg.modulate = Color(0.47,0.44,0.41)
+	rule(menu,Rect2(0,0,1280,720),Color(0.02,0.04,0.06,0.37))
+	var shell := panel(menu,Rect2(30,24,1220,672),Color(0.038,0.048,0.052,0.95))
+	text_at(shell,"SMASHFRNDS",Vector2(24,8),41)
+	muted_at(shell,"Choose your fighters",Vector2(27,57),19)
+	var version := muted_at(shell,"V4 UI PREVIEW",Vector2(946,52),16)
+	version.size.x = 250
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rule(shell,Rect2(24,98,1172,1),Color("414a50"))
+	rule(shell,Rect2(24,91,1172,1),Color("494e4c"))
+
+	var poster := panel(shell,Rect2(24,105,865,376),Color("202a2a"))
+	poster.clip_contents = true
+	stage_preview = texture_at(poster,Rect2(0,0,865,376))
+	stage_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	rule(poster,Rect2(0,0,865,376),Color(0.025,0.044,0.053,0.55))
+	rule(poster,Rect2(0,222,865,56),Color(0.035,0.046,0.047,0.88))
+	var p1_color := Color("a1d6d1")
+	var p2_color := Color("edb09e")
+	rule(poster,Rect2(24,223,48,2),p1_color)
+	rule(poster,Rect2(793,223,48,2),p2_color)
+	portrait1 = texture_at(poster,Rect2(36,4,333,222))
+	portrait2 = texture_at(poster,Rect2(499,4,326,222))
+	# The two menu portraits should face one another; roster and combat stay unchanged.
+	portrait2.flip_h = true
+	fighter_name1 = text_at(poster,"",Vector2(24,224),29)
+	fighter_name2 = text_at(poster,"",Vector2(440,224),29)
+	fighter_name1.add_theme_color_override("font_color",p1_color)
+	fighter_name2.add_theme_color_override("font_color",p2_color)
+	fighter_name2.size.x = 401
+	fighter_name2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fighter_role1 = muted_at(poster,"",Vector2(27,255),16)
+	fighter_role2 = muted_at(poster,"",Vector2(440,255),16)
+	fighter_role2.size.x = 400
+	fighter_role2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var vs := text_at(poster,"VS",Vector2(390,86),56)
+	vs.add_theme_color_override("font_color",Color("f4d39a"))
+	vs.add_theme_constant_override("outline_size",4)
+	var story := panel(poster,Rect2(0,279,865,97),Color("131e25"))
+	story.name = &"FighterStory"
+	var story_slot := muted_at(story,"",Vector2(23,15),16)
+	story_slot.name = &"StorySlot"
+	var story_name := text_at(story,"",Vector2(23,39),24)
+	story_name.name = &"StoryName"
+	rule(story,Rect2(198,15,1,67),Color("535852"))
+	var story_copy := muted_at(story,"",Vector2(218,3),22)
+	story_copy.name = &"StoryCopy"
+	story_copy.add_theme_color_override("font_color",PAPER)
+	story_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	story_copy.size = Vector2(623,91)
+	story_copy.clip_text = true
+	var update_story := func(fighter: Dictionary, side: int):
+		story_slot.text = "P1  /  STORY" if side == 0 else "OPPONENT  /  STORY"
+		story_slot.add_theme_color_override("font_color",p1_color if side == 0 else p2_color)
+		story_name.text = str(fighter["name"])
+		story_copy.text = str(fighter.get("bio","")).strip_edges()
+		if story_copy.text.is_empty():
+			story_copy.text = "This fighter’s story is not available yet."
 	var names: Array = []
 	for fighter in catalog.roster:
 		names.append(str(fighter["name"]))
-	# Two spacious portrait cards, color-coded by player, with clean selectors.
-	var left := panel(shell,Rect2(24,118,371,425),Color("19242e"))
-	var right := panel(shell,Rect2(420,118,371,425),Color("221f25"))
-	rule(left,Rect2(0,0,371,3),Color("79bfc1"))
-	rule(right,Rect2(0,0,371,3),Color("d58f77"))
-	var ltag := muted_at(left,"01  /  PLAYER ONE",Vector2(15,13),14)
-	ltag.add_theme_color_override("font_color",Color("9bd0d1"))
-	var rtag := muted_at(right,"02  /  OPPONENT",Vector2(15,13),14)
-	rtag.add_theme_color_override("font_color",Color("dfac98"))
-	pick1 = option_at(left,Rect2(15,41,341,36),names,selection[1])
-	pick2 = option_at(right,Rect2(15,41,341,36),names,selection[2])
-	portrait1 = texture_at(left,Rect2(17,89,337,256))
-	portrait2 = texture_at(right,Rect2(17,89,337,256))
-	fighter_name1 = text_at(left,"",Vector2(16,349),28)
-	fighter_name2 = text_at(right,"",Vector2(16,349),28)
-	fighter_role1 = muted_at(left,"",Vector2(18,389),15)
-	fighter_role2 = muted_at(right,"",Vector2(18,389),15)
-	var vs := text_at(shell,"VS",Vector2(397,310),16)
-	vs.add_theme_color_override("font_color",ACCENT)
-	# Match setup: consistent label/control alignment and stage preview.
-	var setup := panel(shell,Rect2(811,118,385,425),Color("192128"))
-	muted_at(setup,"MATCH SETTINGS",Vector2(16,12),14)
+	pick1 = option_at(poster,Rect2(0,0,12,12),names,selection[1])
+	pick2 = option_at(poster,Rect2(0,0,12,12),names,selection[2])
+	pick1.hide()
+	pick2.hide()
+
+	var setup := panel(shell,Rect2(908,105,288,438),Color("202423"))
+	text_at(setup,"Match setup",Vector2(18,12),24)
+	rule(setup,Rect2(18,50,252,1),Color("535852"))
+	muted_at(setup,"Mode",Vector2(18,65),16)
 	if uses_touch_ui():
 		selection[0] = 0
-		mode = option_at(setup,Rect2(16,36,353,36),["Player vs CPU"],0)
+		mode = option_at(setup,Rect2(18,86,252,52),["Player vs CPU"],0)
+		mode.hide()
+		text_at(setup,"Player vs CPU",Vector2(18,88),22)
 	else:
-		mode = option_at(setup,Rect2(16,36,353,36),["Player vs CPU","Local 1 vs 1"],selection[0])
-	muted_at(setup,"ARENA",Vector2(16,83),14)
+		mode = option_at(setup,Rect2(18,86,252,52),["Player vs CPU","Local 1 vs 1"],selection[0])
+	muted_at(setup,"Arena",Vector2(18,155),16)
 	var map_names: Array = []
 	for stage in Catalog.MAPS:
 		map_names.append(stage["name"])
-	pickmap = option_at(setup,Rect2(16,108,353,36),map_names,selection[3])
-	stage_preview = texture_at(setup,Rect2(16,154,353,199))
-	muted_at(setup,"GRAPHICS QUALITY",Vector2(16,362),14)
-	quality_option = option_at(setup,Rect2(16,384,353,32),Graphics.NAMES,Graphics.preset)
+	pickmap = option_at(setup,Rect2(18,176,252,56),map_names,selection[3])
+
+	var details := Control.new()
+	details.name = &"MatchOptionsDetails"
+	details.position = Vector2(18,299)
+	details.size = Vector2(252,135)
+	details.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	setup.add_child(details)
+	muted_at(details,"CPU difficulty",Vector2(0,0),16)
+	cpu_difficulty_option = option_at(details,Rect2(0,23,252,43),CpuDifficulty.NAMES,cpu_difficulty)
+	cpu_difficulty_option.disabled = mode.selected != 0
+	cpu_difficulty_option.item_selected.connect(func(index: int): cpu_difficulty = index)
+	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = index != 0)
+	muted_at(details,"Graphics",Vector2(0,71),16)
+	quality_option = option_at(details,Rect2(0,91,252,43),Graphics.NAMES,Graphics.preset)
 	quality_option.item_selected.connect(set_graphics_quality)
 	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
+	details.hide()
+	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,244,252,48),func(): details.visible = not details.visible)
+	settings_toggle.name = &"MatchOptionsToggle"
+	details.visibility_changed.connect(func():
+		settings_toggle.text = "−  Match options" if details.visible else "+  Match options")
 	pick1.item_selected.connect(refresh_previews)
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
 	refresh_previews(0)
-	muted_at(shell,"100 HP   /   3 MINUTES   /   FALLS COST 25 HP",Vector2(24,555),15)
-	if uses_touch_ui():
-		muted_at(shell,"TOUCH CONTROLS  /  OFFLINE CPU BATTLES",Vector2(24,579),14)
-	else:
-		muted_at(shell,"P1  A/D  W/S  F/G/H/R      P2  ARROWS  J/K/L/U",Vector2(24,579),14)
-	muted_at(shell,"CPU DIFFICULTY",Vector2(480,557),14)
-	cpu_difficulty_option = option_at(shell,Rect2(480,580,305,35),CpuDifficulty.NAMES,cpu_difficulty)
-	cpu_difficulty_option.disabled = mode.selected != 0
-	cpu_difficulty_option.item_selected.connect(func(index: int): cpu_difficulty = index)
-	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = index != 0)
-	button_at(shell,"FIGHT",Rect2(811,559,267,55),start_selected)
-	if runtime_platform() != "iOS":
-		button_at(shell,"EXIT",Rect2(1088,559,108,55),func(): get_tree().quit())
+	var compact_roster := uses_touch_ui() and get_window().size.y <= 420
+	# iPhone Retina pixel heights can exceed the old short-window threshold.
+	if is_instance_valid(ios_ui) and Vector2(get_window().size).aspect() >= 1.7:
+		compact_roster = true
+	var fight := button_at(shell,"FIGHT",Rect2(908,540,288,96) if compact_roster else Rect2(908,551,288,63),start_selected)
+	fight.name = &"FightAction"
+	if compact_roster:
+		fight.add_theme_font_size_override("font_size",25)
+	_add_shared_roster(shell,fight,update_story,compact_roster)
 	if lan:
 		lan.add_menu_button(shell)
 	if arcade:
 		arcade.add_menu_button(shell)
-	rule(shell,Rect2(24,629,1172,1),Color("414a50"))
-	if uses_touch_ui():
-		muted_at(shell,"Pause to customize controls. Wi-Fi / online 1v1 are in development.",Vector2(24,640),13)
-	else:
-		muted_at(shell,"P  Controls       ESC  Pause       F3  Collision       F4  FPS",Vector2(24,640),13)
+	var footer_y := 650 if compact_roster else 626
+	rule(shell,Rect2(24,footer_y,840 if compact_roster else 1172,1),Color("494e4c"))
+	if not compact_roster:
+		muted_at(shell,"100 HP   /   3 minutes   /   Falls cost 25 HP",Vector2(24,642),15)
+	if runtime_platform() != "iOS":
+		button_at(shell,"Exit",Rect2(892 if compact_roster else 869,636,76 if compact_roster else 84,36),func(): get_tree().quit())
+
+# One common roster edits either slot; the hidden selectors still serve LAN and match start.
+func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, compact_roster: bool) -> void:
+	var bench := Control.new()
+	bench.name = &"SharedRoster"
+	bench.position = Vector2(24,487)
+	bench.size = Vector2(865,160 if compact_roster else 128)
+	bench.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.add_child(bench)
+	var tabs: Array[Button] = []
+	var arrows: Array[Button] = []
+	var tiles: Array[Button] = []
+	var owners: Array[Label] = []
+	var editing := [0]
+	var status := muted_at(bench,"",Vector2(384,19),17)
+	var synchronize := func():
+		var active := pick1 if editing[0] == 0 else pick2
+		update_story.call(catalog.roster[active.selected],editing[0])
+		status.text = "Choose a fighter for %s" % ("P1" if editing[0] == 0 else "the opponent")
+		var current_page := floori(float(active.selected)/5.0)
+		if compact_roster:
+			fight.focus_neighbor_left = fight.get_path_to(arrows[1])
+			for arrow in arrows:
+				arrow.focus_neighbor_top = arrow.get_path_to(tabs[editing[0]])
+				arrow.focus_neighbor_bottom = arrow.get_path_to(fight)
+			status.text = "%s  /  Roster %d of 2" % ["P1" if editing[0] == 0 else "Opponent",current_page+1]
+		for i in range(tabs.size()):
+			tabs[i].set_pressed_no_signal(i == editing[0])
+			tabs[i].focus_neighbor_bottom = tabs[i].get_path_to(tiles[active.selected])
+		for i in range(tiles.size()):
+			tiles[i].set_pressed_no_signal(i == active.selected)
+			if compact_roster:
+				tiles[i].visible = floori(float(i)/5.0) == current_page
+			tiles[i].focus_neighbor_top = tiles[i].get_path_to(tabs[editing[0]])
+			owners[i].text = ("1+2" if i == pick2.selected else "P1") if i == pick1.selected else ("P2" if i == pick2.selected else "")
+			owners[i].add_theme_color_override("font_color",Color("edb09e") if i == pick2.selected and i != pick1.selected else Color("a1d6d1"))
+	var choose := func(index: int):
+		var active := pick1 if editing[0] == 0 else pick2
+		active.select(posmod(index,catalog.roster.size()))
+		refresh_previews(0)
+		synchronize.call()
+		if is_instance_valid(fighter_dialogue):
+			var data: Dictionary = catalog.roster[active.selected]
+			fighter_dialogue.arm_audio()
+			fighter_dialogue.present("select",str(data["id"]),str(data["name"]))
+	var change_slot := func(slot: int):
+		editing[0] = slot
+		synchronize.call()
+	var p1 := button_at(bench,"Player one",Rect2(0,2,158,55),change_slot.bind(0))
+	var p2 := button_at(bench,"Opponent",Rect2(165,2,158,55),change_slot.bind(1))
+	p1.name = &"EditPlayerOne"
+	p2.name = &"EditOpponent"
+	tabs.assign([p1,p2])
+	var active_style := ui_style(Color("4b3d2d"),ACCENT)
+	active_style.set_border_width_all(2)
+	for tab in tabs:
+		tab.toggle_mode = true
+		tab.add_theme_stylebox_override("pressed",active_style)
+		tab.add_theme_stylebox_override("hover_pressed",active_style)
+	p1.focus_neighbor_right = p1.get_path_to(p2)
+	p2.focus_neighbor_left = p2.get_path_to(p1)
+	var previous := button_at(bench,"‹",(Rect2(638,63,105,96) if compact_roster else Rect2(731,2,63,55)),func():
+		var active := pick1 if editing[0] == 0 else pick2
+		choose.call(active.selected-1))
+	var next := button_at(bench,"›",(Rect2(753,63,105,96) if compact_roster else Rect2(801,2,63,55)),func():
+		var active := pick1 if editing[0] == 0 else pick2
+		choose.call(active.selected+1))
+	previous.name = &"PreviousFighter"
+	next.name = &"NextFighter"
+	arrows.assign([previous,next])
+	previous.tooltip_text = "Previous fighter"
+	next.tooltip_text = "Next fighter"
+	previous.add_theme_font_size_override("font_size",30)
+	next.add_theme_font_size_override("font_size",30)
+	previous.focus_neighbor_right = previous.get_path_to(next)
+	next.focus_neighbor_left = next.get_path_to(previous)
+	var step := 124.0 if compact_roster else 87.0
+	for i in range(catalog.roster.size()):
+		var fighter: Dictionary = catalog.roster[i]
+		var fighter_name := str(fighter["name"])
+		var column := (i % 5) if compact_roster else i
+		var tile_width := 118 if compact_roster else 82
+		var tile := button_at(bench,"",Rect2(column*step,63,tile_width,96 if compact_roster else 64),choose.bind(i))
+		tile.name = StringName("Roster%d" % i)
+		tile.tooltip_text = fighter_name
+		tile.toggle_mode = true
+		tile.add_theme_stylebox_override("pressed",active_style)
+		tile.add_theme_stylebox_override("hover_pressed",active_style)
+		var icon_rect := Rect2(15,4,88,53) if compact_roster else Rect2(9,3,64,36)
+		texture_at(tile,icon_rect,load(Catalog.ROOT+str(fighter["sprite"])))
+		var caption := text_at(tile,fighter_name,Vector2(1,60 if compact_roster else 41),25 if compact_roster else 16)
+		caption.size.x = tile_width - 2
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		owners.append(text_at(tile,"",Vector2(5,2),17 if compact_roster else 11))
+		tiles.append(tile)
+	for i in range(tiles.size()):
+		if i>0:
+			tiles[i].focus_neighbor_left = tiles[i].get_path_to(tiles[i-1])
+		tiles[i].focus_neighbor_right = tiles[i].get_path_to(tiles[i+1] if i<tiles.size()-1 else fight)
+		if compact_roster and i % 5 == 0:
+			tiles[i].focus_neighbor_left = tiles[i].get_path_to(previous)
+		if compact_roster and i % 5 == 4:
+			tiles[i].focus_neighbor_right = tiles[i].get_path_to(next)
+		tiles[i].focus_neighbor_bottom = tiles[i].get_path_to(fight)
+	previous.focus_neighbor_bottom = previous.get_path_to(tiles[8])
+	next.focus_neighbor_bottom = next.get_path_to(tiles[9])
+	fight.focus_neighbor_left = fight.get_path_to(tiles[9])
+	synchronize.call()
+	if not uses_touch_ui():
+		p1.grab_focus()
+
+func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
+	var id := str(fighter["id"])
+	if portrait.get_meta(&"fighter_id","") == id:
+		return # Map/other-slot changes must not reset the current idle loop.
+	portrait.set_meta(&"fighter_id",id)
+	var idle := portrait.get_node_or_null("IdlePreview") as AnimatedSprite2D
+	if not idle:
+		idle = AnimatedSprite2D.new()
+		idle.name = &"IdlePreview"
+		idle.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		portrait.add_child(idle)
+	if idle.has_meta(&"entrance"):
+		var previous: Tween = idle.get_meta(&"entrance")
+		previous.kill()
+		idle.remove_meta(&"entrance")
+
+	var sheet := str(catalog.sheet_paths.get(id,""))
+	if not sheet.is_empty() and ResourceLoader.exists(sheet) and catalog.clips_for(id).has("idle"):
+		var frames: SpriteFrames = catalog.frames_for(id)
+		if frames.get_frame_count(&"idle") > 1:
+			var first := frames.get_frame_texture(&"idle",0)
+			if first:
+				var cell := first.get_size()
+				var fit := minf(portrait.size.x/cell.x,(portrait.size.y+28.0)/cell.y)
+				var offset: Vector2 = catalog.visual_settings(id)["offset"]
+				# Frame cells all share one origin. Scale the atlas cell, not each pose.
+				idle.offset = offset
+				idle.scale = Vector2.ONE*fit
+				idle.position = Vector2(portrait.size.x*0.5,portrait.size.y-10.0)
+				idle.flip_h = portrait.flip_h
+				idle.sprite_frames = frames
+				idle.show()
+				idle.play(&"idle")
+				if portrait.flip_h:
+					idle.set_frame_and_progress(1,0.0)
+				portrait.texture = null
+				play_portrait_entrance(idle)
+				return
+
+	idle.stop()
+	idle.hide()
+	idle.sprite_frames = null
+	portrait.texture = load(Catalog.ROOT+str(fighter["sprite"]))
+
+# A single entrance on fighter change. The tween is bound to this menu sprite,
+# so closing the menu also destroys its callbacks.
+func play_portrait_entrance(sprite: AnimatedSprite2D) -> void:
+	var frames := sprite.sprite_frames
+	if not frames.has_animation(&"run") or not frames.has_animation(&"jump"):
+		return
+	if frames.get_frame_count(&"run")==0 or frames.get_frame_count(&"jump")==0:
+		return
+	var home := sprite.position
+	var direction := -1.0 if sprite.flip_h else 1.0
+	var step := home+Vector2(direction*21.0,0)
+	var landed := home+Vector2(direction*31.0,0)
+	var tween := sprite.create_tween()
+	sprite.set_meta(&"entrance",tween)
+	tween.tween_interval(0.32 if sprite.flip_h else 0.12)
+	tween.tween_callback(func(): sprite.play(&"run"))
+	tween.tween_property(sprite,"position",step,0.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func(): sprite.play(&"jump"))
+	tween.tween_method(func(t: float):
+		sprite.position = step.lerp(landed,t)+Vector2(0,-17.0*sin(PI*t))
+	,0.0,1.0,0.28)
+	tween.tween_callback(func(): sprite.play_backwards(&"run"))
+	tween.tween_property(sprite,"position",home,0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func():
+		sprite.play(&"idle")
+		sprite.remove_meta(&"entrance"))
 
 func refresh_previews(_index: int) -> void:
 	var a: Dictionary = catalog.roster[pick1.selected]
 	var b: Dictionary = catalog.roster[pick2.selected]
-	portrait1.texture = load(Catalog.ROOT+str(a["sprite"]))
-	portrait2.texture = load(Catalog.ROOT+str(b["sprite"]))
+	update_idle_portrait(portrait1,a)
+	update_idle_portrait(portrait2,b)
 	fighter_name1.text = str(a["name"]).to_upper()
 	fighter_name2.text = str(b["name"]).to_upper()
 	fighter_role1.text = str(a["role"])
@@ -506,10 +816,30 @@ func show_loading() -> void:
 	loading_screen = screen()
 	loading_screen.z_index = 80
 	loading_screen.mouse_filter = Control.MOUSE_FILTER_STOP
-	rule(loading_screen,Rect2(0,0,1280,720),INK)
+	# Cover the expanded viewport, independently of the fitted iOS composition.
+	var backdrop := ColorRect.new()
+	backdrop.color = INK
+	if is_instance_valid(ios_ui):
+		ios_loading_cover = backdrop
+		ui.add_child(backdrop)
+		update_mobile_layout()
+	else:
+		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		loading_screen.add_child(backdrop)
+		backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Keep the composed 16:9 art and labels centered, without stretching text.
+	var composition := Control.new()
+	composition.name = "MatchLoadingComposition"
+	composition.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	loading_screen.add_child(composition)
+	composition.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	composition.offset_left = -VIEW.x * 0.5
+	composition.offset_right = VIEW.x * 0.5
+	composition.offset_top = -VIEW.y * 0.5
+	composition.offset_bottom = VIEW.y * 0.5
 	loading_portraits = 0
 	if ResourceLoader.exists(LOADING_ART):
-		var art := texture_at(loading_screen,Rect2(Vector2.ZERO,VIEW),load(LOADING_ART))
+		var art := texture_at(composition,Rect2(Vector2.ZERO,VIEW),load(LOADING_ART))
 		art.stretch_mode = TextureRect.STRETCH_SCALE
 		loading_portraits = 10
 	else:
@@ -518,29 +848,29 @@ func show_loading() -> void:
 		for i in range(order.size()):
 			var x := 18.0+(i%5)*248.0
 			var y := 132.0+floori(i/5.0)*252.0
-			texture_at(loading_screen,Rect2(x,y,236,244),load(Catalog.ROOT+order[i]+".png"))
+			texture_at(composition,Rect2(x,y,236,244),load(Catalog.ROOT+order[i]+".png"))
 			loading_portraits += 1
 	# Cinematic key art has no baked labels; keep all live text readable.
-	rule(loading_screen,Rect2(0,562,1280,158),Color(0.025,0.04,0.055,0.91))
-	rule(loading_screen,Rect2(36,578,5,65),ACCENT)
-	text_at(loading_screen,"SMASHFRNDS",Vector2(54,574),43)
-	muted_at(loading_screen,"PREPARE FOR BATTLE",Vector2(57,628),15)
-	var v := muted_at(loading_screen,"V"+str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,585),15)
+	rule(composition,Rect2(0,562,1280,158),Color(0.025,0.04,0.055,0.91))
+	rule(composition,Rect2(36,578,5,65),ACCENT)
+	text_at(composition,"SMASHFRNDS",Vector2(54,574),43)
+	muted_at(composition,"PREPARE FOR BATTLE",Vector2(57,628),15)
+	var v := muted_at(composition,"V"+str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,585),15)
 	v.size.x = 160
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var arena := muted_at(loading_screen,str(Catalog.MAPS[selection[3]]["name"]).to_upper(),Vector2(740,629),15)
+	var arena := muted_at(composition,str(Catalog.MAPS[selection[3]]["name"]).to_upper(),Vector2(740,629),15)
 	arena.size.x = 500
 	arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rule(loading_screen,Rect2(36,662,1208,1),Color("51565c"))
-	muted_at(loading_screen,"LOADING MATCH",Vector2(36,674),13)
+	rule(composition,Rect2(36,662,1208,1),Color("51565c"))
+	muted_at(composition,"LOADING MATCH",Vector2(36,674),13)
 	# Indeterminate indicator, not a fake percentage.
-	rule(loading_screen,Rect2(938,684,306,3),Color("3b4148"))
+	rule(composition,Rect2(938,684,306,3),Color("3b4148"))
 	var indicator := ColorRect.new()
 	indicator.color = ACCENT
 	indicator.position = Vector2(938,684)
 	indicator.size = Vector2(88,3)
 	indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	loading_screen.add_child(indicator)
+	composition.add_child(indicator)
 	var motion := indicator.create_tween().set_loops()
 	motion.tween_property(indicator,"position:x",1156.0,0.5).set_trans(Tween.TRANS_SINE)
 	motion.tween_property(indicator,"position:x",938.0,0.5).set_trans(Tween.TRANS_SINE)
@@ -549,13 +879,18 @@ func start_selected() -> void:
 	if match_loading:
 		return
 	selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
+	if is_instance_valid(fighter_dialogue):
+		fighter_dialogue.arm_audio()
+		fighter_dialogue.clear_caption()
 	request_match()
 
 func request_match() -> void:
 	if match_loading:
 		return
 	match_loading = true
+	stop_menu_music()
 	show_loading()
+	var pending_screen := loading_screen
 	if is_instance_valid(stage_root):
 		stage_root.process_mode = Node.PROCESS_MODE_DISABLED
 	# Let the loading composition render before loading the match.
@@ -563,7 +898,8 @@ func request_match() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		await get_tree().create_timer(0.35,true).timeout
-	if match_loading and is_instance_valid(loading_screen):
+	# A cancelled transition must not start a newer match after the await.
+	if match_loading and is_instance_valid(pending_screen) and pending_screen == loading_screen:
 		start_match()
 
 func start_match() -> void:
@@ -611,6 +947,7 @@ func start_match() -> void:
 	time_left = 180
 	running = true
 	update_hud()
+	present_fighter_dialogue("intro",fighters[0])
 	if OS.has_feature("android"):
 		print("SMASHFRNDS_ANDROID_MATCH_READY")
 
@@ -635,6 +972,7 @@ func create_platform(line: Vector3, ledge: bool) -> void:
 	debug_lines.add_child(marker)
 
 func create_hud(stage_name: String) -> void:
+	var touch_hud := uses_touch_ui()
 	hud = screen()
 	for i in range(2):
 		var x := 22 if i==0 else 930
@@ -648,20 +986,34 @@ func create_hud(stage_name: String) -> void:
 		hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		health_values.append(hp_label)
 		health_bars.append(make_health_bar(card,Rect2(94,76,214,16)))
-	var center := panel(hud,Rect2(500,16,280,104),Color(0.025,0.045,0.075,0.90))
-	clock_label = text_at(center,"03:00",Vector2(0,3),34)
+	var center := panel(hud,Rect2(500,16,280,112 if touch_hud else 104),Color(0.025,0.045,0.075,0.90))
+	clock_label = text_at(center,"03:00",Vector2(0,3),30 if touch_hud else 34)
 	clock_label.size.x = 280
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var name_label := text_at(center,stage_name,Vector2(0,43),18)
+	var name_label := text_at(center,stage_name,Vector2(0,38 if touch_hud else 43),16 if touch_hud else 18)
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if uses_touch_ui():
+	if touch_hud:
 		mobile_controls = MobileControls.new()
-		hud.add_child(mobile_controls)
+		if is_instance_valid(ios_ui):
+			mobile_controls.preserve_ios_default_spacing = true
+			ui.add_child(mobile_controls)
+		else:
+			hud.add_child(mobile_controls)
 		update_mobile_layout()
 		mobile_controls.set_active(true)
-		mobile_pause = button_at(center,"PAUSE",Rect2(74,73,132,32),toggle_pause)
+		# Keep the enlarged touch target above the action editor's gameplay boundary.
+		mobile_pause = button_at(center,"",Rect2(46,59,188,48),toggle_pause)
+		mobile_pause.name = "MobilePause"
+		var online: bool = lan != null and lan.is_lan_match()
+		mobile_pause.tooltip_text = "Leave Wi-Fi match" if online else "Pause match"
+		mobile_pause.clip_contents = true
+		mobile_pause.add_theme_stylebox_override("normal",ui_style(Color("263c4c"),Color("85bac1")))
 		mobile_pause.focus_mode = Control.FOCUS_NONE
+		var pause_caption := text_at(mobile_pause,"LEAVE" if online else "PAUSE",Vector2.ZERO,20)
+		pause_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pause_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pause_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
 		text_at(hud,"P  Guide   /   ESC  Pause   /   F3  Collision overlay   /   F4  FPS",Vector2(20,682),16)
 		create_guide(center)
@@ -795,6 +1147,9 @@ func resolve_strike(attacker, heavy: bool) -> void:
 	if not is_instance_valid(target) or not target.active:
 		return
 	var move: Dictionary = attacker.profile["heavy" if heavy else "light"]
+	# This callback comes from the existing physics strike frame, not button press/windup.
+	if heavy:
+		present_fighter_dialogue("signature",attacker)
 	var dx: float = target.position.x-attacker.position.x
 	var dy: float = target.position.y-attacker.position.y
 	var kind := str(move["kind"])
@@ -973,6 +1328,14 @@ func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
 		fade.chain().tween_callback(label.queue_free)
 
 func _process(delta: float) -> void:
+	if is_instance_valid(ios_ui):
+		ios_inset_poll -= delta
+		if ios_inset_poll <= 0.0:
+			ios_inset_poll = 0.2
+			# The notch can move when landscape is flipped without a resize signal.
+			if ios_safe_rect != ios_safe_area(get_viewport().get_visible_rect().size):
+				update_mobile_layout()
+	update_menu_music()
 	if Input.is_action_just_pressed("graphics_fps"):
 		fps_visible = not fps_visible
 		fps_label.visible = fps_visible
@@ -1023,6 +1386,8 @@ func toggle_pause() -> void:
 	if ended:
 		return
 	paused = not paused
+	if paused and is_instance_valid(fighter_dialogue):
+		fighter_dialogue.clear_caption()
 	if is_instance_valid(mobile_controls):
 		mobile_controls.set_active(not paused)
 	if is_instance_valid(mobile_pause):
@@ -1077,6 +1442,8 @@ func finish_match(authority_winner: int = -2) -> void:
 		return
 	ended = true
 	running = false
+	if is_instance_valid(fighter_dialogue):
+		fighter_dialogue.clear_caption()
 	if is_instance_valid(mobile_controls):
 		mobile_controls.set_active(false)
 	if is_instance_valid(mobile_pause):
@@ -1118,6 +1485,8 @@ func finish_match(authority_winner: int = -2) -> void:
 	banner.hide()
 	banner.queue_free()
 	finish_banner = null
+	if winner >= 0:
+		present_fighter_dialogue("victory",fighters[winner])
 	if arcade and arcade.show_result(winner):
 		return
 	overlay = screen()

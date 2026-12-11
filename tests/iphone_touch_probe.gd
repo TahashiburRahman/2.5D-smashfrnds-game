@@ -7,6 +7,10 @@ class SimulatedPhone extends "res://scripts/main.gd":
 	func runtime_platform() -> String:
 		return "iOS"
 
+class SimulatedAndroid extends "res://scripts/main.gd":
+	func runtime_platform() -> String:
+		return "Android"
+
 var checks := 0
 var failures := 0
 
@@ -18,6 +22,15 @@ func check(condition: bool, label: String) -> void:
 	if not condition:
 		failures += 1
 		push_error(label)
+
+func tap_gui(button: Button) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = button.get_global_transform_with_canvas()*(button.size*0.5)
+	event.pressed = true
+	root.push_input(event,true)
+	event.pressed = false
+	root.push_input(event,true)
 
 func run() -> void:
 	check(MobilePlatform.uses_touch_ui("iOS"),"iPhone uses the shared action overlay")
@@ -59,6 +72,24 @@ func run() -> void:
 	game.toggle_pause()
 	check(not game.paused and controls.active,"Resuming iPhone play re-enables touch")
 	game.queue_free()
+	await process_frame
+
+	var android := SimulatedAndroid.new()
+	root.add_child(android)
+	await process_frame
+	android.start_match()
+	await process_frame
+	var pause := android.mobile_pause
+	check(pause.size.x >= 188 and pause.size.y >= 48,"Android pause target is enlarged")
+	var center: Vector2 = pause.get_global_transform_with_canvas()*(pause.size*0.5)
+	var touch_point: Vector2 = android.mobile_controls.get_global_transform_with_canvas().affine_inverse()*center
+	check(touch_point.y+pause.size.y*0.5 <= Controls.LAYOUT_TOP,"Pause target stays above movable action area")
+	check(android.mobile_controls.action_at(touch_point) == "","Gameplay buttons do not intercept Pause")
+	tap_gui(pause)
+	check(android.paused and not android.mobile_controls.active,"GUI click pauses match and clears Android touch inputs")
+	android.toggle_pause()
+	check(not android.paused and android.mobile_controls.active,"Android Resume restores touch inputs")
+	android.queue_free()
 	await process_frame
 	print("SMASHFRNDS_IPHONE_TOUCH_RESULT checks=%d failures=%d" % [checks,failures])
 	quit(0 if failures == 0 else 1)

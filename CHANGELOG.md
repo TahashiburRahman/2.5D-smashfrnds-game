@@ -1,5 +1,16 @@
 # Changelog
 
+## V4 submission candidate
+
+- Replaced the drop-down flow with a two-slot face-off: inward-facing animated fighters, a shared picker, stories, and compact pagination.
+- Added branded startup/loading, clearer compact touch targets, and a readable Leave control in the touch LAN interface.
+- Added 130 voiced selection, intro, signature, and victory cues with captions. The optional original Coinlight menu loop is off by default.
+- Checked the Windows, macOS and Android packages and reran gameplay and two-process LAN probes. This is not a public release, an iPhone build, or evidence of physical-device cross-play. See the [V4 checkpoint](docs/V4_CHECKPOINT.md).
+
+## V3 development preview (not released)
+
+- Added the optional Arcade Night local tournament bracket and prepared an unsigned iOS simulator build. The V3 simulator result does not apply to V4.
+
 ## V2 development candidate (not released)
 
 - Added dedicated Windows, macOS and Android Wi-Fi preview exports and host-authoritative local-network matches. Cross-device tests gate promotion.

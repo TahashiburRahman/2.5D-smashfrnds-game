@@ -22,6 +22,8 @@ var opacity_index := 1
 var mirrored := false
 var layout_view := BASE_VIEW
 var layout_safe_area := Rect2(Vector2.ZERO,BASE_VIEW)
+var preserve_ios_default_spacing := false
+var ios_default_offsets := [Vector2.ZERO,Vector2.ZERO]
 # Positions are normalized to the viewport, in right-handed orientation.
 var custom_positions: Dictionary = {}
 var editing := false
@@ -39,6 +41,8 @@ func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_h
 	opacity_index = clampi(opacity_choice,0,OPACITIES.size()-1)
 	mirrored = left_handed
 	custom_positions = sanitize_positions(positions)
+	if preserve_ios_default_spacing:
+		update_ios_default_offsets()
 	queue_redraw()
 
 static func sanitize_positions(value: Variant) -> Dictionary:
@@ -61,6 +65,30 @@ func default_center(button: Dictionary) -> Vector2:
 	center.y += maxf(0.0,extra.y-20.0)
 	return center
 
+func default_group(button: Dictionary) -> int:
+	return 0 if button["center"].x < BASE_VIEW.x * 0.5 else 1
+
+func update_ios_default_offsets() -> void:
+	# Move each hand's authored circle cluster together. Per-circle clamping
+	# alone collapses its spacing alongside an iPhone's asymmetric insets.
+	var origin := (BASE_VIEW-layout_view)*0.5
+	var lo := origin+layout_safe_area.position+Vector2.ONE*EDGE_PAD
+	lo.y = maxf(lo.y,LAYOUT_TOP)
+	var hi := origin+layout_safe_area.end-Vector2.ONE*EDGE_PAD
+	for group in range(2):
+		var extent_min := Vector2(INF,INF)
+		var extent_max := Vector2(-INF,-INF)
+		for button in BUTTONS:
+			if default_group(button) != group:
+				continue
+			var center := default_center(button)
+			var radius := Vector2.ONE*button_radius(button)
+			extent_min = extent_min.min(center-radius)
+			extent_max = extent_max.max(center+radius)
+		var offset_min := lo-extent_min
+		var offset_max := hi-extent_max
+		ios_default_offsets[group] = Vector2.ZERO.clamp(offset_min,offset_max.max(offset_min))
+
 func keep_inside(center: Vector2, radius: float) -> Vector2:
 	var origin := (BASE_VIEW-layout_view)*0.5
 	var inset := Vector2.ONE*(radius+EDGE_PAD)
@@ -77,6 +105,8 @@ func button_center(button: Dictionary) -> Vector2:
 		if mirrored:
 			normalized.x = 1.0-normalized.x
 		center = (BASE_VIEW-layout_view)*0.5+normalized*layout_view
+	elif preserve_ios_default_spacing:
+		center += ios_default_offsets[default_group(button)]
 	return keep_inside(center,button_radius(button))
 
 func move_button(action: String, point: Vector2) -> void:

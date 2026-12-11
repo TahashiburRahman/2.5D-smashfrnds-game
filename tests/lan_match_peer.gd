@@ -1,6 +1,10 @@
 extends SceneTree
 
 const Session = preload("res://scripts/network/lan_session.gd")
+class AndroidMenu extends "res://scripts/main.gd":
+	func runtime_platform() -> String:
+		return "Android"
+
 var game
 var adapter
 var checks := 0
@@ -27,11 +31,11 @@ func wait_until(checkpoint: Callable, seconds: float = 4.0) -> bool:
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var mode := args[0]
-	if mode not in ["host","client"] or args.size() != 3:
+	if mode not in ["host","client"] or args.size() not in [3,4]:
 		quit(2)
 		return
 	var port := int(args[1])
-	game = load("res://scenes/main.tscn").instantiate()
+	game = AndroidMenu.new() if "--touch-match" in args and mode == "client" else load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	adapter = game.lan
 	if not check(adapter != null, "main loads opt-in LAN adapter"):
@@ -87,6 +91,7 @@ func run_client(port: int) -> void:
 		return
 	if not check(await wait_until(func(): return adapter.active_epoch == 1 and game.fighters.size() == 2 and game.fighters[0].health() < 3.0), "guest renders actual host HP and position"):
 		return
+	check_touch_leave_caption()
 	check(not game.fighters[0].is_physics_processing() and not game.fighters[1].is_physics_processing(), "guest does not simulate fighter combat")
 	# Wait for host staging positions to settle, then tap using the actual shared binding.
 	await create_timer(0.20).timeout
@@ -102,16 +107,41 @@ func run_client(port: int) -> void:
 		return
 	check(game.fighters[0].health() == 100.0 and game.fighters[1].health() == 100.0, "guest rematch resets displayed HP")
 	check(game.fighters[0].fighter_name == "Volt" and game.fighters[1].fighter_name == "Blaze", "match config preserved")
-	game.toggle_pause()
+	check_touch_leave_caption()
+	if is_instance_valid(game.mobile_pause):
+		game.mobile_pause.pressed.emit()
+	else:
+		game.toggle_pause()
 	check(is_instance_valid(adapter.leave_prompt) and not game.paused, "leave dialog does not pause remote match")
+	var keep := find_button(adapter.leave_prompt,"KEEP PLAYING")
+	if check(keep!=null,"guest can dismiss the confirmation"):
+		keep.pressed.emit()
+		check(adapter.leave_prompt==null and game.running,"keep playing preserves the active match")
+		game.toggle_pause()
+	# Give the host poll a chance to observe the rematch before the guest exits.
+	await create_timer(0.25).timeout
 	var leave := find_button(adapter.leave_prompt,"LEAVE")
 	if check(leave != null, "guest can select Leave"):
 		leave.pressed.emit()
+
+func check_touch_leave_caption() -> void:
+	if not game.uses_touch_ui():
+		return
+	var button: Button = game.mobile_pause
+	if not check(is_instance_valid(button),"touch LAN has a leave control"):
+		return
+	var captions: Array[String] = []
+	for child in button.get_children():
+		if child is Label and child.visible:
+			captions.append(child.text)
+	check(button.text.is_empty() and captions==["LEAVE"], "touch LAN renders one LEAVE caption without overlapping PAUSE")
+	check(button.tooltip_text == "Leave Wi-Fi match","touch LAN tooltip describes the leave action")
 
 func press_rematch() -> void:
 	var button := find_button(game.overlay,"REMATCH")
 	if check(button != null, "result scene has rematch button"):
 		button.pressed.emit()
+		check(button.disabled and button.text=="WAITING FOR OTHER PLAYER","rematch confirms local consent while waiting")
 
 func find_button(node: Node, caption: String) -> Button:
 	if node is Button and node.text == caption:

@@ -178,8 +178,6 @@ func load_match() -> void:
 	var config: Vector3i = session.config
 	game.selection = [1,config.x,config.y,config.z]
 	game.start_match()
-	if is_instance_valid(game.mobile_pause):
-		game.mobile_pause.text = "LEAVE"
 	if session.transport.hosting:
 		game.fighters[1].external_input = read_remote_action
 	else:

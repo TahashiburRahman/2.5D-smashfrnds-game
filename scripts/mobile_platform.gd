@@ -14,3 +14,9 @@ static func safe_area_in_viewport(view_size: Vector2, display_pixels: Vector2i, 
 		return visible
 	var factor := view_size / Vector2(display_pixels)
 	return Rect2(Vector2(clipped.position)*factor,Vector2(clipped.size)*factor)
+
+## Uniform fit preserves proportions, and never enlarges authored controls.
+static func fit_ui_rect(design_size: Vector2, safe: Rect2) -> Rect2:
+	var factor := minf(1.0,minf(safe.size.x/design_size.x,safe.size.y/design_size.y))
+	var fitted := design_size * factor
+	return Rect2(safe.get_center()-fitted*0.5,fitted)
