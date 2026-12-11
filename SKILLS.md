@@ -10,7 +10,7 @@ Read [AGENTS.md](AGENTS.md) for the working contract, [the project skill](.agent
 | UI/UX and low-end graphics | main.gd, graphics_quality.gd | graphical UI and animation probes, local FPS feedback |
 | Fighter-select usability | [Readable interface](.agents/skills/smashfrnds-readable-interface/SKILL.md) | Real compact capture, target sizes, both roster pages and input probes |
 | Fighter voices and optional audio | [Voice casting](.agents/skills/smashfrnds-voice-casting/SKILL.md) | Exact line/clip match, playback, cooldown and no-preview fallback |
-| Mobile touch editor | [Mobile controls handoff](AGENTS.md#mobile-touch-controls) | Per-button size and opacity, save/reload/reset, left-handed fit and distinct hit areas |
+| Mobile touch editor | [Mobile touch QA](.agents/skills/smashfrnds-touch-qa/SKILL.md) | Per-button size and opacity, save/reload/reset, left-handed fit and distinct hit areas |
 | QA and balance | tests/, runtime_probe.gd | exact CI logs; 45 pairings, seeded diagnostics |
 | Arena art and collision | [Arena geometry](.agents/skills/smashfrnds-arena-geometry/SKILL.md) | Visible platform alignment, reach, both falls, clean respawns |
 | Device verification | [Device QA](.agents/skills/smashfrnds-device-qa/SKILL.md) | Exact build identity, launch vs match evidence, native vs emulator results |
