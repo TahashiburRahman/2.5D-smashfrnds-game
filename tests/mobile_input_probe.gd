@@ -112,6 +112,31 @@ func run() -> void:
 	check(controls.action_at(controls.button_center(left)) == "p1_left" and controls.button_center(left).x > 640.0, "Mirroring reflects the normalized position after resize")
 	controls.reset_layout()
 	check(controls.custom_positions.is_empty() and controls.button_center(left).distance_to(controls.default_center(left)) < 0.1, "Reset restores viewport defaults")
+	# One thumb can keep moving while the other alternates all five actions.
+	for handed in [false,true]:
+		controls.configure(Vector2(1280,720),2,1,handed)
+		var attacks := Controls.BUTTONS.slice(3)
+		var outer: Vector2 = controls.button_center(attacks[0])
+		var inner: Vector2 = controls.button_center(attacks[1])
+		var above: Vector2 = controls.button_center(attacks[2])
+		var edge := 1280.0 if not handed else 0.0
+		check(absf(outer.x-edge) < absf(inner.x-edge) and outer.y > above.y, "Primary attack is outermost, with jump above")
+		for i in range(attacks.size()):
+			for j in range(i+1,attacks.size()):
+				var a: Dictionary = attacks[i]
+				var b: Dictionary = attacks[j]
+				check(controls.button_center(a).distance_to(controls.button_center(b)) >= controls.button_radius(a)+controls.button_radius(b), "Action targets remain distinct at XXL")
+		var move_center := controls.button_center(left)
+		touch(controls,10,move_center,true)
+		for action_button in attacks:
+			var action: String = action_button["action"]
+			var point := controls.button_center(action_button)
+			touch(controls,11,point,true)
+			check(Input.is_action_pressed("p1_left") and Input.is_action_pressed(action), "Attack thumb does not cancel movement thumb")
+			touch(controls,11,point,false)
+			check(Input.is_action_pressed("p1_left") and not Input.is_action_pressed(action), "Action release does not release movement")
+		touch(controls,10,move_center,false)
+		check(not Input.is_action_pressed("p1_left"), "Movement release clears movement")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	controls.free()
 	print("SMASHFRNDS_MOBILE_INPUT_RESULT checks=%d failures=%d" % [checks,failures])
