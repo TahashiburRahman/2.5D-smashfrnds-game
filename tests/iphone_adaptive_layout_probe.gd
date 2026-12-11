@@ -178,9 +178,9 @@ func run() -> void:
 		if android.running:
 			verify(fits(safe,android.mobile_pause),"Android Pause fits %s" % physical)
 			var stage_art := android.stage_root.get_child(0) as Sprite2D
-			verify(fill.get_shader_parameter("is_menu") == false and stage_art.visible and
-				(stage_art.texture.get_size()*stage_art.scale).is_equal_approx(android.VIEW),
-				"Android match keeps the collision-aligned arena sprite visible above the edge shader %s" % physical)
+			verify(not android.mobile_backdrop.visible and android.arena_wings.visible and stage_art != null
+				and stage_art.visible and (stage_art.texture.get_size()*stage_art.scale).is_equal_approx(android.VIEW),
+				"Android keeps native arena and its separate shader-free margin visible %s" % physical)
 			android.toggle_pause()
 			verify(fits(safe,android.overlay),"Android pause menu fits %s" % physical)
 		android.queue_free()

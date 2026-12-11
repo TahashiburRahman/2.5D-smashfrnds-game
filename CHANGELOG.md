@@ -4,6 +4,7 @@
 
 - Restored the illustrated loading banner with Titan’s animation in a separate strip. Start opens Mode & Arena with direct mode choices and swipeable arena art.
 - Replaced paginated fighter browsing with one wrapping eleven-card Hero Select carousel, keeping separate P1 and P2 choices.
+- Added arena-specific side scenery without stretching the playfield or changing collisions. Added original menu sounds that respect Master and SFX volume.
 - Show K.O., Double K.O. or Time Up before the winner or Draw, then reveal the lower results bar and its Rematch and Main Menu controls.
 - These source changes are not included in the published v4.0.4 downloads.
 

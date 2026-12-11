@@ -56,6 +56,9 @@ var hud: Control
 var mobile_controls: MobileControls
 var mobile_pause: Button
 var mobile_backdrop: TextureRect
+const ArenaWings = preload("res://scripts/arena_wings.gd")
+var arena_wings: ArenaWings
+var arena_feather: ArenaWings
 const Marquee = preload("res://scripts/arena_marquee.gd")
 const ArenaSwipe = preload("res://scripts/arena_swipe.gd")
 const SetupBackdrop = preload("res://shaders/arena_marquee_backdrop.gdshader")
@@ -184,6 +187,10 @@ func _ready() -> void:
 		mobile_backdrop.material = fill
 		backdrop_layer.add_child(mobile_backdrop)
 		mobile_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		arena_wings = ArenaWings.new()
+		arena_wings.name = &"NativeArenaWings"
+		arena_wings.hide()
+		backdrop_layer.add_child(arena_wings)
 		load_mobile_settings()
 		get_viewport().size_changed.connect(update_mobile_layout)
 		update_mobile_layout()
@@ -283,6 +290,10 @@ func update_mobile_layout() -> void:
 	ui.offset = offset
 	if is_instance_valid(mobile_backdrop):
 		(mobile_backdrop.material as ShaderMaterial).set_shader_parameter("art_fraction",VIEW/visible_size.max(VIEW))
+	if is_instance_valid(arena_wings):
+		arena_wings.fit(visible_size)
+	if is_instance_valid(arena_feather):
+		arena_feather.fit(visible_size)
 	var safe_area := Rect2(Vector2.ZERO,visible_size)
 	if is_instance_valid(mobile_ui):
 		safe_area = mobile_safe_area(visible_size)
@@ -668,6 +679,10 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	return node
 
 func clear_match() -> void:
+	if is_instance_valid(arena_wings):
+		arena_wings.hide()
+	if is_instance_valid(mobile_backdrop):
+		mobile_backdrop.show()
 	close_audio_settings()
 	battle_audio.stop_round()
 	stop_menu_music()
@@ -1441,16 +1456,24 @@ func start_match() -> void:
 	add_child(stage_root)
 	var background := Sprite2D.new()
 	background.texture = load(Catalog.map_texture_path(stage))
-	if is_instance_valid(mobile_backdrop):
-		mobile_backdrop.texture = background.texture
-		(mobile_backdrop.material as ShaderMaterial).set_shader_parameter("is_menu",false)
-		# The shader is decorative behind the native arena sprite. The collision-aligned
-		# artwork must still render even when a phone cannot draw the edge shader.
+	if is_instance_valid(arena_wings):
+		# Match wings use native canvas drawing. The arena itself remains the only
+		# Sprite2D in the collision-aligned central rectangle on every platform.
+		mobile_backdrop.hide()
+		arena_wings.show_arena(str(stage["id"]))
 	background.centered = false
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	background.scale = VIEW/background.texture.get_size()
 	background.z_index = -10
 	stage_root.add_child(background)
+	if is_instance_valid(arena_wings):
+		# Alpha feathers cover only the outer non-playable art margin, below HUD and fighters.
+		arena_feather = ArenaWings.new()
+		arena_feather.feather_only = true
+		arena_feather.z_index = background.z_index+1
+		stage_root.add_child(arena_feather)
+		arena_feather.fit(arena_wings.view_size)
+		arena_feather.show_arena(str(stage["id"]))
 	debug_lines = Node2D.new()
 	debug_lines.z_index = 10
 	stage_root.add_child(debug_lines)

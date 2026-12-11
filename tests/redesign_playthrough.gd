@@ -95,12 +95,13 @@ func run() -> void:
 	verify(await wait_until(func(): return is_instance_valid(start) and start.visible,5.0),"Start appears after loading")
 	verify(launch.find_child("LaunchLoadingLane",true,false)==null,"Titan's loading strip is gone before Start")
 	await shot("02-start")
+	var launch_id := launch.get_instance_id()
 	if not tap(start):
 		quit(1)
 		return
-	verify(await wait_until(func(): return is_instance_valid(current_scene) and current_scene!=launch,4.0),"real Start tap transitions")
+	verify(await wait_until(func(): return is_instance_valid(current_scene) and current_scene.get_instance_id()!=launch_id,4.0),"real Start tap transitions")
 	var game = current_scene
-	if not is_instance_valid(game) or game==launch:
+	if not is_instance_valid(game) or game.get_instance_id()==launch_id:
 		quit(1)
 		return
 	await process_frame

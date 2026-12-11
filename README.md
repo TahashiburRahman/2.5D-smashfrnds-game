@@ -35,6 +35,7 @@ This is the current Android build with the two-thumb layout, per-button settings
 
 The following changes are in source, not in the [published v4.0.4 builds](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.4).
 
+- **Loading and widescreen:** Illustrated launch art, a Titan strip that disappears before Start, and stage-specific side art that leaves the original arena and platform collisions untouched.
 - **Mode & Arena:** Visible mode buttons and an arena preview you can swipe, drag or browse with arrows. **Ready** opens Hero Select.
 - **Hero Select:** One wrapping carousel instead of pages. Swipe, drag, tap cards or use arrows to browse all 11 fighters. P1 and P2 keep separate picks.
 - **Round finish:** K.O., Double K.O. or Time Up appears in the arena before the winner or Draw. A lower results bar then offers Rematch and Main Menu.
