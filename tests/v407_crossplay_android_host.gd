@@ -37,12 +37,22 @@ func run() -> void:
 		fail("Second fighter is not driven by the LAN peer")
 		return
 	for step in range(1,7):
-		var start: float = guest.position.x
-		var direction := 1.0 if step%2==1 else -1.0
-		if not await wait_until(func(): return direction*(guest.position.x-start) >= 10.0, 18.0):
-			fail("Remote input step %d did not move the authoritative fighter" % step)
+		var expected := "right" if step%2==1 else "left"
+		var direction := 1.0 if expected == "right" else -1.0
+		if not await wait_until(func(): return not adapter.read_remote_action("left",true) \
+			and not adapter.read_remote_action("right",true) and absf(guest.velocity.x) < 1.0, 8.0):
+			fail("Neutral before step %d not observed (position %.2f velocity %.2f)" % [step,guest.position.x,guest.velocity.x])
 			return
-		print("CROSSPLAY_INPUT_APPLIED step=%d" % step)
+		var start: float = guest.position.x
+		print("CROSSPLAY_INPUT_READY step=%d direction=%s x=%.2f" % [step,expected,start])
+		if not await wait_until(func(): return adapter.read_remote_action(expected,true), 18.0):
+			fail("Android input packet for step %d (%s) did not reach the host" % [step,expected])
+			return
+		print("CROSSPLAY_INPUT_PACKET step=%d direction=%s" % [step,expected])
+		if not await wait_until(func(): return direction*(guest.position.x-start) >= 10.0, 5.0):
+			fail("Confirmed packet for step %d did not move the authoritative fighter (x %.2f → %.2f)" % [step,start,guest.position.x])
+			return
+		print("CROSSPLAY_INPUT_APPLIED step=%d direction=%s x=%.2f" % [step,expected,guest.position.x])
 	await create_timer(10.0).timeout
 	quit(0)
 
