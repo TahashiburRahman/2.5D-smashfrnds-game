@@ -1,4 +1,4 @@
-name: 4.0.7 cross-play: Linux host and public Android APK
+name: "4.0.7 cross-play: Linux host and public Android APK"
 on:
   push:
     branches: [qa/v407-crossplay-emulator]
