@@ -12,12 +12,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SOURCE_SHA: b602992cd3b14df7d73ee92c2e115a879ee1d9fb
-      SOURCE_TREE: 90da5ae64dbd33252482f2d52ee799f1dc6977ef
+      SOURCE_SHA: cc5192fa434b2d35a8e74fa7e0ff13a3468ad419
+      SOURCE_TREE: 9b50d0eb1e97af05fd3b08b2f145ffe91a7f31a9
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b602992cd3b14df7d73ee92c2e115a879ee1d9fb
+          ref: cc5192fa434b2d35a8e74fa7e0ff13a3468ad419
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -326,7 +326,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SmashFrnds-V4-Touch-Redesign-Android-14-evidence
+          name: SmashFrnds-V4-Interlaced-Touch-Android-14-evidence
           path: emulator-evidence/
           if-no-files-found: ignore
           retention-days: 3
