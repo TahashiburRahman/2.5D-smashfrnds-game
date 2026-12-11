@@ -1,0 +1,114 @@
+name: V4 Taal iPhone Simulator
+on:
+  push:
+    branches:
+      - qa/v4-taal-ios-simulator
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v4-taal-ios-simulator
+  cancel-in-progress: true
+
+jobs:
+  simulate:
+    if: github.ref == 'refs/heads/qa/v4-taal-ios-simulator'
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      GAME_SHA: 16ff63688bfa18a68b37d044f0945383c22ca135
+      GAME_TREE: fbc94dab94e7dc7427a75883756d9cbe80545d3b
+      GODOT_BASE: https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+      TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
+    steps:
+      - name: Checkout QA workflow and exact game source history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify source tree and Apple Silicon iPhone Simulator SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GAME_SHA" HEAD
+          [[ "$(git rev-parse "$GAME_SHA^{tree}")" == "$GAME_TREE" ]]
+          git worktree add --detach "$RUNNER_TEMP/v4-taal-source" "$GAME_SHA"
+          [[ "$(git -C "$RUNNER_TEMP/v4-taal-source" rev-parse HEAD)" == "$GAME_SHA" ]]
+          [[ "$(uname -m)" == arm64 ]]
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-path
+          xcrun simctl list runtimes available
+
+      - name: Install verified official Godot 4.3 and iOS templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/v4-godot"
+          templates="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$tools" "$templates"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_macos.universal.zip" -o "$tools/editor.zip"
+          curl --fail --location --retry 2 --max-time 240 \
+            "$GODOT_BASE/Godot_v4.3-stable_export_templates.tpz" -o "$tools/templates.tpz"
+          printf '%s  %s\n' "$TEMPLATE_SHA256" "$tools/templates.tpz" | shasum -a 256 -c -
+          ditto -x -k "$tools/editor.zip" "$tools/editor"
+          unzip -q -o -j "$tools/templates.tpz" templates/ios.zip -d "$templates"
+          godot="$tools/editor/Godot.app/Contents/MacOS/Godot"
+          version="$("$godot" --version)"
+          [[ "$version" == 4.3.stable.official.77dcf97d8 ]]
+          printf 'GODOT=%s\n' "$godot" >>"$GITHUB_ENV"
+
+      - name: Launch on iPhone Simulator and capture real game UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/v4-taal-simulator"
+          evidence="$RUNNER_TEMP/v4-taal-evidence"
+          mkdir -p "$TMPDIR" "$evidence"
+          test_rc=0
+          bash "$RUNNER_TEMP/v4-taal-source/tools/verify-ios-simulator.sh" \
+            2>&1 | tee "$evidence/launch-gate.log" || test_rc=$?
+          shopt -s nullglob
+          runs=("$TMPDIR"/smashfrnds-ios-v4.*)
+          [[ "${#runs[@]}" == 1 ]]
+          run="${runs[0]}"
+          for leaf in source-sha.txt IOS-PACKAGING-CONFIGURATION.diff import.log export.log \
+            xcode-project.log xcode-build.log macho-platform.log boot.log launch.log \
+            game.stdout.log game.stderr.log lan-description.txt RESULT.txt v4-iphone-simulator.png; do
+            if [[ -f "$run/$leaf" ]]; then cp "$run/$leaf" "$evidence/$leaf"; fi
+          done
+          if [[ "$test_rc" != 0 ]]; then
+            for leaf in import.log export.log xcode-build.log boot.log game.stderr.log; do
+              if [[ -f "$run/$leaf" ]]; then tail -n 50 "$run/$leaf"; fi
+            done
+            exit "$test_rc"
+          fi
+          [[ "$(cat "$run/source-sha.txt")" == "$GAME_SHA" ]]
+          grep -q 'install=pass launch=pass process_alive=pass capture=pass' "$run/RESULT.txt"
+          test -s "$run/v4-iphone-simulator.png"
+          sips -g pixelWidth -g pixelHeight "$run/v4-iphone-simulator.png" | tee "$evidence/screenshot-size.log"
+          printf 'source_tree=%s\nworkflow_commit=%s\niphone_hardware=no\n' "$GAME_TREE" "$GITHUB_SHA" >>"$evidence/RESULT.txt"
+
+      - name: Probe Taal Lab entry separately on the Mac host (not on the simulator)
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          runs=("$RUNNER_TEMP"/v4-taal-simulator/smashfrnds-ios-v4.*)
+          [[ "${#runs[@]}" == 1 ]]
+          "$GODOT" --headless --audio-driver Dummy --path "${runs[0]}/source" --fixed-fps 60 \
+            --script tests/taal_lab/packaged_entry_probe.gd -- --smashfrnds-lan-preview \
+            2>&1 | tee "$RUNNER_TEMP/v4-taal-evidence/macos-host-taal-entry.log"
+          grep -q 'TAAL_PACKAGED_ENTRY_RESULT.*failures=0' "$RUNNER_TEMP/v4-taal-evidence/macos-host-taal-entry.log"
+
+      - name: Upload screenshot and validation evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SmashFrnds-V4-Taal-iPhone-Simulator-Evidence
+          path: ${{ runner.temp }}/v4-taal-evidence/
+          if-no-files-found: warn
+          retention-days: 3
