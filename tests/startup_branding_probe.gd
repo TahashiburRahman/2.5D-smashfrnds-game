@@ -25,6 +25,11 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	check(is_instance_valid(game.menu) and not game.running, "entry scene opens fighter menu")
+	var fight := game.menu.find_child("FightAction",true,false) as Button
+	var options := game.menu.find_child("MatchOptionsToggle",true,false) as Button
+	var details := game.menu.find_child("MatchOptionsDetails",true,false) as Control
+	fight.grab_focus()
+	check(root.gui_get_focus_owner() == fight, "Fight owns keyboard focus before loading")
 	game.show_loading()
 	await process_frame
 	var loading: Control = game.loading_screen
@@ -33,9 +38,26 @@ func run() -> void:
 	check(loading.get_child(0).anchor_right == 1.0 and loading.get_child(0).anchor_bottom == 1.0, "backdrop covers expanded mobile viewport")
 	check(art != null and art.size.is_equal_approx(Vector2(1280, 720)) and art.anchor_left == 0.5, "authored composition stays centered at original aspect")
 	check(game.loading_portraits == 10 and art.get_child(0).texture.resource_path == "res://assets/ui/loading_roster.webp", "match loading still uses approved ten-fighter art")
+	check(not game.menu.is_visible_in_tree(), "loading hides otherwise live menu controls")
+	for state in [true,false]:
+		var tab := InputEventAction.new()
+		tab.action = &"ui_focus_next"
+		tab.pressed = state
+		root.push_input(tab,true)
+		await process_frame
+	check(root.gui_get_focus_owner() == null, "Tab cannot focus a covered menu button")
+	for state in [true,false]:
+		var mouse := InputEventMouseButton.new()
+		mouse.position = options.get_global_transform_with_canvas()*(options.size*0.5)
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.pressed = state
+		root.push_input(mouse,true)
+		await process_frame
+	check(not details.visible, "clicking through the loading screen cannot open match options")
 	game.show_menu()
 	await process_frame
 	check(game.loading_screen == null and is_instance_valid(game.menu), "leaving cancels old loading overlay")
+	check(root.gui_get_focus_owner() == game.menu.find_child("EditPlayerOne",true,false), "returning to the menu restores initial keyboard focus")
 	game.start_selected()
 	for i in range(70):
 		if game.running:

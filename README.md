@@ -6,13 +6,26 @@
 
 An original 2.5D platform fighter built in Godot. Pick one of ten fighters, choose one of three arenas, and fight a friend locally or take on the CPU.
 
-[Play V4 from source](#play-v4-from-source) · [Controls](#controls) · [Platform status](#v4-platform-status) · [Changelog](CHANGELOG.md)
+[Downloads](#download-v4-preview) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [Platform status](#v4-platform-status) · [Changelog](CHANGELOG.md)
 
 ## What's new in V4
 
 - **Fighter select:** Animated face-offs, character stories, and 130 optional voiced cues with captions.
 - **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
 - **Touch layouts:** A larger Fight button on compact screens and iPhone safe-area handling for the picker, HUD, pause menu, and touch controls.
+
+## Download V4 Preview
+
+[Download the all-platform ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-All-Platforms.zip) (four builds in one file) or choose a platform below.
+
+| Platform | Download | Before you install |
+| --- | --- | --- |
+| Windows | [Standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-Windows.exe) | Unsigned Windows application. |
+| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. |
+| Android | [APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-Android.apk) | Debug-signed; ARM64 and x86_64. |
+| iPhone | [Unsigned arm64 IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned through Apple. |
+
+[Release notes](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.0-preview.1) · [Checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SHA256SUMS.txt) · [License notices](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-Licenses.zip)
 
 ## Play V4 from source
 
@@ -38,7 +51,7 @@ Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show colli
 
 ## V4 platform status
 
-V4 source is on `main`. There is no public V4 download in GitHub Releases. The table shows what was verified on V4 CI builds, not on physical devices.
+The CI results below are for the V4 preview builds, not a physical-device test. The source on `main` can include newer fixes than the downloadable preview.
 
 | Platform | V4 format | Verification |
 | --- | --- | --- |
