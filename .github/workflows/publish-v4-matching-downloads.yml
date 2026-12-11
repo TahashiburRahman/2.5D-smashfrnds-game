@@ -1,0 +1,124 @@
+name: Publish verified four-platform SmashFrnds downloads
+on:
+  push:
+    branches: [release/v4-android-touch-public]
+    paths: [.github/workflows/publish-v4-matching-downloads.yml]
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  assemble:
+    if: github.repository == 'TahashiburRahman/2.5D-smashfrnds-game'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - name: Wait for native desktop and device-build receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for run in 48727051133 48724713908 48727793022; do
+            for i in $(seq 1 95); do
+              state="$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '.status + ":" + .conclusion')"
+              if [ "$state" = completed:success ]; then break; fi
+              if [[ "$state" == completed:* ]]; then echo "Run $run: $state"; exit 1; fi
+              sleep 8
+            done
+            [[ "$state" == completed:success ]]
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-public-android-files
+          run-id: 48727051133
+          github-token: ${{ github.token }}
+          path: input/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-Windows-x64
+          run-id: 48727793022
+          github-token: ${{ github.token }}
+          path: input/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-macOS-Universal
+          run-id: 48727793022
+          github-token: ${{ github.token }}
+          path: input/mac
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-499739d-unsigned-iPhoneOS-compile
+          run-id: 48724713908
+          github-token: ${{ github.token }}
+          path: input/iphone
+      - name: Verify exact builds and assemble matching downloads
+        env:
+          SOURCE_SHA: 499739d5e315d8ba53531b9bf680749f9a5357a3
+          SOURCE_TREE: a2b24b727205bdc375bbe8557ac51741ce87d33b
+        run: |
+          set -euo pipefail
+          (cd input/android && sha256sum -c SHA256SUMS.txt)
+          printf '%s  %s\n' 'd6af2d996c9cc5f13940e24a8d8de9bef38e8b7886d425c6764752000a90b6f4' input/android/SmashFrnds-V4-Android-Touch.apk | sha256sum -c -
+          (cd input/mac && sha256sum -c SHA256SUMS.txt)
+          unzip -p input/mac/SmashFrnds-V4-macOS.zip TEST-README.txt | grep -F "$SOURCE_SHA"
+          unzip -p input/mac/SmashFrnds-V4-macOS.zip TEST-README.txt | grep -F "$SOURCE_TREE"
+          grep -F "$SOURCE_SHA" input/windows/TEST-README.txt
+          grep -F "$SOURCE_TREE" input/windows/TEST-README.txt
+          printf '%s  %s\n' "$(tr -d '\r\n' <input/windows/EXE-SHA256.txt)" input/windows/SmashFrnds-V4.exe | sha256sum -c -
+          (cd input/iphone && sha256sum -c SHA256SUMS.txt)
+          [[ "$(tr -d '\r\n' <input/iphone/source-sha.txt)" == "$SOURCE_SHA" ]]
+          grep -Fx 'unsigned=yes' input/iphone/RESULT.txt
+          grep -E 'platform IOS[[:space:]]*$' input/iphone/macho-platform.log
+          mkdir output
+          cp input/windows/SmashFrnds-V4.exe output/
+          cp input/mac/SmashFrnds-V4-macOS.zip output/
+          cp input/android/SmashFrnds-V4-Android-Touch.apk output/
+          cp input/android/SmashFrnds-V4-Android-Notices.zip output/SmashFrnds-V4-License-Notices.zip
+          cp input/iphone/SmashFrnds-V4-499739d-UNSIGNED-DO-NOT-INSTALL.ipa output/SmashFrnds-V4-iPhone-UNSIGNED.ipa
+          (
+            cd output
+            sha256sum SmashFrnds-V4.exe SmashFrnds-V4-macOS.zip SmashFrnds-V4-Android-Touch.apk SmashFrnds-V4-iPhone-UNSIGNED.ipa SmashFrnds-V4-License-Notices.zip > SHA256SUMS.txt
+            printf '%s\n' "$SOURCE_SHA" > SOURCE_SHA.txt
+            printf '%s\n' 'SmashFrnds V4. The iPhone IPA is unsigned and cannot be installed as shipped. The Mac app ZIP is ad-hoc signed, not notarized. Android is debug-signed.' > START-HERE.txt
+            zip -q -0 SmashFrnds-V4-Four-Platform.zip SmashFrnds-V4.exe SmashFrnds-V4-macOS.zip SmashFrnds-V4-Android-Touch.apk SmashFrnds-V4-iPhone-UNSIGNED.ipa SmashFrnds-V4-License-Notices.zip SHA256SUMS.txt SOURCE_SHA.txt START-HERE.txt
+            unzip -tq SmashFrnds-V4-Four-Platform.zip
+          )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-matching-platform-files
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: assemble
+    if: github.repository == 'TahashiburRahman/2.5D-smashfrnds-game' && github.ref == 'refs/heads/release/v4-android-touch-public'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-matching-platform-files
+          path: output
+      - name: Publish verified matching builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: 499739d5e315d8ba53531b9bf680749f9a5357a3
+          TAG: v4.0.0-builds.1
+        run: |
+          set -euo pipefail
+          cd output
+          sha256sum -c SHA256SUMS.txt
+          sha256sum SmashFrnds-V4-Four-Platform.zip >> SHA256SUMS.txt
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Four builds from the same V4 source. The new four-by-four control layout and individual touch settings are included on mobile. Taal and the two new arenas are in Taal Lab · Offline.
+
+          - **Windows:** standalone x64 EXE, unsigned; tested on a Windows runner.
+          - **macOS:** universal app inside a ZIP, ad-hoc signed and not notarized; tested on Intel and Apple Silicon runners.
+          - **Android:** APK copied unchanged from the latest Android touch release, tested through menu launch. The same source also ran an offline match in a separate emulator run. Debug-signed; a fresh install may be needed if replacing an older build with a different signature.
+          - **iPhone:** unsigned iPhoneOS arm64 IPA for review or signing; **not installable** as shipped. No physical device installation or TestFlight link verified.
+
+          Public releases from earlier tags are unchanged. Source and checksums are included.
+          NOTES
+          gh release create "$TAG" SmashFrnds-V4.exe SmashFrnds-V4-macOS.zip SmashFrnds-V4-Android-Touch.apk SmashFrnds-V4-iPhone-UNSIGNED.ipa SmashFrnds-V4-Four-Platform.zip SmashFrnds-V4-License-Notices.zip SHA256SUMS.txt SOURCE_SHA.txt --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease --latest=false --title "SmashFrnds V4 — matching platform builds" --notes-file "$RUNNER_TEMP/notes.md"
