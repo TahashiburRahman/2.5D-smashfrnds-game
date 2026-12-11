@@ -106,10 +106,31 @@ jobs:
           }
           trap cleanup EXIT
           printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
-          timeout 90 adb install "$RUNNER_TEMP/SmashFrnds-V4.apk" | tee emulator-evidence/install.log
+          timeout 90 adb install --no-incremental "$RUNNER_TEMP/SmashFrnds-V4.apk" | tee emulator-evidence/install.log
           grep -Fx Success emulator-evidence/install.log
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
+          # WindowManager rotated the prior disposable emulator during Godot's
+          # first activity, recreating the fragment before its native startup finished.
+          # Settle the emulator's own display before the first application process.
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          adb shell wm user-rotation lock 1
+          adb shell wm fixed-to-user-rotation enabled
+          ready=0
+          for ((attempt=0; attempt<20; attempt++)); do
+            adb exec-out screencap -p > "$RUNNER_TEMP/prelaunch-display.png"
+            dims="$(python3 -c 'from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)' "$RUNNER_TEMP/prelaunch-display.png")"
+            if [[ "$dims" == "1920 1080" ]]; then
+              ready=$((ready+1))
+              if ((ready >= 2)); then break; fi
+            else
+              ready=0
+            fi
+            sleep 2
+          done
+          ((ready >= 2))
+          printf 'window before app start: %s\n' "$dims" | tee emulator-evidence/prelaunch-orientation.txt
+          adb shell am force-stop "$pkg"
           adb logcat -c
           timeout 60 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee emulator-evidence/launch.log
           grep -Fx 'Status: ok' <(tr -d '\r' < emulator-evidence/launch.log)
