@@ -39,6 +39,8 @@ Reach **0 HP** and you’re knocked out. Falling out of the arena costs **25 HP*
 
 In the latest source build, select **Taal Lab · Offline** on the fighter-select screen. Play Taal or use him as an opponent. His Downbeat heavy rewards timing on the rhythm; the lab is an experimental balance preview, not part of the online roster.
 
+Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the offline lab’s arena selector. The original three arenas remain available; the two new arenas are not offered in LAN.
+
 Choose **Back · Standard Roster** to return to the regular ten-fighter menu and LAN preview. The public V4 Preview downloads above are pinned to an earlier build and do not include Taal.
 
 ## Controls

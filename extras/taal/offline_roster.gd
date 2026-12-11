@@ -37,6 +37,9 @@ func mobile_settings_path() -> String:
 func enable_optional_modes() -> bool:
 	return false
 
+func requests_arena_lab() -> bool:
+	return true
+
 func make_fighter(data: Dictionary) -> Fighter:
 	return Taal.new() if data["id"]=="taal" else super.make_fighter(data)
 
