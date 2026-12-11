@@ -79,7 +79,7 @@ Published 2026-12-10 09:39 UTC. Stable tag v1.5.0 at 560036a6d48c3e8d60f57877c28
 
 ## Development and validation
 
-Open `project.godot` with Godot 4.3 or later (Compatibility renderer). The custom Blaze and Meilin logo is configured for the project window and both desktop export presets. When exporting Windows with Godot 4.3, configure the [rcedit](https://github.com/electron/rcedit/releases) executable under Editor Settings → Export → Windows before building; the older Windows CI recipes may need this setup as well. Run `python tests/check_assets.py` and `python tests/check_release_ready.py`. Run the Godot headless smoke probe and graphical tests before changing gameplay or artwork. See the [V4 checkpoint](docs/V4_CHECKPOINT.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
+Open `project.godot` with Godot 4.3 or later (Compatibility renderer). The custom Blaze and Meilin logo is configured for the project window and both desktop export presets. When exporting Windows with Godot 4.3, configure the [rcedit](https://github.com/electron/rcedit/releases) executable under Editor Settings → Export → Windows before building; the older Windows CI recipes may need this setup as well. For V4, run `python tests/check_assets.py`, the Godot headless smoke probe, and the relevant graphical tests. `tests/check_release_ready.py` is the historical v1.5.0 gate and is not a V4 check. See [V4 artifact validation](docs/V4_ARTIFACT_CI.md) and [iPhone validation](docs/IOS_V4_VALIDATION.md). See the [V4 checkpoint](docs/V4_CHECKPOINT.md), [release gates](docs/FINAL_RELEASE.md), [combat design](docs/COMBAT_SYSTEM.md) and [project skill](.agents/skills/smashfrnds/SKILL.md), [AGENTS.md](AGENTS.md) and [SKILLS.md](SKILLS.md).
 
 V4 development is tracked in [the V4 checkpoint](docs/V4_CHECKPOINT.md). A new public build must use a new version and tag, not overwrite the published v1.5.0 executable. The release tag pins the exact tested code even after later documentation updates.
 
@@ -87,6 +87,8 @@ Graphical CI uses software rendering. It cannot certify pixel-perfect artwork or
 
 ## Licensing and code signing policy
 
-Owner-authored code and original artwork created by the owner with Google Gemini are licensed under [GPL-3.0-only](LICENSE), to the extent the owner holds the relevant rights. Godot and other third-party materials retain their applicable licenses. See [licensing scope](LICENSING.md) and [asset rights audit](docs/ASSET_LICENSE_AUDIT.md) for details and remaining independent rights checks. [Code signing policy (proposed)](docs/CODE_SIGNING_POLICY.md) and [SignPath setup](docs/SIGNPATH_SETUP.md). v1.5.0 remains unsigned; no SignPath approval yet.
-
-See [SignPath application brief](docs/SIGNPATH_APPLICATION.md) for the proposed future signed Windows distribution. The currently published standalone EXE remains unsigned.
+| Item | What it covers |
+| --- | --- |
+| [Project license](LICENSE) | GPL-3.0-only for the owner’s code and qualifying original artwork. The [licensing scope](LICENSING.md) and [art notice](assets/LICENSE.md) explain what the same GPL terms cover; they do not add a second project license. |
+| [Godot and third-party notices](licenses/) | The engine and its dependencies retain their own terms. See the [asset rights audit](docs/ASSET_LICENSE_AUDIT.md) and [voice credits](docs/FIGHTER_VOICE_CREDITS.json). |
+| [Code signing](docs/CODE_SIGNING_POLICY.md) | Signing is separate from the license. Distribution-signed iPhone builds are not part of this draft. |
