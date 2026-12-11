@@ -1,0 +1,406 @@
+name: Audit public 4.0.7 APK on Ubuntu
+on:
+  push:
+    branches: [qa/v407-apk-emulator-audit]
+    paths: ['.github/workflows/v407-apk-emulator-audit.yml']
+permissions:
+  contents: read
+jobs:
+  public-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        repetition: [1, 2]
+    steps:
+      - name: Download and verify the actual public release APK
+        run: |
+          set -euo pipefail
+          mkdir -p emulator-evidence
+          curl -fLsS --retry 3 --max-time 120 'https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.7/SmashFrnds-V4-Android-Touch.apk' -o "$RUNNER_TEMP/SmashFrnds-V4.apk"
+          printf '%s  %s\n' 'd54cba6cb0c0133d05a83d9575c2aa27defc4a5077148f90e2462df6c5d0f123' "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          printf '%s\n' 'd54cba6cb0c0133d05a83d9575c2aa27defc4a5077148f90e2462df6c5d0f123' > emulator-evidence/APK_SHA256.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PNG verification dependency
+        run: python3 -m pip install 'Pillow==11.3.0'
+      - name: Install OCR for the redesigned controls
+        run: |
+          if ! command -v tesseract >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends tesseract-ocr
+          fi
+          tesseract --list-langs | grep -Fx eng
+      - name: Prepare same-run APK smoke probe
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          cat > "$RUNNER_TEMP/v4-smoke.sh" <<'BASH'
+          set -euo pipefail
+          pkg=io.github.tahashiburrahman.smashfrnds.v4submission
+          cleanup() {
+            adb logcat -d > emulator-evidence/final.log || true
+            adb exec-out screencap -p > emulator-evidence/final.png || true
+          }
+          trap cleanup EXIT
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          timeout 90 adb install --no-incremental "$RUNNER_TEMP/SmashFrnds-V4.apk" | tee emulator-evidence/install.log
+          grep -Fx Success emulator-evidence/install.log
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          # WindowManager rotated the prior disposable emulator during Godot's
+          # first activity, recreating the fragment before its native startup finished.
+          # Settle the emulator's own display before the first application process.
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          # 20:9 wide phone in landscape; do not change density between launch and match.
+          adb shell wm size 1080x2400
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell wm user-rotation lock 1
+          adb shell wm fixed-to-user-rotation enabled
+          ready=0
+          for ((attempt=0; attempt<20; attempt++)); do
+            adb exec-out screencap -p > "$RUNNER_TEMP/prelaunch-display.png"
+            dims="$(python3 -c 'from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)' "$RUNNER_TEMP/prelaunch-display.png")"
+            if [[ "$dims" == "2400 1080" ]]; then
+              ready=$((ready+1))
+              if ((ready >= 2)); then break; fi
+            else
+              ready=0
+            fi
+            sleep 2
+          done
+          ((ready >= 2))
+          printf 'window before app start: %s\n' "$dims" | tee emulator-evidence/prelaunch-orientation.txt
+          adb shell am force-stop "$pkg"
+          adb logcat -c
+          timeout 60 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee emulator-evidence/launch.log
+          grep -Fx 'Status: ok' <(tr -d '\r' < emulator-evidence/launch.log)
+          for ((i=0; i<40; i++)); do
+            pid="$(adb shell pidof -s "$pkg" | tr -d '\r' || true)"
+            if [[ "$pid" =~ ^[0-9]+$ ]]; then
+              adb logcat -d --pid="$pid" > emulator-evidence/launch-game.log
+              if grep -q SMASHFRNDS_LAUNCH_START_READY emulator-evidence/launch-game.log; then break; fi
+            fi
+            sleep 2
+          done
+          wait_for_marker() {
+            local marker="$1" evidence="$2"
+            for ((i=0; i<30; i++)); do
+              [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]] || return 1
+              adb logcat -d --pid="$pid" > "$evidence"
+              if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' "$evidence"; then return 1; fi
+              if grep -Fq "$marker" "$evidence"; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          capture_wide() {
+            adb exec-out screencap -p > "$1"
+            python3 -c 'from PIL import Image; import sys; assert Image.open(sys.argv[1]).size == (2400,1080)' "$1"
+          }
+          cat > "$RUNNER_TEMP/find-button.py" <<'PY'
+          import csv
+          import re
+          import subprocess
+          import sys
+          from collections import defaultdict
+          from io import BytesIO
+          from PIL import Image
+
+          screenshot, target = sys.argv[1:]
+          im = Image.open(screenshot).convert("RGB")
+          assert im.size == (2400, 1080), im.size
+          regions = {
+              "START": (1010, 940, 1390, 1045),
+              "READY": (260, 760, 1020, 985),
+              "START MATCH": (1440, 745, 2390, 1035),
+          }
+          expected = re.sub(r"[^A-Z0-9]", "", target)
+          l, t, r, b = regions[target]
+          cropped = im.crop((l, t, r, b))
+          png = BytesIO()
+          cropped.save(png, "PNG")
+          # The CTA can shift with real Android safe areas and italic font hinting.
+          # Find its large amber face rather than relying on OCR alone.
+          if target == "START MATCH":
+              from PIL import ImageFilter
+              rgb = cropped.resize((190, 58))
+              mask = Image.new("L", rgb.size)
+              mask.putdata([255 if r > 155 and g > 93 and 31 < r-g < 105 and 22 < g-b < 106 else 0 for r,g,b in rgb.getdata()])
+              mask = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
+              seen = set()
+              candidates = []
+              for yy in range(mask.height):
+                  for xx in range(mask.width):
+                      origin = (xx, yy)
+                      if origin in seen or not mask.getpixel(origin):
+                          continue
+                      queue = [origin]
+                      seen.add(origin)
+                      for x,y in queue:
+                          for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                              if 0 <= nx < mask.width and 0 <= ny < mask.height and (nx,ny) not in seen and mask.getpixel((nx,ny)):
+                                  seen.add((nx,ny))
+                                  queue.append((nx,ny))
+                      left, right = min(x for x,y in queue), max(x for x,y in queue)
+                      top, bottom = min(y for x,y in queue), max(y for x,y in queue)
+                      width, height = right-left+1, bottom-top+1
+                      if 55 <= width <= 105 and 12 <= height <= 32 and len(queue) >= width * height * 0.40:
+                          candidates.append((left,top,right,bottom))
+              if len(candidates) == 1:
+                  left,top,right,bottom = candidates[0]
+                  print(l+round((left+right+1)*cropped.width/(2*mask.width)), t+round((top+bottom+1)*cropped.height/(2*mask.height)))
+                  sys.exit(0)
+          import os
+          ocr_env = dict(os.environ, OMP_THREAD_LIMIT="1")
+          for mode in ("11", "7", "6", "12"):
+              try:
+                  result = subprocess.run(
+                      ["tesseract", "stdin", "stdout", "--psm", mode, "tsv"],
+                      input=png.getvalue(), capture_output=True, check=True, timeout=15, env=ocr_env)
+              except subprocess.TimeoutExpired:
+                  continue
+              lines = defaultdict(list)
+              for row in csv.DictReader(result.stdout.decode().splitlines(), delimiter="\t"):
+                  token = re.sub(r"[^A-Z0-9]", "", row["text"].upper())
+                  if token and float(row["conf"]) >= 25:
+                      lines[tuple(row[key] for key in ("block_num","par_num","line_num"))].append((token, row))
+              hits = []
+              for line in lines.values():
+                  for first in range(len(line)):
+                      for last in range(first + 1, len(line) + 1):
+                          phrase = line[first:last]
+                          if "".join(token for token, _ in phrase) != expected:
+                              continue
+                          left = min(int(row["left"]) for _, row in phrase)
+                          top = min(int(row["top"]) for _, row in phrase)
+                          right = max(int(row["left"])+int(row["width"]) for _, row in phrase)
+                          bottom = max(int(row["top"])+int(row["height"]) for _, row in phrase)
+                          hits.append((l+(left+right)//2, t+(top+bottom)//2))
+              if len(hits) == 1:
+                  print(*hits[0])
+                  sys.exit(0)
+          sys.exit(f"Could not identify one {target} control in its safe search region")
+          PY
+          locate_button() {
+            local image="$1" name="$2" point
+            for ((i=0; i<20; i++)); do
+              capture_wide "$image"
+              if point="$(python3 "$RUNNER_TEMP/find-button.py" "$image" "$name")"; then
+                printf '%s\n' "$point"
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
+          tap_button() {
+            local image="$1" name="$2" point x y
+            point="$(locate_button "$image" "$name")"
+            read -r x y <<< "$point"
+            printf '%s @ %s,%s\n' "$name" "$x" "$y" | tee -a emulator-evidence/GUIDED_TAPS.txt
+            adb shell input tap "$x" "$y"
+          }
+
+          wait_for_marker SMASHFRNDS_LAUNCH_START_READY emulator-evidence/launch-game.log
+          tap_button emulator-evidence/01-launch.png "START"
+          tap_button emulator-evidence/02-mode-and-arena.png "READY"
+          wait_for_marker SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/fighter-select.log
+          tap_button emulator-evidence/03-fighter-select.png "START MATCH"
+          wait_for_marker SMASHFRNDS_ANDROID_MATCH_READY emulator-evidence/offline-match.log
+          sleep 2
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          adb logcat -d --pid="$pid" > emulator-evidence/full-guided-session.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/full-guided-session.log; then exit 1; fi
+          capture_wide emulator-evidence/04-offline-match.png
+          python3 - emulator-evidence/04-offline-match.png <<'ARENA_CHECK'
+          import sys
+          from PIL import Image, ImageStat
+          image = Image.open(sys.argv[1]).convert("RGB")
+          assert image.size == (2400, 1080), image.size
+          # HUD is at the top and the touch UI is mostly low. Use mid-height
+          # slices away from both so a HUD over a blank stage cannot pass.
+          boxes = (
+              ("left edge", (12, 265, 186, 540), 9.0),
+              ("main arena", (625, 285, 1745, 610), 17.0),
+              ("right edge", (2214, 265, 2388, 540), 9.0),
+          )
+          for name, box, minimum in boxes:
+              crop = image.crop(box)
+              spread = max(ImageStat.Stat(crop).stddev)
+              darkest = sum(max(p) < 13 for p in crop.getdata()) / (crop.width * crop.height)
+              print(f"{name} texture={spread:.1f} nearly-black={darkest:.1%}")
+              assert spread >= minimum and darkest < 0.40, f"Missing authored arena at {name}"
+          ARENA_CHECK
+          cat > "$RUNNER_TEMP/check-stage.py" <<'STAGE_CHECK'
+          import os
+          import re
+          import subprocess
+          import sys
+          from io import BytesIO
+          from PIL import Image, ImageOps, ImageStat
+
+          ocr_env = dict(os.environ, OMP_THREAD_LIMIT="1")
+
+          file, title, phase = sys.argv[1:]
+          image = Image.open(file).convert("RGB")
+          assert image.size == (2400,1080), image.size
+          regions = [(740,15,1660,220)] if phase == "match" else [(1100,640,2140,1025)]
+          needle = re.sub(r"[^A-Z0-9]", "", title.upper())
+          for region in regions:
+              crop = ImageOps.autocontrast(image.crop(region).convert("L"))
+              crop = crop.resize((crop.width*2,crop.height*2))
+              buf = BytesIO()
+              crop.save(buf,"PNG")
+              for mode in ("11", "6"):
+                  try:
+                      text = subprocess.run(
+                          ["tesseract","stdin","stdout","--psm",mode],
+                          input=buf.getvalue(), capture_output=True, check=True, timeout=15, env=ocr_env
+                      ).stdout.decode().upper()
+                  except subprocess.TimeoutExpired:
+                      continue
+                  if needle in re.sub(r"[^A-Z0-9]", "", text):
+                      if phase == "match":
+                          # A UI label over the old flat fallback is not stage proof.
+                          # This misses controls, fighters, decks, and the title HUD.
+                          scenery = image.crop((840,230,1560,470))
+                          stats = ImageStat.Stat(scenery)
+                          contrast = max(stats.stddev)
+                          entropy = scenery.convert("L").entropy()
+                          print(f"{title}: center art contrast={contrast:.2f}, entropy={entropy:.2f}")
+                          if contrast < 5 or entropy < 3:
+                              sys.exit(3)
+                      sys.exit(0)
+          sys.exit(2)
+          STAGE_CHECK
+
+          open_extra_match() {
+            local key="$1" title="$2" direction="$3" prefix="emulator-evidence/extra-$1" rc
+            # Reset the app process, not its data. Logcat is cleared so only the
+            # run reached via these taps can satisfy MENU_READY/MATCH_READY.
+            timeout 12 adb shell am force-stop "$pkg"
+            timeout 10 adb logcat -c
+            timeout 35 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" > "$prefix-launch.log"
+            grep -Fq 'Status: ok' "$prefix-launch.log"
+            for ((i=0; i<15; i++)); do
+              pid="$(timeout 4 adb shell pidof -s "$pkg" | tr -d '\r' || true)"
+              if [[ "$pid" =~ ^[0-9]+$ ]]; then break; fi
+              sleep 1
+            done
+            [[ "$pid" =~ ^[0-9]+$ ]]
+            wait_for_marker SMASHFRNDS_LAUNCH_START_READY "$prefix-title.log"
+            tap_button "$prefix-start.png" START
+            locate_button "$prefix-setup.png" READY > /dev/null
+            for ((i=0; i<5; i++)); do
+              capture_wide "$prefix-setup.png"
+              if python3 "$RUNNER_TEMP/check-stage.py" "$prefix-setup.png" "$title" setup; then
+                break
+              fi
+              if ((i == 4)); then
+                echo "Arena selector never displayed $title" >&2
+                return 1
+              fi
+              if [[ "$direction" == next ]]; then
+                timeout 8 adb shell input swipe 1728 570 1464 570 360
+              else
+                timeout 8 adb shell input swipe 1464 570 1728 570 360
+              fi
+              sleep .5
+            done
+            tap_button "$prefix-ready.png" READY
+            wait_for_marker SMASHFRNDS_ANDROID_MENU_READY "$prefix-picker.log"
+            tap_button "$prefix-picker.png" "START MATCH"
+            wait_for_marker SMASHFRNDS_ANDROID_MATCH_READY "$prefix-match.log"
+            for ((i=0; i<5; i++)); do
+              capture_wide "$prefix-offline-match.png"
+              rc=0
+              python3 "$RUNNER_TEMP/check-stage.py" "$prefix-offline-match.png" "$title" match || rc=$?
+              if ((rc == 0)); then break; fi
+              if ((i == 4)); then
+                echo "Match missing verified $title HUD or art (status $rc)" >&2
+                return 1
+              fi
+              sleep .5
+            done
+            [[ "$(timeout 5 adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+            adb logcat -d --pid="$pid" > "$prefix-full-session.log"
+            if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' "$prefix-full-session.log"; then return 1; fi
+            printf '%s\n' "SMASHFRNDS_ANDROID_EXTRA_STAGE id=$key result=pass" | tee "$prefix-gate.txt"
+          }
+          open_extra_match forest "Forest Ruins" next
+          open_extra_match storm "Storm Observatory" previous
+          open_extra_match bazaar "Golden Bazaar" next
+          open_extra_match ferry "Ferry Ghat at Dusk" previous
+          adb shell input keyevent KEYCODE_HOME
+          sleep 2
+          timeout 35 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee emulator-evidence/resume.log
+          grep -Fq "Status: ok" emulator-evidence/resume.log
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          capture_wide emulator-evidence/after-resume.png
+          adb logcat -d --pid="$pid" > emulator-evidence/after-resume.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/after-resume.log; then exit 1; fi
+          echo SMASHFRNDS_ANDROID_BACKGROUND_RESUME=pass
+          printf '%s\n' 'offline_match=pass arena_art=pass viewport=2400x1080 guided_setup=pass process=alive extra_arenas=forest,storm,bazaar,ferry' > emulator-evidence/RELEASE_GATE.txt
+          echo 'SMASHFRNDS_ANDROID_GUIDED_RESULT start=pass ready=pass offline_match=pass viewport=2400x1080 process=alive'
+          BASH
+          bash -n "$RUNNER_TEMP/v4-smoke.sh"
+
+      - name: Enable hardware-accelerated emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+
+      - name: Boot a bounded Android 14 emulator
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          sysimage='system-images;android-34;google_apis;x86_64'
+          manager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)"
+          if [[ ! -x "$manager" ]]; then
+            curl -fLsS --retry 2 --max-time 95 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-clt.zip"
+            unzip -q "$RUNNER_TEMP/android-clt.zip" -d "$RUNNER_TEMP/android-clt"
+            manager="$RUNNER_TEMP/android-clt/cmdline-tools/bin/sdkmanager"
+          fi
+          avdmanager="${manager%/*}/avdmanager"
+          test -x "$manager" && test -x "$avdmanager"
+          export PATH="$sdk/platform-tools:$sdk/emulator:${manager%/*}:$PATH"
+          hostlog="$GITHUB_WORKSPACE/emulator-evidence/emulator-host.log"
+          if [[ ! -x "$sdk/emulator/emulator" || ! -f "$sdk/system-images/android-34/google_apis/x86_64/system.img" ]]; then
+            timeout -k 10s 240s "$manager" --sdk_root="$sdk" emulator platform-tools "$sysimage" 2>&1 | tee emulator-evidence/sdk-install.txt
+          fi
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/smash-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | timeout -k 5s 20s "$avdmanager" create avd --force --name smash-ci --package "$sysimage" --device pixel_2
+          export ANDROID_SERIAL=emulator-5554
+          timeout -k 5s 20s adb start-server
+          "$sdk/emulator/emulator" -avd smash-ci -port 5554 -accel on -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot >"$hostlog" 2>&1 &
+          ep=$!
+          finish_emu() {
+            timeout 8s adb emu kill >/dev/null 2>&1 || true
+            kill "$ep" 2>/dev/null || true
+          }
+          trap finish_emu EXIT
+          booted=0
+          for ((i=0; i<62; i++)); do
+            kill -0 "$ep" || { tail -80 "$hostlog"; exit 1; }
+            if [[ "$(timeout -k 1s 3s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then booted=1; break; fi
+            sleep 2
+          done
+          [[ $booted == 1 ]] || { tail -80 "$hostlog"; exit 1; }
+          timeout -k 8s 780s bash "$RUNNER_TEMP/v4-smoke.sh"
+
+
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-apk-audit-${{ matrix.repetition }}
+          path: emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 3
