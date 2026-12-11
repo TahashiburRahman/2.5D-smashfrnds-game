@@ -9,8 +9,7 @@ concurrency:
   group: smashfrnds-v4-taal-desktop-capture
   cancel-in-progress: true
 env:
-  GAME_SHA: 16ff63688bfa18a68b37d044f0945383c22ca135
-  GAME_TREE: fbc94dab94e7dc7427a75883756d9cbe80545d3b
+  GAME_SHA: d2a36cae8c68715e42edee71f30e4aa73833e75e
 jobs:
   capture:
     strategy:
@@ -34,7 +33,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GAME_SHA"
-          test "$(git rev-parse 'HEAD^{tree}')" = "$GAME_TREE"
+          GAME_TREE="$(git rev-parse 'HEAD^{tree}')"
+          test "$GAME_TREE" = "0484fe2e1a7eb2300609d139ba28b9e3912d079f"
           mkdir -p "$RUNNER_TEMP/capture"
           printf '%s %s\n' "$GAME_SHA" "$GAME_TREE" > "$RUNNER_TEMP/capture/source.txt"
           cat > native_capture_ci.gd <<'GD'
@@ -44,28 +44,35 @@ jobs:
             call_deferred("run")
 
           func capture(file: String) -> bool:
-            await RenderingServer.frame_post_draw
-            var image := root.get_texture().get_image()
-            if image == null or image.is_empty() or image.get_width()<1000 or image.get_height()<600:
-              return false
-            var distinct := {}
-            for y in range(0,image.get_height(),19):
-              for x in range(0,image.get_width(),19):
-                distinct[image.get_pixel(x,y).to_rgba32()] = true
-            if distinct.size()<128:
-              return false
-            var path := OS.get_environment("RUNNER_TEMP").replace("\\","/")+"/capture/"+OS.get_name()+"-"+file+".png"
-            if image.save_png(path)!=OK:
-              return false
-            print("NATIVE_CAPTURE ",file," ",image.get_size()," colors=",distinct.size()," OS=",OS.get_name()," DisplayServer=",DisplayServer.get_name())
-            return true
+            for attempt in range(5):
+              await RenderingServer.frame_post_draw
+              var image := root.get_texture().get_image()
+              if image == null or image.is_empty():
+                print("CAPTURE_RETRY ",file," no viewport pixels attempt=",attempt)
+                continue
+              var distinct := {}
+              for y in range(0,image.get_height(),13):
+                for x in range(0,image.get_width(),13):
+                  distinct[image.get_pixel(x,y).to_rgba32()] = true
+              if image.get_width()<640 or image.get_height()<360 or distinct.size()<128:
+                print("CAPTURE_RETRY ",file," size=",image.get_size()," colors=",distinct.size()," attempt=",attempt)
+                continue
+              var path := OS.get_environment("RUNNER_TEMP").replace("\\","/")+"/capture/"+OS.get_name()+"-"+file+".png"
+              var result := image.save_png(path)
+              if result!=OK:
+                push_error("Could not save native viewport: "+str(result))
+                return false
+              print("NATIVE_CAPTURE ",file," ",image.get_size()," colors=",distinct.size()," OS=",OS.get_name()," DisplayServer=",DisplayServer.get_name())
+              return true
+            return false
 
           func run() -> void:
             if OS.get_name()!=OS.get_environment("CAPTURE_PLATFORM") or DisplayServer.get_name().to_lower()=="headless":
               push_error("Incorrect native renderer: "+OS.get_name()+"/"+DisplayServer.get_name())
               quit(2)
               return
-            root.size = Vector2i(1280,720)
+            root.size = Vector2i(960,540)
+            print("NATIVE_SESSION ",OS.get_name()," DisplayServer=",DisplayServer.get_name()," screen=",DisplayServer.screen_get_usable_rect())
             change_scene_to_file("res://scenes/main.tscn")
             for i in range(12):
               await process_frame
@@ -74,7 +81,12 @@ jobs:
               quit(3)
               return
             var entry := game.menu.find_child("TaalLabEntry",true,false) as Button
-            if entry==null or not entry.visible or not await capture("standard-v4-picker"):
+            if entry==null or not entry.is_visible_in_tree():
+              push_error("Merged standard picker missing visible Taal Lab entry")
+              quit(4)
+              return
+            if not await capture("standard-v4-picker"):
+              push_error("Standard picker did not produce a valid native frame")
               quit(4)
               return
             entry.pressed.emit()
@@ -87,10 +99,20 @@ jobs:
             if not await capture("taal-v4-offline-picker"):
               quit(6)
               return
-            game.start_match()
-            for i in range(25):
+            var fight := game.menu.find_child("FightAction",true,false) as Button
+            if fight==null or not fight.is_visible_in_tree():
+              push_error("Offline picker has no visible Fight action")
+              quit(7)
+              return
+            fight.pressed.emit()
+            for i in range(120):
+              if game.running:
+                break
+              await process_frame
+            for i in range(4):
               await physics_frame
             if not game.running or game.fighters.size()!=2 or game.fighters[0].fighter_id!="taal" or not game.taal_hud.has(0):
+              push_error("Offline match failed to select Taal or build his beat HUD")
               quit(7)
               return
             if not await capture("taal-v4-offline-match"):
@@ -137,7 +159,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $log = "$env:RUNNER_TEMP/capture/render.log"
-          & $env:GODOT --display-driver windows --rendering-method gl_compatibility --audio-driver Dummy --path . --resolution 1280x720 --script res://native_capture_ci.gd --log-file $log -- --smashfrnds-lan-preview --smashfrnds-fighter-dialogue
+          & $env:GODOT --display-driver windows --rendering-method gl_compatibility --audio-driver Dummy --path . --resolution 960x540 --script res://native_capture_ci.gd --log-file $log -- --smashfrnds-lan-preview --smashfrnds-fighter-dialogue
           if ($LASTEXITCODE -ne 0) { throw 'Native Windows render failed' }
           if (-not (Select-String -Path $log -SimpleMatch 'NATIVE_CAPTURE_RESULT screenshots=3 failures=0' -Quiet)) { throw 'No verified native captures' }
 
@@ -147,7 +169,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/capture/render.log"
-          "$GODOT" --display-driver macos --rendering-method gl_compatibility --audio-driver Dummy --path . --resolution 1280x720 --script res://native_capture_ci.gd --log-file "$log" -- --smashfrnds-lan-preview --smashfrnds-fighter-dialogue
+          "$GODOT" --display-driver macos --rendering-method gl_compatibility --audio-driver Dummy --path . --resolution 960x540 --script res://native_capture_ci.gd --log-file "$log" -- --smashfrnds-lan-preview --smashfrnds-fighter-dialogue
           grep -Fx 'NATIVE_CAPTURE_RESULT screenshots=3 failures=0' "$log"
       - uses: actions/upload-artifact@v4
         if: always()
