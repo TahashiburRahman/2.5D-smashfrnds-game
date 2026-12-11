@@ -17,7 +17,10 @@ src="$(cd "$1" && pwd)"
 name=SmashFrndsV4IOS
 bundle=io.github.tahashiburrahman.smashfrnds.v4iossimulator
 expected=${EXPECTED_GAME_SHA:-f70eb633ade42ba04cf7abc316c8e33a186cae73}
-[[ "$(cat "$src/source-sha.txt")" == "$expected" ]] || {
+receipt="$src/source-sha.txt"
+[[ -f "$receipt" ]] || receipt="$src/../source-sha.txt"
+test -f "$receipt"
+[[ "$(cat "$receipt")" == "$expected" ]] || {
   echo "Expected final V4 source $expected." >&2
   exit 2
 }
