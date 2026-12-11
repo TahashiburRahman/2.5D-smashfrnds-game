@@ -1,5 +1,10 @@
 # Changelog
 
+## V4.0.2: optional recovery
+
+- Added optional offline healing on a clean heavy hit, capped at 8 HP and on an 18-second per-fighter cooldown. Neither knockouts nor the Wi-Fi rules change.
+- Removed the visible version badge and use SmashFrnds as the Android launcher label.
+
 ## V4.0.1: widescreen and guided launch
 
 - Added an 11-fighter boot banner and a short Titan dash. Start leads to Mode & Arena, Ready opens Hero Select, and Start Match enters the arena.

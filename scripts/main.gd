@@ -73,6 +73,12 @@ var mode: OptionButton
 const CpuDifficulty = preload("res://scripts/cpu_difficulty.gd")
 var cpu_difficulty := CpuDifficulty.Level.NORMAL
 var cpu_difficulty_option: OptionButton
+const RECOVERY_AMOUNT := 8.0
+const RECOVERY_COOLDOWN := 18.0
+var recovery_enabled := false
+var recovery_active := false
+var recovery_ready_at: Array[float] = [180.0,180.0]
+var recovery_labels: Array[Label] = []
 var pick1: OptionButton
 var pick2: OptionButton
 var pickmap: OptionButton
@@ -575,6 +581,8 @@ func clear_match() -> void:
 	stats.clear()
 	health_values.clear()
 	health_bars.clear()
+	recovery_labels.clear()
+	recovery_active = false
 	finish_banner = null
 	guide_open = false
 	guide_button = null
@@ -667,9 +675,6 @@ func show_menu() -> void:
 		var controls := button_at(shell,"CONTROLS",Rect2(782,18,152,64),show_menu_touch_settings)
 		controls.name = &"MenuTouchSettings"
 		controls.tooltip_text = "Set up and test your touch controls before playing"
-	var version := muted_at(shell,"V4",Vector2(946,55),16)
-	version.size.x = 250 if not show_exit else 102
-	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var header_line := rule(shell,Rect2(24,91,1172,1),Color("494e4c"))
 
 	var poster := panel(shell,Rect2(24,105,865,376),Color("202a2a"))
@@ -762,20 +767,28 @@ func show_menu() -> void:
 	details.size = Vector2(252,135)
 	details.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	setup.add_child(details)
-	muted_at(details,"CPU difficulty",Vector2(0,0),16)
-	cpu_difficulty_option = option_at(details,Rect2(0,23,252,43),CpuDifficulty.NAMES,cpu_difficulty)
+	var cpu_labels: Array = []
+	for level in CpuDifficulty.NAMES:
+		cpu_labels.append("CPU: " + level)
+	cpu_difficulty_option = option_at(details,Rect2(0,0,252,43),cpu_labels,cpu_difficulty)
 	cpu_difficulty_option.disabled = mode.selected != 0
 	cpu_difficulty_option.item_selected.connect(func(index: int): cpu_difficulty = index)
 	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = index != 0)
-	muted_at(details,"Graphics",Vector2(0,71),16)
-	quality_option = option_at(details,Rect2(0,91,252,43),Graphics.NAMES,Graphics.preset)
+	var graphics_labels: Array = []
+	for preset in Graphics.NAMES:
+		graphics_labels.append("Graphics: " + preset)
+	quality_option = option_at(details,Rect2(0,46,252,43),graphics_labels,Graphics.preset)
 	quality_option.item_selected.connect(set_graphics_quality)
 	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
+	var recovery_option := option_at(details,Rect2(0,92,252,43),["Heal: Off","Heal: Heavy hits"],int(recovery_enabled))
+	recovery_option.name = &"OfflineRecoveryOption"
+	recovery_option.tooltip_text = "Offline only. A clean heavy hit restores up to 8 HP, then recharges for 18 seconds."
+	recovery_option.item_selected.connect(func(index: int): recovery_enabled = index == 1)
 	details.hide()
-	var settings_toggle := button_at(setup,"+  Difficulty & graphics",Rect2(18,244,252,48),func(): details.visible = not details.visible)
+	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,244,252,48),func(): details.visible = not details.visible)
 	settings_toggle.name = &"MatchOptionsToggle"
 	details.visibility_changed.connect(func():
-		settings_toggle.text = "−  Difficulty & graphics" if details.visible else "+  Difficulty & graphics")
+		settings_toggle.text = "−  Match options" if details.visible else "+  Match options")
 	pick1.item_selected.connect(refresh_previews)
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
@@ -821,7 +834,6 @@ func show_menu() -> void:
 			shell.size.x = 1220.0+extra
 			header_line.size.x = 1172.0+extra
 			footer_line.size.x = (840.0 if compact_roster else 1172.0)+extra
-			version.position.x = 946.0+extra
 			setup.position.x = 908.0+extra
 			for entry in rail_buttons:
 				entry.item.position.x = entry.x+extra
@@ -1213,8 +1225,10 @@ func start_match() -> void:
 		fighters.append(fighter)
 	fighters[0].opponent = fighters[1]
 	fighters[1].opponent = fighters[0]
-	create_hud(stage["name"])
 	time_left = 180
+	recovery_active = recovery_enabled and not (lan and lan.is_lan_match()) and not (arcade and arcade.match_ticket > 0)
+	recovery_ready_at = [time_left,time_left]
+	create_hud(stage["name"])
 	running = true
 	update_hud()
 	present_fighter_dialogue("intro",fighters[0])
@@ -1256,6 +1270,12 @@ func create_hud(stage_name: String) -> void:
 		hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		health_values.append(hp_label)
 		health_bars.append(make_health_bar(card,Rect2(94,76,214,16)))
+		if recovery_active:
+			var recovery_status := text_at(card,"",Vector2(94,48),15)
+			recovery_status.name = &"RecoveryStatus"
+			recovery_status.add_theme_color_override("font_color",Color("a7ead0"))
+			recovery_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			recovery_labels.append(recovery_status)
 	var center := panel(hud,Rect2(500,16,280,112 if touch_hud else 104),Color(0.025,0.045,0.075,0.90))
 	clock_label = text_at(center,"03:00",Vector2(0,3),30 if touch_hud else 34)
 	clock_label.size.x = 280
@@ -1382,6 +1402,11 @@ func update_hud() -> void:
 		var stat_text := "%s  %s" % ["CPU" if f.cpu else "P%d" % (i+1),f.fighter_name]
 		if stats[i].text!=stat_text:
 			stats[i].text = stat_text
+		if recovery_active and recovery_labels.size() == 2:
+			var remaining := ceili(maxf(0.0,time_left-recovery_ready_at[i]))
+			var recovery_text := "HEAL: %ds" % remaining if remaining>0 else "HEAL: LAND HEAVY"
+			if recovery_labels[i].text!=recovery_text:
+				recovery_labels[i].text = recovery_text
 		var health_text := "%d HP" % ceili(hp)
 		if health_values[i].text!=health_text:
 			health_values[i].text = health_text
@@ -1493,11 +1518,24 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 			if applied and effect in ["root","stun"]:
 				defense_flash(target.position+Geometry.BODY_CENTER,"BOUND!" if effect=="root" else "PARALYZED!")
 		attacker.damage = maxf(0,float(attacker.damage)-float(attacker.profile.get("drain",0)))
+		if heavy and target.damage > before:
+			try_offline_recovery(attacker)
 	var hit_tint := Color.WHITE
 	if heavy and not blocked and attacker.fighter_id in ["blaze","meilin"]:
 		hit_tint = Color(str(attacker.profile["tint"]))
 	impact(target.position+Geometry.BODY_CENTER,heavy,hit_tint)
 	damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,heavy)
+
+func try_offline_recovery(fighter) -> void:
+	if not recovery_active or not running or paused or ended or fighter.health() <= 0 or fighter.damage <= 0:
+		return
+	var slot := fighters.find(fighter)
+	if slot < 0 or time_left > recovery_ready_at[slot]:
+		return
+	var amount := minf(RECOVERY_AMOUNT,float(fighter.damage))
+	fighter.damage -= amount
+	recovery_ready_at[slot] = time_left - RECOVERY_COOLDOWN
+	defense_flash(fighter.position+Geometry.BODY_CENTER,"+%.1f HP" % amount)
 
 func area_flash(point: Vector2,reach: float,tint: Color) -> void:
 	var ring := Line2D.new()
