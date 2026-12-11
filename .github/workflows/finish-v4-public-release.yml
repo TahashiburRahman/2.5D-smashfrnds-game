@@ -1,0 +1,48 @@
+name: Finish SmashFrnds V4 release and archive build branches
+on:
+  push:
+    branches: [release/v4-android-touch-public]
+    paths: [.github/workflows/finish-v4-public-release.yml]
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+
+jobs:
+  finish:
+    if: github.repository == 'TahashiburRahman/2.5D-smashfrnds-game' && github.ref == 'refs/heads/release/v4-android-touch-public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Archive only verified temporary refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v4.0.0-builds.1
+        run: |
+          set -euo pipefail
+          archive_branch() {
+            local branch="$1" expected="$2" name="$3" sha current
+            sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq .object.sha)"
+            [[ "$sha" == "$expected" ]] || { echo "Branch moved: $branch"; return 1; }
+            [[ "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq length)" == 0 ]]
+            if current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$name" --jq .object.sha 2>/dev/null)"; then
+              [[ "$current" == "$expected" ]]
+            else
+              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$name" -f sha="$sha" -q .ref
+            fi
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+            echo "Archived $branch at $name"
+          }
+          [[ "$(gh run view 48724713908 --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" == success ]]
+          archive_branch qa/v4-iphoneos-compile ad7bfa550e770f5526ac687628d85c27b0b2217b archive/v4-iphoneos-qa-499739d
+          for i in $(seq 1 110); do
+            state="$(gh run view 48727969989 --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '.status + ":" + .conclusion')"
+            if [[ "$state" == completed:success ]]; then break; fi
+            if [[ "$state" == completed:* ]]; then echo "$state"; exit 1; fi
+            sleep 8
+          done
+          [[ "$state" == completed:success ]]
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets             --jq '.isDraft == false and ([.assets[].name] | contains(["SmashFrnds-V4.exe","SmashFrnds-V4-macOS.zip","SmashFrnds-V4-Android-Touch.apk","SmashFrnds-V4-iPhone-UNSIGNED.ipa","SmashFrnds-V4-Four-Platform.zip"]))' | grep -Fx true
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest --title "SmashFrnds V4 — Windows, Mac, Android and iPhone"
+          archive_branch qa/v4-public-desktop-export 017568b6cc98f2cd2a4fc24818dc82ef665589f5 archive/v4-desktop-qa-499739d
+          archive_branch 'release/v4-android-touch-public' "$GITHUB_SHA" archive/v4-public-pipeline-499739d
