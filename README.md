@@ -6,7 +6,7 @@
 
 *4.0.6 gameplay on Storm Observatory: hit, block, and a 25 HP fall with respawn. Recorded in Godot with scripted inputs.*
 
-[Download SmashFrnds 4.0.6](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [What’s tested](#v4-platform-status)
+[Download SmashFrnds 4.0.7](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
 <p align="center">
   <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
@@ -16,16 +16,16 @@
 
 ## Download V4 for all platforms
 
-**Current release: 4.0.6 · Responsive Arenas.** Choose your device below.
+**Current release: 4.0.7 · Hero Select & Taal Voice.** Choose your device below.
 
 | Platform | Download | Install notes |
 | --- | --- | --- |
-| Android | [Download APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64; debug-signed. Uninstalling an older APK to resolve a signing conflict can clear local settings. |
-| Windows | [Download EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4.exe) | Standalone x64; unsigned. |
-| macOS | [Download app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. |
-| iPhone | **No installable download** | [Unsigned developer IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-iPhone-UNSIGNED.ipa) requires signing and provisioning. |
+| Android | [Download APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.7/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64; debug-signed. Uninstalling an older APK to resolve a signing conflict can clear local settings. |
+| Windows | [Download EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.7/SmashFrnds-V4.exe) | Standalone x64; unsigned. |
+| macOS | [Download app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.7/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. |
+| iPhone | **No installable download** | [Unsigned developer IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.7/SmashFrnds-V4-iPhone-UNSIGNED.ipa) requires signing and provisioning. |
 
-[Release notes, checksums, and optional bundle](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6)
+[Release notes, checksums, and optional bundle](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.7)
 
 ## Screenshots
 
@@ -43,6 +43,11 @@ Desktop views were captured in Godot from the 4.0.6 release source, then resized
 ![Blaze and Meilin fight on the rebuilt Neon Rooftop with all eight customizable Android touch controls visible](docs/screenshots/v406-android-neon-rooftop.webp)
 
 *Android: two-thumb controls and live match HUD.*
+
+## What’s new in 4.0.7
+
+- In Hero Select, one fighter advances as the other retreats. They swap every half second until you confirm the matchup.
+- Taal has voice lines for selection, match intro, Downbeat, and victory.
 
 ## Responsive Arenas (4.0.6)
 
@@ -107,7 +112,7 @@ Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show colli
 
 ## V4 platform status
 
-Verification for the current **v4.0.6** release:
+Verification for the current **v4.0.7** release:
 
 | Platform | Verification |
 | --- | --- |
@@ -116,7 +121,7 @@ Verification for the current **v4.0.6** release:
 | macOS | Universal app passed exported smoke tests on Intel and Apple Silicon. |
 | iPhone | Xcode device build compiled; the published archive is unsigned. No physical-device launch verified. |
 
-[Current release verification workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48767584446)
+[Current release verification workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48789537957)
 
 **Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. Choose **Same Wi-Fi (1 vs 1)** in Mode & Arena and then **Wi-Fi Lobby** after selecting fighters. Wi-Fi supports all eleven fighters and five arenas. Healing is optional and follows the host’s choice.
 
