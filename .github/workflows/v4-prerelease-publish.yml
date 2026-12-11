@@ -1,0 +1,102 @@
+name: Publish reviewed SmashFrnds V4 preview
+on:
+  push:
+    branches: [qa/v4-prerelease-publish]
+    paths: ['.github/workflows/v4-prerelease-publish.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: smashfrnds-v4-prerelease-one-time
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'TahashiburRahman/2.5D-smashfrnds-game' && github.ref == 'refs/heads/qa/v4-prerelease-publish'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 29dff3a5949a47c4269109a1912f4b54e96e91bc
+      RUNTIME_SHA: 4e707b9b7398947529bb53f6cc57ea992c2086b7
+      DESKTOP_RUN: '48705775496'
+      IOS_RUN: '48705438933'
+      ANDROID_RUN: '48708113992'
+      V4_TAG: v4.0.0-preview.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Wait for the exact Android QA run and download only verified artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          for ((attempt=0; attempt<24; attempt++)); do
+            result=$(gh run view "$ANDROID_RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '.status + "/" + .conclusion')
+            if [ "$result" = completed/success ]; then break; fi
+            if [[ "$result" == completed/* ]]; then echo "Android QA failed: $result"; exit 1; fi
+            sleep 15
+          done
+          test "$result" = completed/success
+          for run in "$DESKTOP_RUN" "$IOS_RUN"; do
+            test "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" = success
+          done
+          mkdir -p inputs/{win,mac,android,ios}
+          gh run download "$DESKTOP_RUN" --repo "$GITHUB_REPOSITORY" -n V4-Windows-QA -D inputs/win
+          gh run download "$DESKTOP_RUN" --repo "$GITHUB_REPOSITORY" -n V4-Mac-QA -D inputs/mac
+          gh run download "$ANDROID_RUN" --repo "$GITHUB_REPOSITORY" -n SmashFrnds-V4-Android-QA -D inputs/android
+          gh run download "$IOS_RUN" --repo "$GITHUB_REPOSITORY" -n SmashFrnds-V4-f70eb63-unsigned-iPhoneOS-compile -D inputs/ios
+          grep -F "$RUNTIME_SHA" inputs/win/TEST-README.txt
+          grep -F "$RUNTIME_SHA" inputs/android/BUILD_IDENTITY.txt
+          grep -F "$RUNTIME_SHA" inputs/ios/source-sha.txt
+          grep -Eq 'platform[[:space:]]+IOS[[:space:]]*$' inputs/ios/macho-platform.log
+          printf '%s  %s\n' "$(tr -d '\r\n' < inputs/win/EXE-SHA256.txt)" inputs/win/SmashFrnds-V4.exe | sha256sum -c -
+          (cd inputs/mac && sha256sum -c SHA256SUMS.txt)
+          (cd inputs/android && sha256sum -c SHA256SUMS.txt)
+          (cd inputs/ios && sha256sum -c SHA256SUMS.txt)
+          printf '%s  %s\n' 5dea1bba93f98116702bd653495881a382ae59081204cfeee1b3c1d5125b3c2d inputs/ios/SmashFrnds-V4-f70eb63-UNSIGNED-DO-NOT-INSTALL.ipa | sha256sum -c -
+      - name: Package four platform builds with notices and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p publish bundle/Licenses
+          cp inputs/win/SmashFrnds-V4.exe bundle/SmashFrnds-V4-Windows.exe
+          cp inputs/mac/V4-Mac-QA.zip bundle/SmashFrnds-V4-macOS.zip
+          cp inputs/android/SmashFrnds-V4.apk bundle/SmashFrnds-V4-Android.apk
+          cp inputs/ios/SmashFrnds-V4-f70eb63-UNSIGNED-DO-NOT-INSTALL.ipa bundle/SmashFrnds-V4-iPhone-UNSIGNED.ipa
+          cp LICENSE LICENSING.md docs/FIGHTER_VOICE_CREDITS.json bundle/Licenses/
+          cp assets/LICENSE.md bundle/Licenses/ARTWORK-LICENSE.md
+          cp licenses/Godot-4.3-LICENSE.txt licenses/Godot-4.3-COPYRIGHT.txt bundle/Licenses/
+          cat > bundle/START-HERE.txt <<'EOF'
+          SMASHFRNDS V4 PUBLIC PREVIEW
+          Windows x64 standalone EXE; macOS universal app ZIP (ad-hoc signed); Android debug APK; unsigned iPhoneOS arm64 IPA.
+          The iPhone IPA does NOT install until signed and provisioned. No iPhone launch or physical cross-play is claimed.
+          Ten fighters only. These were independently rebuilt in CI; not byte-identical to the private judging ZIP.
+          Corresponding source: https://github.com/TahashiburRahman/2.5D-smashfrnds-game/tree/29dff3a5949a47c4269109a1912f4b54e96e91bc
+          EOF
+          (cd bundle && sha256sum SmashFrnds-V4-* > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          cp bundle/SmashFrnds-V4-* bundle/SHA256SUMS.txt publish/
+          (cd bundle && zip -q -r ../publish/SmashFrnds-V4-All-Platforms.zip .)
+          unzip -tq publish/SmashFrnds-V4-All-Platforms.zip
+          (cd bundle && zip -q -r ../publish/SmashFrnds-V4-Licenses.zip Licenses START-HERE.txt)
+      - name: Publish the preview without replacing the current stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$V4_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Preview tag already exists; refusing to overwrite it"; exit 1
+          fi
+          cat > preview-notes.md <<'EOF'
+          V4 adds animated fighter selection, ten character stories with 130 spoken lines, compact touch UI and iPhone safe-area layouts. Includes ten playable fighters and three arenas. Taal is experimental and excluded.
+
+          - **Windows:** x64 EXE. Exported runtime passed 610 checks.
+          - **macOS:** Intel and Apple Silicon universal app ZIP; ad-hoc signed, not notarized. Both runner architectures passed 610 checks.
+          - **Android:** debug-signed APK for arm64 and x86_64. The CI build launched in an Android 14 emulator.
+          - **iPhone:** an unsigned arm64 iPhoneOS IPA compiled with Xcode. **Not installable until signed and provisioned.** No iPhone or mixed-device launch is claimed.
+
+          Download the single four-platform ZIP or the individual binary and license notices. [Exact source](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/tree/29dff3a5949a47c4269109a1912f4b54e96e91bc).
+          EOF
+          gh release create "$V4_TAG" publish/* --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --title "SmashFrnds V4 Preview" --notes-file preview-notes.md --prerelease --latest=false
+          gh release view "$V4_TAG" --repo "$GITHUB_REPOSITORY" --json url,isPrerelease,assets
