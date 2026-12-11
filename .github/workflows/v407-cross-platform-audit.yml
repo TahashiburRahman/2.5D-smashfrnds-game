@@ -1,0 +1,31 @@
+name: 4.0.7 cross-platform battle stress audit
+on:
+  push:
+    branches: [qa/v407-cross-platform-audit]
+    paths: ['.github/workflows/v407-cross-platform-audit.yml']
+permissions:
+  contents: read
+jobs:
+  full-roster:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2022, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run 605 ordered match starts and CPU exchanges
+        run: python tests/run_v407_cross_platform_stress.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: battle-stress-${{ matrix.runner }}
+          path: audit-results/
+          if-no-files-found: warn
+          retention-days: 5
