@@ -1,4 +1,7 @@
 set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$root/tests/android_guided_capture.sh"
+smash_require_emulator
 mkdir -p emulator-evidence
 trap 'adb logcat -d > emulator-evidence/final.log || true; adb exec-out screencap -p > emulator-evidence/final.png || true' EXIT
 (cd test-artifact && sha256sum -c SHA256SUMS.txt)
@@ -11,26 +14,12 @@ adb shell wm dismiss-keyguard
 adb logcat -c
 package="${SMASHFRNDS_TEST_PACKAGE:-io.github.tahashiburrahman.smashfrnds.dev}"
 activity="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$package" | tail -n1 | tr -d '\r')"
-test -n "$activity"
+[[ "$activity" == "$package/"* ]]
 adb shell am start -W -n "$activity"
-sleep 3
-adb exec-out screencap -p > emulator-evidence/launch.png
-for i in $(seq 1 60); do
-  adb logcat -d > emulator-evidence/menu.log
-  if grep -q SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/menu.log; then break; fi
-  sleep 2
-done
-grep -q SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/menu.log
+smash_open_picker "$package" emulator-evidence
 adb exec-out screencap -p > emulator-evidence/menu.png
-# 20:9 landscape viewport, centered 1280x720 logical gameplay.
-adb shell input tap 1134 610
-for i in $(seq 1 60); do
-  adb logcat -d > emulator-evidence/match.log
-  if grep -q SMASHFRNDS_ANDROID_MATCH_READY emulator-evidence/match.log; then break; fi
-  sleep 2
-done
-grep -q SMASHFRNDS_ANDROID_MATCH_READY emulator-evidence/match.log
-adb shell input tap 1248 642
+smash_tap_button emulator-evidence/fight-button.png "START MATCH" "FIGHT"
+smash_wait_android "$package" emulator-evidence/match.log 120 SMASHFRNDS_ANDROID_MATCH_READY
 sleep 5
 adb exec-out screencap -p > emulator-evidence/match.png
 adb logcat -d > emulator-evidence/runtime.log

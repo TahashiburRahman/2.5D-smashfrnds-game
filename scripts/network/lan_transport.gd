@@ -2,7 +2,7 @@ extends RefCounted
 ## Transport only: no combat authority, public matchmaking or UI.
 const PORT := 27842
 signal message_received(data: PackedByteArray)
-const VERSION := 2
+const VERSION := 3
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3
@@ -18,6 +18,7 @@ var remote_tick := -1
 var remote_mask := 0
 var hello_sent := false
 var incompatible := false
+var incompatible_joiner := false
 
 func host(port: int = PORT, bind_ip: String = "*") -> Error:
 	close()
@@ -45,6 +46,7 @@ func close() -> void:
 	peer = ENetMultiplayerPeer.new()
 	hosting = false
 	incompatible = false
+	incompatible_joiner = false
 	reset_remote()
 
 func reset_remote() -> void:
@@ -83,6 +85,7 @@ func handle_packet(sender: int, data: PackedByteArray) -> void:
 	if data.size() < 2:
 		return
 	if hosting and not ready and data.size() == 2 and data[0] == HELLO and sender > 1 and data[1] != VERSION:
+		incompatible_joiner = true
 		send_packet(sender, PackedByteArray([REJECT, VERSION]), true)
 		return
 	if not hosting and not ready and data.size() == 2 and data[0] == REJECT and sender == 1:
@@ -93,6 +96,7 @@ func handle_packet(sender: int, data: PackedByteArray) -> void:
 	if hosting and not ready and data.size() == 2 and data[0] == HELLO and sender > 1:
 		if send_packet(sender, PackedByteArray([ACCEPT, VERSION]), true) == OK:
 			remote_id = sender
+			incompatible_joiner = false
 			ready = true
 	elif not hosting and not ready and sender == 1 and data.size() == 2 and data[0] == ACCEPT:
 		remote_id = 1

@@ -2,7 +2,7 @@
 
 **An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
 
-[Download the latest Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.2/SmashFrnds-V4-Android-Touch.apk) · [All V4 downloads](#download-v4-for-all-platforms) · [Play the latest source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
+[Download the latest Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.3/SmashFrnds-V4-Android-Touch.apk) · [All V4 downloads](#download-v4-for-all-platforms) · [Play the latest source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
 <p align="center">
   <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
@@ -14,18 +14,18 @@
 
 ## Download V4 for all platforms
 
-**[Download all four builds in one ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.2/SmashFrnds-V4-Four-Platform.zip)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.2)
+**[Download all four builds in one ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.3/SmashFrnds-V4-Four-Platform.zip)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.3)
 
 | Platform | Latest download | Install notes |
 | --- | --- | --- |
-| Windows | [Standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.2/SmashFrnds-V4.exe) | Unsigned. Export smoke-tested on Windows. |
-| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.2/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. Export smoke-tested on both. |
-| Android | [Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.2/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64, debug-signed. Verified emulator installation and launch. |
-| iPhone | [Unsigned iPhone IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.2/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned. |
+| Windows | [Standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.3/SmashFrnds-V4.exe) | Unsigned. Export smoke-tested on Windows. |
+| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.3/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. Export smoke-tested on both. |
+| Android | [Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.3/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64, debug-signed. Verified emulator installation and launch. |
+| iPhone | [Unsigned iPhone IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.3/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned. |
 
 ### Download for Android
 
-**[Download SmashFrnds V4 Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.2/SmashFrnds-V4-Android-Touch.apk)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.2)
+**[Download SmashFrnds V4 Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.3/SmashFrnds-V4-Android-Touch.apk)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.3)
 
 This is the current Android build with the two-thumb layout, per-button settings, Taal, and both offline Arena Lab stages. It supports ARM64 and x86-64. Android may ask you to allow app installs from your browser or file manager. Since this is a newly debug-signed APK, an earlier preview with a different signature may need to be removed before installation; uninstalling clears local settings.
 
@@ -35,7 +35,7 @@ This is the current Android build with the two-thumb layout, per-button settings
 
 - **Guided launch:** An 11-fighter loading banner and Titan dash lead to Start, Mode & Arena, and then Hero Select.
 - **Widescreen and touch:** The arena stays proportional without a duplicate edge image; the picker opens Controls without requiring a fight.
-- **Optional offline heal:** Turn it on in Match Options. A clean heavy hit restores up to 8 HP, with an 18-second cooldown per fighter. Off by default; not used in Wi-Fi matches.
+- **Optional heal:** Turn it on in Match Options. A clean heavy hit restores up to 8 HP, with an 18-second cooldown per fighter. Off by default. In Wi-Fi, the host chooses and both players use the same rule.
 - **Fighter select:** Animated face-offs, character stories, and 130 optional voiced cues with captions.
 - **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
 - **Made for two thumbs:** Original touch-button sprites, with two aligned four-button clusters. Jump sits over the arrows, and Light stays at the outer edge of the attack cluster. Move, resize, and change opacity for each button, or mirror the layout.
@@ -68,11 +68,14 @@ Reach **0 HP** and you’re knocked out. Falling out of the arena costs **25 HP*
 
 In the latest source build, choose **Taal** in the normal fighter picker or tap **Featured Fighter · Taal**. He can be either player in a local match or the CPU opponent. His **Downbeat** heavy rewards timing on the rhythm. Taal is still a balance preview.
 
-Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the normal **Arena** selector. All five arenas are available offline. Hosting **Wi-Fi 1v1 Preview** still requires the original ten fighters and three arenas for protocol compatibility.
+Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the normal **Arena** selector. All five arenas and all eleven fighters are available offline and in **Wi-Fi 1v1 Preview**. Both players need the same release.
 
 In the older `v4.0.0-builds.1` release, the same offline content is in **Taal Lab · Offline**.
 
 ## Controls
+
+**Audio:** Open **Audio** from Mode & Arena, Hero Select, or the offline Pause menu. Master, Music, and SFX (including fighter voices) can be changed independently. The original Round Current track plays during matches; the optional Coinlight menu loop starts off. Audio preferences apply immediately and are saved on this device.
+
 
 | Action | Player 1 | Player 2 |
 | --- | --- | --- |
@@ -105,7 +108,7 @@ In the current release, Windows and both Mac architectures passed exported smoke
 
 [Desktop CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705775496) · [Android CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705875251) · [iPhone build CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705438933)
 
-**Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. Wi-Fi hosting stays at ten fighters and three arenas. The eleventh fighter and the two new arenas are for offline matches.
+**Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. Choose **Same Wi-Fi (1 vs 1)** in Mode & Arena and then **Wi-Fi Lobby** after selecting fighters. Wi-Fi supports all eleven fighters and five arenas. Healing is optional and follows the host’s choice.
 
 ## Older public downloads: v1.5.0
 

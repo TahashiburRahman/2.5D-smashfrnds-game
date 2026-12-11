@@ -41,5 +41,13 @@ func run() -> void:
 	client.close()
 	host.close()
 	check(not host.ready and not client.ready and host.remote_mask == 0, "Close clears held input")
+	check(host.host(server_port, "127.0.0.1") == OK and client.join("127.0.0.1", server_port) == OK,"reopen transport for version mismatch probe")
+	client.hello_sent = true
+	await pump()
+	check(client.send_packet(1,PackedByteArray([Transport.HELLO,Transport.VERSION-1]),true)==OK,"old peer submits earlier HELLO")
+	await pump()
+	check(not host.ready and not client.ready and client.incompatible and host.incompatible_joiner,"different versions reject handshake and report mismatch on both sides")
+	client.close()
+	host.close()
 	print("SMASHFRNDS_LAN_TRANSPORT_RESULT checks=%d failures=%d" % [checks,failures])
 	quit(0 if failures == 0 else 1)

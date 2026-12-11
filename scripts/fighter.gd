@@ -2,6 +2,7 @@ extends CharacterBody2D
 ## Physics and animation state machine. Origin is at the fighter's feet.
 signal strike(attacker, heavy: bool)
 signal rush_contact(attacker)
+signal movement_cue(action_name: StringName)
 var fighter_name := "Fighter"
 var player := 1
 var cpu := false
@@ -364,6 +365,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.x = facing*float(profile["dodge_speed"])
 			art.play(&"dodge")
+			movement_cue.emit(&"dash")
 		elif guard:
 			velocity.x = move_toward(velocity.x,0,2200*delta)
 			clip(&"block")
@@ -393,6 +395,7 @@ func _physics_process(delta: float) -> void:
 				coyote = 0
 				jumps -= 1
 				velocity.y = -float(profile["jump"])
+				movement_cue.emit(&"jump")
 			if not is_on_floor() or velocity.y < 0:
 				clip(&"jump" if velocity.y < 0 else &"fall")
 			elif absf(velocity.x) > 30:

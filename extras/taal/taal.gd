@@ -1,5 +1,5 @@
 extends "res://scripts/fighter.gd"
-## Experimental offline fighter; excluded from exports.
+## Experimental rhythm fighter, available offline and in Wi-Fi 1v1.
 const BEAT_PERIOD := 1.2
 const BEAT_WINDOW := 0.12
 const MISTIMED_RECOVERY := 0.34

@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Session = preload("res://scripts/network/lan_session.gd")
-class AndroidMenu extends "res://scripts/main.gd":
+class AndroidMenu extends "res://scripts/standard_game.gd":
 	func runtime_platform() -> String:
 		return "Android"
 
@@ -9,6 +9,8 @@ var game
 var adapter
 var checks := 0
 var failures := 0
+var expanded := ""
+var healing := false
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -31,13 +33,21 @@ func wait_until(checkpoint: Callable, seconds: float = 4.0) -> bool:
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var mode := args[0]
-	if mode not in ["host","client"] or args.size() not in [3,4]:
+	if mode not in ["host","client"] or args.size()<3:
 		quit(2)
 		return
 	var port := int(args[1])
+	if "--expanded-heal" in args:
+		expanded = "storm_observatory"
+		healing = true
+	elif "--expanded-no-heal" in args:
+		expanded = "ferry_ghat"
+	# Make the guest's local rule deliberately opposite to the host's selection.
+	# Its HUD and gameplay must still follow the host.
 	game = AndroidMenu.new() if "--touch-match" in args and mode == "client" else load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	adapter = game.lan
+	game.recovery_enabled = healing if mode=="host" else not healing
 	if not check(adapter != null, "main loads opt-in LAN adapter"):
 		quit(1)
 		return
@@ -56,8 +66,10 @@ func roster_index(id: String) -> int:
 	return -1
 
 func run_host(port: int) -> void:
-	game.pick1.select(roster_index("volt"))
+	game.pick1.select(roster_index("taal" if not expanded.is_empty() else "volt"))
 	game.pick2.select(roster_index("blaze"))
+	if not expanded.is_empty():
+		game.pickmap.select(4 if healing else 3)
 	adapter.open_lobby()
 	if not check(adapter.open_connection(true,"127.0.0.1",port) == OK, "host lobby starts"):
 		return
@@ -72,6 +84,25 @@ func run_host(port: int) -> void:
 	var lane: float = first.floor_y
 	first.position = Vector2(585,lane-8)
 	second.position = Vector2(635,lane-8)
+	check(game.recovery_active==healing,"host selects the healing rule")
+	if not expanded.is_empty():
+		check(adapter.session.config.z==(4 if healing else 3) and first.fighter_id=="taal","host starts Taal on requested new arena")
+		first.damage = 20.0
+		first.facing = 1
+		await create_timer(0.10).timeout
+		first.beat_phase = 0.0
+		Input.action_press("p1_heavy")
+		for i in range(3):
+			await physics_frame
+		Input.action_release("p1_heavy")
+		if not check(await wait_until(func(): return second.health() < 100.0),"Taal lands real heavy input"):
+			return
+		check(is_equal_approx(first.health(),88.0 if healing else 80.0),"heavy applies only the host-selected heal")
+		check(game.recovery_labels.size()==(2 if healing else 0),"host shows cooldown only when healing is enabled")
+		await create_timer(0.35).timeout
+		first.position = Vector2(585,lane-8)
+		second.position = Vector2(635,lane-8)
+		first.invuln = 0.0
 	first.damage = 98.0
 	check(not first.cpu and not second.cpu and second.external_input.is_valid(), "remote fighter uses dedicated input, not CPU or host keys")
 	if not check(await wait_until(func(): return game.ended), "remote P1 light causes real host KO"):
@@ -82,13 +113,24 @@ func run_host(port: int) -> void:
 	press_rematch()
 	if not check(await wait_until(func(): return adapter.active_epoch == 2 and game.running), "mutual rematch enters new gameplay"):
 		return
-	check(game.fighters[0].health() == 100.0 and game.fighters[1].health() == 100.0, "rematch restores both health bars")
+	check(game.fighters[0].health() == 100.0 and game.fighters[1].health() == 100.0 and game.recovery_active==healing, "rematch restores HP and preserves the host rule")
 	check(await wait_until(func(): return is_instance_valid(game.menu) and not game.running and adapter.session == null), "guest leaves and host returns to menu")
 
 func run_client(port: int) -> void:
 	adapter.open_lobby()
 	if not check(adapter.open_connection(false,"127.0.0.1",port) == OK, "guest lobby connects"):
 		return
+	if not expanded.is_empty():
+		if not check(await wait_until(func(): return adapter.active_epoch==1 and game.fighters.size()==2 and game.fighters[1].health()<100.0),"guest receives real Taal heavy hit"):
+			return
+		check(game.fighters[0].fighter_id=="taal" and game.stage_root.get_child(0).texture.resource_path.contains(expanded),"guest loads Taal and requested new arena")
+		check(game.recovery_active==healing and is_equal_approx(game.fighters[0].health(),88.0 if healing else 80.0),"guest sees exact host-selected rule and HP despite opposite local rule")
+		check(game.recovery_labels.size()==(2 if healing else 0),"guest only shows healing HUD for host-enabled rounds")
+		if healing:
+			check(game.recovery_labels[0].text.begins_with("HEAL: 1") and game.recovery_labels[1].text=="HEAL: LAND HEAVY","guest receives independent host cooldown on both slots")
+		var state: int = adapter.session.latest_snapshot.hud_state[2]
+		var meter: ProgressBar = game.taal_hud[0][1]
+		check(state!=0 and absf(meter.value-100.0*float(state & Session.TAAL_PHASE_MASK)/Session.TAAL_PHASE_MS)<0.02,"guest Taal rhythm HUD mirrors authoritative phase")
 	if not check(await wait_until(func(): return adapter.active_epoch == 1 and game.fighters.size() == 2 and game.fighters[0].health() < 3.0), "guest renders actual host HP and position"):
 		return
 	check_touch_leave_caption()
@@ -109,7 +151,7 @@ func run_client(port: int) -> void:
 	if not check(await wait_until(func(): return adapter.active_epoch == 2 and game.running), "guest rematch starts"):
 		return
 	check(game.fighters[0].health() == 100.0 and game.fighters[1].health() == 100.0, "guest rematch resets displayed HP")
-	check(game.fighters[0].fighter_name == "Volt" and game.fighters[1].fighter_name == "Blaze", "match config preserved")
+	check(game.fighters[0].fighter_name == ("Volt" if expanded.is_empty() else "Taal") and game.fighters[1].fighter_name == "Blaze" and game.recovery_active==healing, "match config preserved")
 	check_touch_leave_caption()
 	if is_instance_valid(game.mobile_pause):
 		game.mobile_pause.pressed.emit()

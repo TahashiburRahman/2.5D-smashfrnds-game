@@ -12,6 +12,7 @@ var host_ip: OptionButton
 var join_ip: LineEdit
 var start_button: Button
 var wanted_config := Vector3i.ZERO
+var wanted_recovery := false
 var active_epoch := 0
 var snapshot_tick := 0
 var applied_tick := -1
@@ -33,11 +34,8 @@ func add_menu_button(parent: Control) -> void:
 
 func open_lobby() -> void:
 	wanted_config = Vector3i(game.pick1.selected,game.pick2.selected,game.pickmap.selected)
-	var offline_selection := not Session.valid_config(wanted_config.x,wanted_config.y,wanted_config.z)
-	if offline_selection:
-		# Joining is still fine: the peer's validated picks replace local ones.
-		# Hosting with incompatible offline picks would otherwise silently fail at START.
-		game.selection = [game.mode.selected,wanted_config.x,wanted_config.y,wanted_config.z]
+	wanted_recovery = game.recovery_enabled
+	game.selection = [game.mode.selected,wanted_config.x,wanted_config.y,wanted_config.z]
 	game.menu.hide()
 	lobby = game.screen()
 	var card: Control = game.panel(lobby,Rect2(300,140,680,440),Color("142132"))
@@ -60,7 +58,7 @@ func open_lobby() -> void:
 			status.text = "Connect to Wi-Fi before hosting."
 			return
 		open_connection(true,host_ip.get_item_text(host_ip.selected)))
-	host_button.disabled = host_ip.disabled or offline_selection
+	host_button.disabled = host_ip.disabled
 	game.text_at(card,"Join address",Vector2(36,180),18)
 	join_ip = LineEdit.new()
 	join_ip.position = Vector2(194,170)
@@ -69,10 +67,13 @@ func open_lobby() -> void:
 	join_ip.max_length = 15
 	card.add_child(join_ip)
 	game.button_at(card,"JOIN",Rect2(460,170,182,44),func(): open_connection(false,join_ip.text.strip_edges()))
-	var guidance := "Host picks both fighters and the arena on the main screen."
-	if offline_selection:
-		guidance = "Taal and the two new arenas are offline-only. Join a host, or go back and pick original fighters and an original arena to host."
-	status = game.text_at(card,guidance,Vector2(36,248),17)
+	var rules := "Healing on" if wanted_recovery else "Healing off"
+	var summary := "%s vs %s  /  %s  /  %s" % [game.catalog.roster[wanted_config.x].name,game.catalog.roster[wanted_config.y].name,game.arena_pool[wanted_config.z].name,rules]
+	var config_summary: Label = game.muted_at(card,summary,Vector2(36,229),16)
+	config_summary.name = &"HostMatchSummary"
+	config_summary.size = Vector2(606,26)
+	config_summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status = game.text_at(card,"Host's setup governs both players.",Vector2(36,264),17)
 	status.size = Vector2(606,52)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	start_button = game.button_at(card,"START MATCH",Rect2(348,330,294,52),request_start)
@@ -92,7 +93,7 @@ static func is_private_ipv4(address: String) -> bool:
 
 func open_connection(as_host: bool, address: String, port: int = Transport.PORT) -> Error:
 	if as_host and not Session.valid_config(wanted_config.x,wanted_config.y,wanted_config.z):
-		set_status("Pick original fighters and an original arena before hosting.")
+		set_status("Choose valid fighters and an arena before hosting.")
 		return ERR_INVALID_PARAMETER
 	if not is_private_ipv4(address):
 		set_status("Enter the host’s private IPv4 address.")
@@ -123,9 +124,9 @@ func sync_lobby() -> void:
 func request_start() -> void:
 	if session and session.transport.hosting and session.transport.ready:
 		if not Session.valid_config(wanted_config.x,wanted_config.y,wanted_config.z):
-			set_status("Pick original fighters and an original arena before hosting.")
+			set_status("Choose valid fighters and an arena before hosting.")
 			return
-		session.start_match(wanted_config.x,wanted_config.y,wanted_config.z)
+		session.start_match(wanted_config.x,wanted_config.y,wanted_config.z,wanted_recovery)
 
 func is_lan_match() -> bool:
 	return active_epoch > 0 and session != null
@@ -144,9 +145,11 @@ func tick() -> void:
 		return
 	if is_instance_valid(lobby):
 		if session.transport.incompatible:
-			set_status("Different build protocol. Both players need the same preview build.")
+			set_status("Incompatible version. Download the same SmashFrnds release on both devices.")
 		elif session.transport.ready:
 			set_status("Connected. Start when ready." if session.transport.hosting else "Connected. Waiting for the host to start.")
+		elif session.transport.hosting and session.transport.incompatible_joiner:
+			set_status("A player tried to join with an incompatible build. Use the same SmashFrnds release.")
 		elif not session.transport.hosting and Time.get_ticks_msec()-started_at_ms > 8000:
 			session.close()
 			session = null
@@ -162,7 +165,7 @@ func tick() -> void:
 		remote_held = session.remote_input()
 		remote_edges = session.take_remote_edges()
 		if session.phase == Session.Phase.RESULTS and session.local_wants_rematch and session.remote_wants_rematch:
-			session.start_match(wanted_config.x,wanted_config.y,wanted_config.z)
+			session.start_match(wanted_config.x,wanted_config.y,wanted_config.z,wanted_recovery)
 		elif game.running and session.phase == Session.Phase.MATCH:
 			snapshot_tick += 1
 			if snapshot_tick % 2 == 0:
@@ -188,6 +191,12 @@ func load_match() -> void:
 	applied_tick = -1
 	snapshot_tick = 0
 	var config: Vector3i = session.config
+	if config.x >= game.catalog.roster.size() or config.y >= game.catalog.roster.size() or config.z >= game.arena_pool.size():
+		# Defense in depth if a custom build omits one of the public assets.
+		clear_connection()
+		game.show_menu()
+		game.text_at(game.menu,"Wi-Fi match content unavailable in this build.",Vector2(32,683),16)
+		return
 	game.selection = [1,config.x,config.y,config.z]
 	game.start_match()
 	if session.transport.hosting:
@@ -221,7 +230,12 @@ func publish_snapshot(reliable: bool) -> void:
 			shots.append([shot.position,shot.tint.to_rgba32()])
 			if shots.size() == Session.MAX_PROJECTILES:
 				break
-	session.send_snapshot(snapshot_tick,a.position,b.position,a.health(),b.health(),game.time_left,poses,shots,reliable)
+	var state := PackedInt32Array([0,0,0,0])
+	for i in range(2):
+		if game.recovery_active:
+			state[i] = clampi(roundi((game.time_left-game.recovery_ready_at[i])*1000.0),0,Session.RECOVERY_MAX_MS)
+		state[i+2] = game.network_taal_hud_state(i)
+	session.send_snapshot(snapshot_tick,a.position,b.position,a.health(),b.health(),game.time_left,poses,shots,reliable,state)
 
 func apply_snapshot() -> void:
 	var frame: Dictionary = session.latest_snapshot
@@ -241,6 +255,9 @@ func apply_snapshot() -> void:
 		fighter.art.flip_h = (flags & 1) != 0
 		fighter.shield.visible = (flags & 2) != 0
 		fighter.visible = (flags & 4) == 0
+		if game.recovery_active:
+			game.recovery_ready_at[i] = game.time_left-float(frame.hud_state[i])*0.001
+		game.apply_network_taal_hud(i,frame.hud_state[i+2])
 	if is_instance_valid(projection):
 		projection.set_shots(frame.shots)
 	game.update_hud()

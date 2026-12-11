@@ -30,6 +30,12 @@ git -C "$repo" diff --quiet HEAD || { echo 'Commit tracked changes before claimi
 # Reproduce the committed source in a private directory; no untracked files or generated cache enter the pack.
 mkdir "$out/source" "$out/xcode"
 git -C "$repo" archive HEAD | tar -x -C "$out/source"
+expected_version="$(sed -n 's/^config\/version="\([0-9][0-9.]*\)"$/\1/p' "$out/source/project.godot")"
+[[ "$expected_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+  echo 'Expected one numeric project config/version (major.minor.patch).' >&2
+  exit 1
+}
+printf '%s\n' "$expected_version" > "$out/expected-version.txt"
 # Apply iPhone-only sensor landscape to the archived source, not the shared Android config.
 python3 - "$out/source/project.godot" <<'PYCFG'
 import pathlib, re, sys
@@ -78,7 +84,7 @@ plist="$app/Info.plist"
 plutil -lint "$plist"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$plist")" == iPhoneSimulator ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" == "$bundle" ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" == 4.0.0 ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" == "$expected_version" ]]
 /usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' "$plist" >"$out/lan-description.txt"
 binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
 xcrun lipo "$app/$binary" -verify_arch arm64

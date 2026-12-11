@@ -1,5 +1,15 @@
 # Changelog
 
+## V4.0.3: expanded same-Wi-Fi and audio
+
+- Same-Wi-Fi support now covers all 11 fighters and five arenas, with optional host-controlled healing. Both machines need the new protocol.
+- Added Master, Music, and SFX controls, original fight music, and distinct impact, block, jump, dash, and KO cues.
+- Retuned Titan’s delivery without changing his lines.
+
+## Unreleased: audio options
+
+- Added persistent Master, Music, and SFX controls to setup, fighter select, and offline pause. The Coinlight menu loop can be enabled from Audio without a launch flag. Added the original Round Current battle loop and synthesized impact, block, jump, dash, and KO effects.
+
 ## V4.0.2: optional recovery
 
 - Added optional offline healing on a clean heavy hit, capped at 8 HP and on an 18-second per-fighter cooldown. Neither knockouts nor the Wi-Fi rules change.

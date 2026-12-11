@@ -53,6 +53,8 @@ func setup(layer: CanvasLayer, data: Dictionary) -> void:
 	panel.add_child(label)
 	voice = AudioStreamPlayer.new()
 	voice.volume_db = -8.0
+	if AudioServer.get_bus_index(&"SFX") >= 0:
+		voice.bus = &"SFX"
 	add_child(voice)
 	hide_timer = Timer.new()
 	hide_timer.one_shot = true

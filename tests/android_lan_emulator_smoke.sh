@@ -4,6 +4,7 @@ set -Eeuo pipefail
 apk="${1:?Usage: GODOT=/path/to/godot bash tests/android_lan_emulator_smoke.sh PREVIEW.apk}"
 : "${GODOT:?An exact-version Linux Godot executable is required}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$root/tests/android_guided_capture.sh"
 evidence="${LAN_EVIDENCE_DIR:-$root/android-lan-evidence}"
 mkdir -p "$evidence"
 package="${LAN_ANDROID_PACKAGE:-}"
@@ -63,10 +64,7 @@ wait_for_guest() {
     printf 'Missing Android marker: %s\n' "$marker" >&2
     return 1
 }
-if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]]; then
-    echo 'Refusing to change display or app data on a physical Android device.' >&2
-    exit 1
-fi
+smash_require_emulator
 adb install -r "$apk"
 # Use a fresh CI emulator; clear preview package data for default controls.
 adb shell pm clear "$package" | grep -Fx Success
@@ -80,9 +78,9 @@ activity="$(adb shell cmd package resolve-activity --brief -a android.intent.act
 adb logcat -c
 launch_attempted=1
 adb shell am start -W -n "$activity"
-wait_for_guest SMASHFRNDS_ANDROID_MENU_READY 60
-# A 16:9 test viewport tests fixed lobby positions independently of wide-screen UX.
-adb shell input tap 1115 680
+smash_open_picker "$package" "$evidence"
+smash_tap_button "$evidence/lan-button.png" "WI-FI 1V1 PREVIEW"
+# The rest of the lobby and in-match probe use a 16:9 emulator viewport.
 wait_for_guest SMASHFRNDS_ANDROID_LAN_LOBBY_READY 10
 adb exec-out screencap -p > "$evidence/lobby.png"
 XDG_DATA_HOME="$host_user" "$GODOT" --headless --path "$root" --script res://tests/android_lan_host_probe.gd -- --smashfrnds-lan-preview > "$host_log" 2>&1 &

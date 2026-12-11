@@ -19,5 +19,6 @@
     "titan": "am_fenrir",
     "volt": "am_echo"
   },
-  "casting_note": "Thorn uses a measured UK-English masculine stock voice to match the bearded caretaker design. The original bio does not specify pronouns."
+  "casting_note": "Thorn uses a measured UK-English masculine stock voice to match the bearded caretaker design. The original bio does not specify pronouns.",
+  "titan_processing_note": "Titan retains Kokoro am_fenrir stock voice and existing dialogue. All 13 clips are pitch-shifted down two semitones at unchanged duration, with formants preserved and light EQ. No new model, voice imitation, or recordings were added."
 }

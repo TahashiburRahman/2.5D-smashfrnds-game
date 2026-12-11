@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MARKER = "SMASHFRNDS_LAN_LISTENING"
 
 
-def run(engine: str, scene: str, touch_match: bool = False) -> None:
+def run(engine: str, scene: str, touch_match: bool = False, extra: str = "") -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.bind(("127.0.0.1", 0))
         port = str(probe.getsockname()[1])
@@ -21,6 +21,8 @@ def run(engine: str, scene: str, touch_match: bool = False) -> None:
     optional = ["--smashfrnds-lan-preview"] if scene == "match" else []
     if touch_match and scene == "match":
         optional.append("--touch-match")
+    if extra:
+        optional.append(extra)
     with subprocess.Popen(command + ["host", port] + optional, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as host:
         try:
             # A reader thread also works with Windows subprocess pipes.
@@ -63,9 +65,14 @@ if __name__ == "__main__":
     parser.add_argument("--godot", default=os.getenv("GODOT", "godot"))
     parser.add_argument("--probe", choices=("session", "match", "both"), default="both")
     parser.add_argument("--touch-match", action="store_true", help="Simulate the Android HUD on the match client")
+    parser.add_argument("--expanded", action="store_true", help="Run Ferry Ghat with heal off and Storm Observatory with heal on")
     args = parser.parse_args()
     try:
         for scene in ("session", "match") if args.probe == "both" else (args.probe,):
             run(args.godot, scene, args.touch_match)
+            if args.expanded and scene == "match":
+                for extra in ("--expanded-no-heal", "--expanded-heal"):
+                    print(f"LAN scenario: {extra}", flush=True)
+                    run(args.godot, scene, args.touch_match, extra)
     except (RuntimeError, subprocess.TimeoutExpired, TimeoutError) as error:
         sys.exit(str(error))

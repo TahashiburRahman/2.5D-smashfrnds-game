@@ -1,5 +1,6 @@
 extends "res://scripts/main.gd"
-## Main picker with expanded offline content; LAN continues using the legacy index ranges.
+## Main picker with eleven fighters and five arenas in offline play and Wi-Fi.
+const Session = preload("res://scripts/network/lan_session.gd")
 const Taal = preload("res://extras/taal/taal.gd")
 const TaalVisuals = preload("res://extras/taal/taal_visuals.gd")
 
@@ -47,7 +48,7 @@ func show_taal_lab_button(shell: Control) -> void:
 		if tile:
 			tile.pressed.emit())
 	button.name = &"FeaturedTaal"
-	button.tooltip_text = "Choose Taal for the selected slot. Available in offline matches."
+	button.tooltip_text = "Choose Taal for the selected slot. Available offline and in Wi-Fi 1v1."
 
 func create_hud(stage_name: String) -> void:
 	super.create_hud(stage_name)
@@ -66,13 +67,30 @@ func create_hud(stage_name: String) -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	if not running or paused or ended or not is_instance_valid(hud):
+	if not running or paused or ended or not is_instance_valid(hud) or (lan and lan.is_guest_match()):
 		return
 	for i in taal_hud:
-		var fighter = fighters[i]
-		var note: Label = taal_hud[i][0]
-		var meter: ProgressBar = taal_hud[i][1]
-		meter.value = 100.0*fighter.beat_phase/Taal.BEAT_PERIOD
-		note.text = "DOWNBEAT OPEN" if fighter.beat_open() else "DOWNBEAT  /  Wait for gold"
-		if fighter.attack_heavy and fighter.attack_left>0.0:
-			note.text = "DOWNBEAT  /  " + fighter.last_heavy
+		apply_network_taal_hud(i,network_taal_hud_state(i))
+
+func network_taal_hud_state(slot: int) -> int:
+	var fighter := fighters[slot] as Taal
+	if not fighter:
+		return 0
+	var phase_ms := clampi(floori(fighter.beat_phase*1000.0),0,Session.TAAL_PHASE_MS-1)
+	var flag := Session.TAAL_OPEN_FLAG if fighter.beat_open() else 0
+	var heavy := 0
+	if fighter.attack_heavy and fighter.attack_left>0.0:
+		heavy = 1 if fighter.last_heavy=="ON BEAT" else 2
+	return phase_ms | flag | (heavy << Session.TAAL_HEAVY_SHIFT)
+
+func apply_network_taal_hud(slot: int,state: int) -> void:
+	if not taal_hud.has(slot):
+		return
+	var note: Label = taal_hud[slot][0]
+	var meter: ProgressBar = taal_hud[slot][1]
+	meter.value = 100.0*float(state & Session.TAAL_PHASE_MASK)/float(Session.TAAL_PHASE_MS)
+	var heavy := state >> Session.TAAL_HEAVY_SHIFT
+	if heavy > 0:
+		note.text = "DOWNBEAT  /  ON BEAT" if heavy==1 else "DOWNBEAT  /  OFF BEAT"
+	else:
+		note.text = "DOWNBEAT OPEN" if (state & Session.TAAL_OPEN_FLAG)!=0 else "DOWNBEAT  /  Wait for gold"

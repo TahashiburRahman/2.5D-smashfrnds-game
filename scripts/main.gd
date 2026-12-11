@@ -11,10 +11,19 @@ const MobileControls = preload("res://scripts/mobile_controls.gd")
 const MobilePlatform = preload("res://scripts/mobile_platform.gd")
 const LanGame = preload("res://scripts/network/lan_game.gd")
 const FighterDialogue = preload("res://scripts/fighter_dialogue.gd")
+const AudioMix = preload("res://scripts/audio_mix.gd")
+const BattleAudio = preload("res://scripts/battle_audio.gd")
 var fighter_dialogue: FighterDialogue
 const MENU_MUSIC_PATH := "res://assets/audio/menu/smashfrnds-coinlight.ogg"
 const MENU_MUSIC_DUCK_DB := -14.0
 var menu_music: AudioStreamPlayer
+var audio_mix := AudioMix.new()
+var battle_audio: BattleAudio
+var audio_panel: Control
+var audio_origin: Control
+var audio_focus: Control
+var audio_save_timer: Timer
+var audio_restore_focus := false
 var lan: RefCounted
 const VIEW := Vector2(1280,720)
 const ACCENT := Color("dfb975")
@@ -40,6 +49,7 @@ var mobile_inset_poll := 0.0
 var mobile_loading_cover: ColorRect
 var menu: Control
 var guided_setup := false
+var guided_wi_fi := false
 var reflow_picker: Callable
 var hud: Control
 var mobile_controls: MobileControls
@@ -129,6 +139,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	install_inputs()
 	load_graphics_settings()
+	audio_mix.load_preferences()
+	if "--smashfrnds-menu-music" in OS.get_cmdline_user_args():
+		audio_mix.menu_music_enabled = true
+	battle_audio = BattleAudio.new()
+	add_child(battle_audio)
+	audio_save_timer = Timer.new()
+	audio_save_timer.one_shot = true
+	audio_save_timer.wait_time = 0.25
+	audio_save_timer.timeout.connect(save_audio_settings)
+	add_child(audio_save_timer)
 	ui = CanvasLayer.new()
 	add_child(ui)
 	if uses_touch_ui():
@@ -167,7 +187,10 @@ func _ready() -> void:
 	fps_label.hide()
 	if catalog.initialize():
 		arena_pool = catalog.maps_for_offline_lab(requests_arena_lab())
-		if "--smashfrnds-menu-music" in OS.get_cmdline_user_args():
+		if lan and requests_arena_lab() and (catalog.roster.size()!=11 or arena_pool.size()!=5):
+			# A partial asset pack remains playable offline, but cannot join the full roster protocol.
+			lan = null
+		if audio_mix.menu_music_enabled:
 			setup_menu_music()
 		if is_instance_valid(fighter_dialogue):
 			fighter_dialogue.lines = FighterDialogue.lines_from_roster(catalog.roster)
@@ -193,6 +216,8 @@ func _ready() -> void:
 			get_tree().quit(1)
 
 func setup_menu_music() -> void:
+	if is_instance_valid(menu_music):
+		return
 	if not ResourceLoader.exists(MENU_MUSIC_PATH,"AudioStreamOggVorbis"):
 		return
 	var stream := load(MENU_MUSIC_PATH) as AudioStreamOggVorbis
@@ -201,6 +226,7 @@ func setup_menu_music() -> void:
 	stream.loop = true
 	menu_music = AudioStreamPlayer.new()
 	menu_music.stream = stream
+	menu_music.bus = &"Music"
 	add_child(menu_music)
 
 func stop_menu_music() -> void:
@@ -210,7 +236,8 @@ func stop_menu_music() -> void:
 func update_menu_music() -> void:
 	if not is_instance_valid(menu_music):
 		return
-	if match_loading or running or ended or (arcade and arcade.active) or not is_instance_valid(menu) or not menu.is_visible_in_tree():
+	var menu_open := is_instance_valid(menu) and (menu.is_visible_in_tree() or (is_instance_valid(audio_panel) and audio_origin == menu))
+	if not audio_mix.menu_music_enabled or match_loading or running or ended or (arcade and arcade.active) or not menu_open:
 		stop_menu_music()
 		return
 	var caption_visible := is_instance_valid(fighter_dialogue) and fighter_dialogue.active_kind != ""
@@ -305,6 +332,79 @@ func update_mobile_setting_labels() -> void:
 		mobile_opacity_button.text = "DEFAULT OPACITY: "+MobileControls.OPACITY_NAMES[mobile_opacity_index]
 	if is_instance_valid(mobile_hand_button):
 		mobile_hand_button.text = "LAYOUT: "+("LEFT-HANDED" if mobile_mirrored else "RIGHT-HANDED")
+
+func save_audio_settings() -> void:
+	if audio_mix.save_preferences() != OK:
+		push_warning("Unable to save audio preferences")
+
+func flush_audio_settings() -> void:
+	if is_instance_valid(audio_save_timer) and not audio_save_timer.is_stopped():
+		audio_save_timer.stop()
+		save_audio_settings()
+
+func open_audio_settings(origin: Control) -> void:
+	if is_instance_valid(audio_panel) or not is_instance_valid(origin):
+		return
+	audio_origin = origin
+	audio_focus = get_viewport().gui_get_focus_owner()
+	audio_restore_focus = not uses_touch_ui() and is_instance_valid(audio_focus)
+	origin.hide()
+	audio_panel = screen()
+	audio_panel.name = &"AudioSettings"
+	var card := panel(audio_panel,Rect2(322,100,636,520),Color("0c1722"))
+	text_at(card,"AUDIO SETTINGS",Vector2(36,24),34)
+	muted_at(card,"Music includes menu and battle tracks.",Vector2(36,70),19)
+	for i in range(AudioMix.BUSES.size()):
+		var bus: StringName = AudioMix.BUSES[i]
+		var y := 112+float(i)*80
+		text_at(card,String(bus),Vector2(36,y),23)
+		var amount := muted_at(card,"%d%%" % audio_mix.levels[bus],Vector2(500,y),21)
+		amount.size.x = 100
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var slider := HSlider.new()
+		slider.name = StringName("%sVolume" % bus)
+		slider.position = Vector2(36,y+30)
+		slider.size = Vector2(564,48)
+		slider.max_value = 100
+		slider.step = 1
+		slider.tick_count = 0
+		slider.value = audio_mix.levels[bus]
+		slider.tooltip_text = "%s volume" % bus
+		card.add_child(slider)
+		slider.value_changed.connect(func(value: float):
+			audio_mix.set_level(bus,roundi(value))
+			amount.text = "%d%%" % roundi(value)
+			audio_save_timer.start())
+	var toggle := button_at(card,"",Rect2(36,362,564,56),func(): pass)
+	toggle.name = &"MenuMusicToggle"
+	toggle.toggle_mode = true
+	toggle.set_pressed_no_signal(audio_mix.menu_music_enabled)
+	toggle.text = "MENU MUSIC: ON" if toggle.button_pressed else "MENU MUSIC: OFF"
+	toggle.toggled.connect(func(enabled: bool):
+		audio_mix.menu_music_enabled = enabled
+		toggle.text = "MENU MUSIC: ON" if enabled else "MENU MUSIC: OFF"
+		if enabled:
+			setup_menu_music()
+		audio_save_timer.start())
+	var done := button_at(card,"DONE",Rect2(36,438,564,56),close_audio_settings)
+	done.name = &"CloseAudioSettings"
+	style_button(done,true)
+	if not uses_touch_ui():
+		audio_panel.find_child("MasterVolume",true,false).grab_focus()
+
+func close_audio_settings() -> void:
+	if not is_instance_valid(audio_panel):
+		return
+	flush_audio_settings()
+	audio_panel.hide()
+	audio_panel.queue_free()
+	audio_panel = null
+	if is_instance_valid(audio_origin):
+		audio_origin.show()
+		if audio_restore_focus and is_instance_valid(audio_focus):
+			audio_focus.grab_focus()
+	audio_origin = null
+	audio_focus = null
 
 func show_menu_touch_settings() -> void:
 	if not uses_touch_ui() or not is_instance_valid(menu) or is_instance_valid(overlay):
@@ -540,6 +640,8 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 	return node
 
 func clear_match() -> void:
+	close_audio_settings()
+	battle_audio.stop_round()
 	stop_menu_music()
 	if is_instance_valid(fighter_dialogue):
 		fighter_dialogue.clear_context()
@@ -600,6 +702,8 @@ func show_match_setup() -> void:
 	else:
 		rule(menu,Rect2(Vector2.ZERO,VIEW),Color("101923"))
 	var card := panel(menu,Rect2(84,74,1112,572),Color("111b25"))
+	var audio := button_at(card,"AUDIO",Rect2(590,26,146,64),open_audio_settings.bind(menu))
+	audio.name = &"SetupAudioSettings"
 	if uses_touch_ui():
 		var setup_controls := button_at(card,"CONTROLS",Rect2(762,26,152,64),show_menu_touch_settings)
 		setup_controls.name = &"MenuTouchSettings"
@@ -615,7 +719,12 @@ func show_match_setup() -> void:
 	var selected_stage := text_at(card,"",Vector2(522,482),26)
 	muted_at(card,"Game mode",Vector2(36,153),20)
 	var modes: Array = ["Player vs CPU"] if uses_touch_ui() else ["Player vs CPU","Local 1 vs 1"]
-	var setup_mode := option_at(card,Rect2(36,184,432,66),modes,selection[0])
+	var wifi_index := -1
+	if lan:
+		wifi_index = modes.size()
+		modes.append("Same Wi-Fi (1 vs 1)")
+	var initial_mode: int = wifi_index if guided_wi_fi and lan else selection[0]
+	var setup_mode := option_at(card,Rect2(36,184,432,66),modes,initial_mode)
 	setup_mode.name = &"SetupMode"
 	setup_mode.add_theme_font_size_override("font_size",24)
 	muted_at(card,"Arena",Vector2(36,276),20)
@@ -633,7 +742,8 @@ func show_match_setup() -> void:
 	preview.call(setup_map.selected)
 	muted_at(card,"Next: Choose your fighters",Vector2(36,398),20)
 	var ready := button_at(card,"READY  ›",Rect2(36,458,432,76),func():
-		selection[0] = setup_mode.selected
+		guided_wi_fi = wifi_index >= 0 and setup_mode.selected == wifi_index
+		selection[0] = 0 if guided_wi_fi else setup_mode.selected
 		selection[3] = setup_map.selected
 		show_menu()
 		if OS.has_feature("android"):
@@ -670,6 +780,8 @@ func show_menu() -> void:
 	shell.name = &"PickerShell"
 	text_at(shell,"SMASHFRNDS",Vector2(24,8),41)
 	muted_at(shell,"Choose your fighters",Vector2(27,57),19)
+	var audio := button_at(shell,"AUDIO",Rect2(696,18,76,64) if uses_touch_ui() else Rect2(890,18,144,64),open_audio_settings.bind(menu))
+	audio.name = &"MenuAudioSettings"
 	var show_exit := runtime_platform() != "iOS"
 	if uses_touch_ui():
 		var controls := button_at(shell,"CONTROLS",Rect2(782,18,152,64),show_menu_touch_settings)
@@ -741,7 +853,7 @@ func show_menu() -> void:
 		selection[0] = 0
 		mode = option_at(setup,Rect2(18,86,252,52),["Player vs CPU"],0)
 		mode.hide()
-		text_at(setup,"Player vs CPU",Vector2(18,88),22)
+		text_at(setup,"Same Wi-Fi (1 vs 1)" if guided_wi_fi else "Player vs CPU",Vector2(18,88),22)
 	else:
 		mode = option_at(setup,Rect2(18,86,252,52),["Player vs CPU","Local 1 vs 1"],selection[0])
 	muted_at(setup,"Arena",Vector2(18,155),16)
@@ -753,7 +865,7 @@ func show_menu() -> void:
 		mode.hide()
 		pickmap.hide()
 		if not uses_touch_ui():
-			text_at(setup,mode.get_item_text(mode.selected),Vector2(18,88),22)
+			text_at(setup,"Same Wi-Fi (1 vs 1)" if guided_wi_fi else mode.get_item_text(mode.selected),Vector2(18,88),22)
 		text_at(setup,pickmap.get_item_text(pickmap.selected),Vector2(18,181),18)
 		var change := button_at(setup,"CHANGE MODE / ARENA",Rect2(18,203,252,40),func():
 			selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
@@ -771,9 +883,9 @@ func show_menu() -> void:
 	for level in CpuDifficulty.NAMES:
 		cpu_labels.append("CPU: " + level)
 	cpu_difficulty_option = option_at(details,Rect2(0,0,252,43),cpu_labels,cpu_difficulty)
-	cpu_difficulty_option.disabled = mode.selected != 0
+	cpu_difficulty_option.disabled = guided_wi_fi or mode.selected != 0
 	cpu_difficulty_option.item_selected.connect(func(index: int): cpu_difficulty = index)
-	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = index != 0)
+	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = guided_wi_fi or index != 0)
 	var graphics_labels: Array = []
 	for preset in Graphics.NAMES:
 		graphics_labels.append("Graphics: " + preset)
@@ -782,7 +894,7 @@ func show_menu() -> void:
 	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
 	var recovery_option := option_at(details,Rect2(0,92,252,43),["Heal: Off","Heal: Heavy hits"],int(recovery_enabled))
 	recovery_option.name = &"OfflineRecoveryOption"
-	recovery_option.tooltip_text = "Offline only. A clean heavy hit restores up to 8 HP, then recharges for 18 seconds."
+	recovery_option.tooltip_text = "A clean heavy hit restores up to 8 HP, then recharges for 18 seconds. In Wi-Fi, the host sets this rule for both players."
 	recovery_option.item_selected.connect(func(index: int): recovery_enabled = index == 1)
 	details.hide()
 	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,244,252,48),func(): details.visible = not details.visible)
@@ -795,12 +907,15 @@ func show_menu() -> void:
 	refresh_previews(0)
 	# Device pixel counts aren't a proxy for touch target size on high-DPI phones.
 	var compact_roster := uses_touch_ui() and (get_window().size.y <= 420 or Vector2(get_window().size).aspect() >= 1.7)
-	var fight := button_at(shell,"START MATCH" if guided_setup else "FIGHT",Rect2(908,540,288,96) if compact_roster else Rect2(908,551,288,63),start_selected)
+	var fight_caption := "WI-FI LOBBY" if guided_wi_fi else ("START MATCH" if guided_setup else "FIGHT")
+	var fight := button_at(shell,fight_caption,Rect2(908,540,288,96) if compact_roster else Rect2(908,551,288,63),start_selected)
 	fight.name = &"FightAction"
+	if guided_wi_fi:
+		style_button(fight,true)
 	if compact_roster:
 		fight.add_theme_font_size_override("font_size",25)
 	_add_shared_roster(shell,fight,update_story,compact_roster)
-	if lan:
+	if lan and not guided_setup:
 		lan.add_menu_button(shell)
 	if arcade:
 		arcade.add_menu_button(shell)
@@ -1158,6 +1273,9 @@ func start_selected() -> void:
 	if match_loading:
 		return
 	selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
+	if guided_wi_fi and lan:
+		lan.open_lobby()
+		return
 	if is_instance_valid(fighter_dialogue):
 		fighter_dialogue.arm_audio()
 		fighter_dialogue.clear_caption()
@@ -1168,6 +1286,7 @@ func request_match() -> void:
 		return
 	match_loading = true
 	stop_menu_music()
+	battle_audio.stop_round()
 	show_loading()
 	var pending_screen := loading_screen
 	if is_instance_valid(stage_root):
@@ -1221,15 +1340,17 @@ func start_match() -> void:
 			fighter.bot_difficulty = cpu_difficulty
 		fighter.strike.connect(resolve_strike)
 		fighter.rush_contact.connect(resolve_rush)
+		fighter.movement_cue.connect(battle_audio.play_movement)
 		stage_root.add_child(fighter)
 		fighters.append(fighter)
 	fighters[0].opponent = fighters[1]
 	fighters[1].opponent = fighters[0]
 	time_left = 180
-	recovery_active = recovery_enabled and not (lan and lan.is_lan_match()) and not (arcade and arcade.match_ticket > 0)
+	recovery_active = lan.session.recovery_enabled if lan and lan.is_lan_match() else (recovery_enabled and not (arcade and arcade.match_ticket > 0))
 	recovery_ready_at = [time_left,time_left]
 	create_hud(stage["name"])
 	running = true
+	battle_audio.start_round()
 	update_hud()
 	present_fighter_dialogue("intro",fighters[0])
 	if OS.has_feature("android"):
@@ -1523,10 +1644,18 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 	var hit_tint := Color.WHITE
 	if heavy and not blocked and attacker.fighter_id in ["blaze","meilin"]:
 		hit_tint = Color(str(attacker.profile["tint"]))
-	impact(target.position+Geometry.BODY_CENTER,heavy,hit_tint)
+	impact(target.position+Geometry.BODY_CENTER,heavy,hit_tint,blocked)
 	damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,heavy)
 
+func network_taal_hud_state(_slot: int) -> int:
+	return 0
+
+func apply_network_taal_hud(_slot: int,_state: int) -> void:
+	pass
+
 func try_offline_recovery(fighter) -> void:
+	if lan and lan.is_guest_match():
+		return
 	if not recovery_active or not running or paused or ended or fighter.health() <= 0 or fighter.damage <= 0:
 		return
 	var slot := fighters.find(fighter)
@@ -1556,7 +1685,8 @@ func area_flash(point: Vector2,reach: float,tint: Color) -> void:
 	tween.tween_property(ring,"modulate:a",0.0,0.30)
 	tween.chain().tween_callback(ring.queue_free)
 
-func impact(point: Vector2, heavy: bool,tint: Color = Color.WHITE) -> void:
+func impact(point: Vector2, heavy: bool,tint: Color = Color.WHITE,blocked: bool = false) -> void:
+	battle_audio.play_hit(heavy,blocked)
 	var flash := Polygon2D.new()
 	var vertices := PackedVector2Array()
 	for i in range(16):
@@ -1648,6 +1778,10 @@ func _process(delta: float) -> void:
 			if mobile_safe_rect != mobile_safe_area(get_viewport().get_visible_rect().size):
 				update_mobile_layout()
 	update_menu_music()
+	if is_instance_valid(audio_panel):
+		if Input.is_action_just_pressed("match_pause"):
+			close_audio_settings()
+		return
 	if Input.is_action_just_pressed("graphics_fps"):
 		fps_visible = not fps_visible
 		fps_label.visible = fps_visible
@@ -1703,6 +1837,7 @@ func toggle_pause() -> void:
 	if ended:
 		return
 	paused = not paused
+	battle_audio.pause_round(paused)
 	if paused and is_instance_valid(fighter_dialogue):
 		fighter_dialogue.clear_caption()
 	if is_instance_valid(mobile_controls):
@@ -1715,7 +1850,7 @@ func toggle_pause() -> void:
 	get_tree().paused = paused
 	if paused:
 		overlay = screen()
-		var pause_rect := Rect2(420,113,440,494) if uses_touch_ui() else Rect2(420,206,440,300)
+		var pause_rect := Rect2(420,80,440,560) if uses_touch_ui() else Rect2(420,182,440,356)
 		var p := panel(overlay,pause_rect,Color(0.035,0.06,0.11,0.98))
 		text_at(p,"MATCH PAUSED",Vector2(50,28),34)
 		button_at(p,"RESUME",Rect2(36,98,368,48),toggle_pause)
@@ -1730,6 +1865,8 @@ func toggle_pause() -> void:
 			mobile_hand_button = button_at(p,"",Rect2(36,376,368,44),change_mobile_setting.bind("hand"))
 			button_at(p,"EDIT TOUCH LAYOUT",Rect2(36,428,368,44),begin_mobile_layout_edit)
 			update_mobile_setting_labels()
+		var audio := button_at(p,"AUDIO",Rect2(36,488 if uses_touch_ui() else 272,368,48),open_audio_settings.bind(overlay))
+		audio.name = &"PauseAudioSettings"
 	elif is_instance_valid(overlay):
 		overlay.hide()
 		overlay.queue_free()
@@ -1779,6 +1916,7 @@ func finish_match(authority_winner: int = -2) -> void:
 		winner = 0 if a.health()>b.health() else 1
 	if authority_winner != -2:
 		winner = authority_winner
+	battle_audio.finish_round(a.health()<=0.0 or b.health()<=0.0)
 	if lan:
 		lan.dismiss_leave_prompt()
 		lan.publish_finish(winner)

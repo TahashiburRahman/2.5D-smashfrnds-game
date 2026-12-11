@@ -14,6 +14,16 @@ const ACTIONS := ["left", "right", "jump", "down", "light", "heavy", "block", "d
 const MAX_HP := 100.0
 const MAX_SECONDS := 180.0
 const COORD_LIMIT := 16384.0
+# Append new content IDs without changing the indices used by the original roster.
+const FIGHTER_COUNT := 11
+const ARENA_COUNT := 5
+const RECOVERY_MAX_MS := 18000
+const TAAL_PHASE_MS := 1200
+const TAAL_PHASE_MASK := 2047
+const TAAL_OPEN_FLAG := 1 << 11
+const TAAL_HEAVY_SHIFT := 12
+const SNAPSHOT_HEADER_BYTES := 53
+const PROJECTILE_BYTES := 12
 
 enum Phase { LOBBY, MATCH, RESULTS, DISCONNECTED }
 
@@ -21,6 +31,7 @@ var transport: RefCounted
 var phase := Phase.LOBBY
 var epoch := 0
 var config := Vector3i.ZERO
+var recovery_enabled := false
 var latest_snapshot := {}
 var last_snapshot_tick := -1
 var result := -1
@@ -46,6 +57,7 @@ func poll() -> void:
 func _on_disconnected() -> void:
 	phase = Phase.DISCONNECTED
 	epoch = 0
+	recovery_enabled = false
 	_reset_match_fields()
 
 func _reset_match_fields() -> void:
@@ -102,7 +114,7 @@ func remote_input() -> int:
 		return 0
 	return last_remote_mask
 
-func start_match(fighter_one: int, fighter_two: int, arena: int) -> Error:
+func start_match(fighter_one: int, fighter_two: int, arena: int, allow_recovery: bool = false) -> Error:
 	if not transport.hosting or not transport.ready:
 		return ERR_UNAUTHORIZED
 	if phase == Phase.MATCH or (phase == Phase.RESULTS and not (remote_wants_rematch and local_wants_rematch)):
@@ -110,23 +122,24 @@ func start_match(fighter_one: int, fighter_two: int, arena: int) -> Error:
 	if not valid_config(fighter_one, fighter_two, arena) or epoch >= MAX_U32:
 		return ERR_INVALID_PARAMETER
 	var next_epoch := epoch + 1
-	var packet := _new_packet(START, 9, next_epoch)
+	var packet := _new_packet(START, 10, next_epoch)
 	packet[6] = fighter_one
 	packet[7] = fighter_two
 	packet[8] = arena
+	packet[9] = int(allow_recovery)
 	var error: Error = transport.send_message(packet, true)
 	if error == OK:
-		_apply_start(next_epoch, fighter_one, fighter_two, arena)
+		_apply_start(next_epoch, fighter_one, fighter_two, arena, allow_recovery)
 	return error
 
-func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_one: float, hp_two: float, seconds: float, poses: PackedByteArray = PackedByteArray([0,0,0,0,0,1]), shots: Array = [], reliable: bool = false) -> Error:
+func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_one: float, hp_two: float, seconds: float, poses: PackedByteArray = PackedByteArray([0,0,0,0,0,1]), shots: Array = [], reliable: bool = false, hud_state: PackedInt32Array = PackedInt32Array([0,0,0,0])) -> Error:
 	if not transport.hosting or not transport.ready or phase != Phase.MATCH:
 		return ERR_UNAUTHORIZED
 	if tick <= last_snapshot_tick or tick < 0 or tick > MAX_U32 or not _valid_snapshot(position_one, position_two, hp_one, hp_two, seconds):
 		return ERR_INVALID_PARAMETER
-	if not _valid_poses(poses) or shots.size() > MAX_PROJECTILES:
+	if not _valid_poses(poses) or shots.size() > MAX_PROJECTILES or not valid_hud_state(hud_state,recovery_enabled):
 		return ERR_INVALID_PARAMETER
-	var packet := _new_packet(SNAPSHOT, 45 + 12 * shots.size(), epoch)
+	var packet := _new_packet(SNAPSHOT, SNAPSHOT_HEADER_BYTES + PROJECTILE_BYTES * shots.size(), epoch)
 	packet.encode_u32(6, tick)
 	# Fixed-width fields; never deserialize Variants or objects from a peer.
 	var values := [position_one.x, position_one.y, position_two.x, position_two.y, hp_one, hp_two, seconds]
@@ -135,11 +148,13 @@ func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_o
 	for i in range(6):
 		packet[38 + i] = poses[i]
 	packet[44] = shots.size()
+	for i in range(4):
+		packet.encode_u16(45 + i * 2,hud_state[i])
 	for i in range(shots.size()):
 		var point: Vector2 = shots[i][0]
 		if not _valid_point(point):
 			return ERR_INVALID_PARAMETER
-		var offset := 45 + i * 12
+		var offset := SNAPSHOT_HEADER_BYTES + i * PROJECTILE_BYTES
 		packet.encode_float(offset, point.x)
 		packet.encode_float(offset + 4, point.y)
 		packet.encode_u32(offset + 8, int(shots[i][1]))
@@ -174,9 +189,9 @@ func _on_message(data: PackedByteArray) -> void:
 	if data.size() < 6:
 		return
 	var packet_epoch := int(data.decode_u32(2))
-	if not transport.hosting and data[0] == START and data.size() == 9 and packet_epoch == epoch + 1 and valid_config(data[6], data[7], data[8]):
+	if not transport.hosting and data[0] == START and data.size() == 10 and packet_epoch == epoch + 1 and data[9] <= 1 and valid_config(data[6], data[7], data[8]):
 		if phase != Phase.MATCH:
-			_apply_start(packet_epoch, data[6], data[7], data[8])
+			_apply_start(packet_epoch, data[6], data[7], data[8], data[9] == 1)
 		return
 	if packet_epoch != epoch or epoch <= 0:
 		return
@@ -195,7 +210,7 @@ func _on_message(data: PackedByteArray) -> void:
 		remote_wants_rematch = true
 	elif not transport.hosting and data[0] == FINISH and data.size() == 7 and phase == Phase.MATCH and data[6] <= 2:
 		_apply_finish(data[6])
-	elif not transport.hosting and data[0] == SNAPSHOT and data.size() >= 45 and phase == Phase.MATCH:
+	elif not transport.hosting and data[0] == SNAPSHOT and data.size() >= SNAPSHOT_HEADER_BYTES and phase == Phase.MATCH:
 		var tick := int(data.decode_u32(6))
 		var one := Vector2(data.decode_float(10), data.decode_float(14))
 		var two := Vector2(data.decode_float(18), data.decode_float(22))
@@ -204,22 +219,24 @@ func _on_message(data: PackedByteArray) -> void:
 		var seconds := data.decode_float(34)
 		var poses := data.slice(38,44)
 		var shot_count := int(data[44])
-		if tick <= last_snapshot_tick or not _valid_snapshot(one, two, hp_one, hp_two, seconds) or not _valid_poses(poses) or shot_count > MAX_PROJECTILES or data.size() != 45 + shot_count * 12:
+		var hud_state := PackedInt32Array([data.decode_u16(45),data.decode_u16(47),data.decode_u16(49),data.decode_u16(51)])
+		if tick <= last_snapshot_tick or not _valid_snapshot(one, two, hp_one, hp_two, seconds) or not _valid_poses(poses) or shot_count > MAX_PROJECTILES or data.size() != SNAPSHOT_HEADER_BYTES + shot_count * PROJECTILE_BYTES or not valid_hud_state(hud_state,recovery_enabled):
 			return
 		var shots: Array = []
 		for i in range(shot_count):
-			var offset := 45 + i * 12
+			var offset := SNAPSHOT_HEADER_BYTES + i * PROJECTILE_BYTES
 			var point := Vector2(data.decode_float(offset), data.decode_float(offset + 4))
 			if not _valid_point(point):
 				return
 			shots.append([point, Color.hex(data.decode_u32(offset + 8))])
 		last_snapshot_tick = tick
-		latest_snapshot = {"tick": tick, "positions": [one, two], "hp": [hp_one, hp_two], "seconds": seconds, "poses": poses, "shots": shots}
+		latest_snapshot = {"tick": tick, "positions": [one, two], "hp": [hp_one, hp_two], "seconds": seconds, "poses": poses, "shots": shots, "hud_state": hud_state}
 
-func _apply_start(match_epoch: int, fighter_one: int, fighter_two: int, arena: int) -> void:
+func _apply_start(match_epoch: int, fighter_one: int, fighter_two: int, arena: int, allow_recovery: bool) -> void:
 	_reset_match_fields()
 	epoch = match_epoch
 	config = Vector3i(fighter_one, fighter_two, arena)
+	recovery_enabled = allow_recovery
 	phase = Phase.MATCH
 
 func _apply_finish(winner: int) -> void:
@@ -235,7 +252,18 @@ static func _new_packet(kind: int, length: int, match_epoch: int) -> PackedByteA
 	return packet
 
 static func valid_config(fighter_one: int, fighter_two: int, arena: int) -> bool:
-	return fighter_one >= 0 and fighter_one < 10 and fighter_two >= 0 and fighter_two < 10 and arena >= 0 and arena < 3
+	return fighter_one >= 0 and fighter_one < FIGHTER_COUNT and fighter_two >= 0 and fighter_two < FIGHTER_COUNT and arena >= 0 and arena < ARENA_COUNT
+
+static func valid_hud_state(state: PackedInt32Array, allow_recovery: bool) -> bool:
+	if state.size() != 4:
+		return false
+	for i in range(2):
+		if state[i] < 0 or state[i] > RECOVERY_MAX_MS or (not allow_recovery and state[i] != 0):
+			return false
+		var taal_state := state[i+2]
+		if taal_state < 0 or (taal_state & TAAL_PHASE_MASK) >= TAAL_PHASE_MS or (taal_state >> TAAL_HEAVY_SHIFT) > 2:
+			return false
+	return true
 
 static func _valid_point(value: Vector2) -> bool:
 	return value.is_finite() and absf(value.x) <= COORD_LIMIT and absf(value.y) <= COORD_LIMIT
