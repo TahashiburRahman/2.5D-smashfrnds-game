@@ -118,7 +118,7 @@ jobs:
           import sys
           from collections import defaultdict
           from io import BytesIO
-          from PIL import Image
+          from PIL import Image, ImageOps
 
           screenshot, target = sys.argv[1:]
           im = Image.open(screenshot).convert("RGB")
@@ -133,7 +133,11 @@ jobs:
           l, t, r, b = (round(v * (1280/2400 if i%2==0 else 720/1080)) for i, v in enumerate(regions[target]))
           cropped = im.crop((l, t, r, b))
           png = BytesIO()
-          cropped.save(png, "PNG")
+          # Native 720p buttons gave Tesseract no unique text at 1×.
+          ocr_scale = 3 if target in ("START", "READY", "WI-FI LOBBY", "JOIN") else 2
+          ocr_image = ImageOps.autocontrast(cropped.convert("L")).resize(
+              (cropped.width * ocr_scale, cropped.height * ocr_scale), Image.Resampling.LANCZOS)
+          ocr_image.save(png, "PNG")
           # The CTA can shift with real Android safe areas and italic font hinting.
           # Find its large amber face rather than relying on OCR alone.
           if target == "START MATCH":
@@ -190,7 +194,7 @@ jobs:
                           top = min(int(row["top"]) for _, row in phrase)
                           right = max(int(row["left"])+int(row["width"]) for _, row in phrase)
                           bottom = max(int(row["top"])+int(row["height"]) for _, row in phrase)
-                          hits.append((l+(left+right)//2, t+(top+bottom)//2))
+                          hits.append((l+round((left+right)/(2*ocr_scale)), t+round((top+bottom)/(2*ocr_scale))))
               if len(hits) == 1:
                   print(*hits[0])
                   sys.exit(0)
@@ -251,9 +255,14 @@ jobs:
             adb shell input swipe "$x" 512 "$x" 512 400
             wait_host "CROSSPLAY_INPUT_APPLIED step=$step"
           done
-          wait "$host"
-          wait_for_marker SMASHFRNDS_ANDROID_LAN_SNAPSHOT_APPLIED emulator-evidence/lan-final.log
+          # Capture while the remote host is still alive; the guest's Android
+          # first-snapshot marker is one-shot and must not be reused as fresh proof.
+          kill -0 "$host"
           capture_wide emulator-evidence/07-after-six-inputs.png
+          adb logcat -d --pid="$pid" > emulator-evidence/lan-final.log
+          if grep -E "SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal" emulator-evidence/lan-final.log; then exit 1; fi
+          wait "$host"
+          printf '%s\n' 'public_release_sha=pass android_guest_join_and_snapshot=pass linux_host_inputs=6' > emulator-evidence/CROSSPLAY_GATE.txt
           echo CROSSPLAY_RESULT linux_host=pass android_guest=pass inputs=6
           BASH
           bash -n "$RUNNER_TEMP/v4-smoke.sh"
