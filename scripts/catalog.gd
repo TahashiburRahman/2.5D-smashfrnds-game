@@ -8,6 +8,13 @@ const MAPS = [
 	{"id":"forest", "name":"Forest Ruins", "file":"forest_ruins_arena.png", "floor":Vector3(38,1242,465), "ledges":[Vector3(113,425,292),Vector3(864,1168,292)]},
 	{"id":"bazaar", "name":"Golden Bazaar", "file":"golden_bazaar_sunset_arena.png", "floor":Vector3(48,1232,434), "ledges":[Vector3(139,383,305),Vector3(899,1138,305)]}
 ]
+# Keep these out of the base protocol catalog. Arena Lab is local play only.
+const LAB_MAP_ROOT = "res://extras/arena_lab/art/"
+const LAB_MAPS = [
+	{"id":"ferry_ghat", "name":"Ferry Ghat at Dusk", "path":LAB_MAP_ROOT + "ferry_ghat_at_dusk.webp", "floor":Vector3(45,1235,470), "ledges":[Vector3(220,462,277),Vector3(816,1058,277)]},
+	{"id":"storm_observatory", "name":"Storm Observatory", "path":LAB_MAP_ROOT + "storm_observatory.webp", "floor":Vector3(45,1235,470), "ledges":[Vector3(229,462,278),Vector3(817,1052,278)]},
+]
+
 const CLIPS = ["idle","run","jump","fall","light_attack","heavy_attack","block","dodge","hit","knockout"]
 var roster: Array = []
 var metadata: Dictionary = {}
@@ -63,6 +70,20 @@ func initialize() -> bool:
 		if not ResourceLoader.exists(MAP_ROOT + str(stage["file"])):
 			problems.append("Missing map " + str(stage["file"]))
 	return problems.is_empty()
+
+func maps_for_offline_lab(enabled: bool) -> Array:
+	if not enabled:
+		return MAPS
+	# Don't offer a preview of a missing art pack.
+	for stage in LAB_MAPS:
+		var path := map_texture_path(stage)
+		if not ResourceLoader.exists(path, "Texture2D"):
+			push_warning("Arena Lab image unavailable: " + path)
+			return MAPS
+	return MAPS + LAB_MAPS
+
+static func map_texture_path(stage: Dictionary) -> String:
+	return str(stage.get("path", MAP_ROOT + str(stage.get("file",""))))
 
 func grid_for(id: String) -> Dictionary:
 	return fighter_visuals.get(id,{}).get("grid",metadata.get("grid",{}))

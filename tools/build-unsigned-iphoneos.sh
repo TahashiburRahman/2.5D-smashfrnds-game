@@ -6,7 +6,7 @@ if [[ "$(uname -s)" != Darwin ]]; then
   exit 2
 fi
 if [[ "$#" != 1 ]]; then
-  echo 'Usage: bash build-unsigned-iphoneos.sh /path/to/extracted/SmashFrnds-V4-iPhone-Xcode-Project-779b597' >&2
+  echo 'Usage: bash build-unsigned-iphoneos.sh /path/to/extracted/SmashFrnds-V4-iPhone-Xcode-Project-ef5ebb4' >&2
   exit 2
 fi
 command -v xcodebuild >/dev/null
@@ -16,7 +16,7 @@ xcrun --sdk iphoneos --show-sdk-path
 src="$(cd "$1" && pwd)"
 name=SmashFrndsV4IOS
 bundle=io.github.tahashiburrahman.smashfrnds.v4iossimulator
-expected=${EXPECTED_GAME_SHA:-16ff63688bfa18a68b37d044f0945383c22ca135}
+expected=${EXPECTED_GAME_SHA:-d2a36cae8c68715e42edee71f30e4aa73833e75e}
 receipt="$src/source-sha.txt"
 [[ -f "$receipt" ]] || receipt="$src/../source-sha.txt"
 test -f "$receipt"
@@ -56,7 +56,7 @@ cmp "$app/$name.pck" "$src/$name.pck"
 # Only archive a successfully compiled, checked, actual device app.
 mkdir "$out/Payload"
 ditto "$app" "$out/Payload/$name.app"
-ipa="$out/SmashFrnds-V4-779b597-UNSIGNED-DO-NOT-INSTALL.ipa"
+ipa="$out/SmashFrnds-V4-ef5ebb4-UNSIGNED-DO-NOT-INSTALL.ipa"
 ditto -c -k --keepParent "$out/Payload" "$ipa"
 python3 - "$ipa" "$name" "$binary" <<'PY'
 import pathlib, sys, zipfile

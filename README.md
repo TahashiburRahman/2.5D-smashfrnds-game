@@ -4,7 +4,7 @@
 
 # SmashFrnds
 
-An original 2.5D platform fighter built in Godot. Pick one of ten fighters, choose one of three arenas, and fight a friend locally or take on the CPU.
+An original 2.5D platform fighter built in Godot. Pick from ten standard fighters across three arenas, or try Taal as the eleventh fighter in the offline lab.
 
 [Downloads](#download-v4-preview) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [Platform status](#v4-platform-status) · [Changelog](CHANGELOG.md)
 
@@ -35,6 +35,14 @@ An original 2.5D platform fighter built in Godot. Pick one of ten fighters, choo
 
 Reach **0 HP** and you’re knocked out. Falling out of the arena costs **25 HP** and respawns you on the opposite side if you survive. Dropping through an upper platform to the floor is safe. If time runs out, higher HP wins; a tie is a draw.
 
+## Try Taal offline
+
+In the latest source build, select **Taal Lab · Offline** on the fighter-select screen. Play Taal or use him as an opponent. His Downbeat heavy rewards timing on the rhythm; the lab is an experimental balance preview, not part of the online roster.
+
+Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the offline lab’s arena selector. The original three arenas remain available; the two new arenas are not offered in LAN.
+
+Choose **Back · Standard Roster** to return to the regular ten-fighter menu and LAN preview. The public V4 Preview downloads above are pinned to an earlier build and do not include Taal.
+
 ## Controls
 
 | Action | Player 1 | Player 2 |
@@ -62,7 +70,7 @@ The CI results below are for the V4 preview builds, not a physical-device test. 
 
 [Desktop CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705775496) · [Android CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705875251) · [iPhone build CI](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48705438933)
 
-**Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. Taal and the expanded roster are experimental and not part of V4 on `main`.
+**Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. The standard roster and LAN stay at ten fighters. Taal is available in the separate offline lab; the larger roster is still experimental.
 
 ## Older public downloads: v1.5.0
 
