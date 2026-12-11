@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: smashfrnds-v4-0-6-ui
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   GAME_SHA: ${{ github.sha }}
   TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
@@ -86,7 +86,7 @@ jobs:
           apk="$RUNNER_TEMP/SmashFrnds-V4.apk"
           "$godot" --headless --path . --editor --import > emulator-evidence/import.log 2>&1
           for probe in setup_carousel_probe hero_carousel_probe finish_presentation_probe native_arena_wings_probe authored_arenas_responsive_probe storm_rail_probe forest_chain_probe; do
-            "$godot" --headless --path . --script "tests/$probe.gd" > "emulator-evidence/$probe.log" 2>&1
+            if ! "$godot" --headless --path . --script "tests/$probe.gd" > "emulator-evidence/$probe.log" 2>&1; then cat "emulator-evidence/$probe.log"; exit 1; fi
             if grep -E '^ERROR:|SCRIPT ERROR|Parse Error' "emulator-evidence/$probe.log"; then exit 1; fi
           done
           "$godot" --headless --path . --export-debug 'Android V4 Submission' "$apk" > "$RUNNER_TEMP/export-check.tmp" 2>&1
@@ -885,6 +885,43 @@ jobs:
             cmp SmashFrnds-V4-Android-Touch.apk "$RUNNER_TEMP/previous/SmashFrnds-V4-Android-Touch.apk"
           else
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GAME_SHA" --title "SmashFrnds V4.0.6 — Android UI demo" --prerelease --latest=false --notes "Android first. Verified guided startup, Hero Select and live matches on Neon Rooftop, Forest Ruins, and Storm Observatory on a wide Android 14 emulator. Screenshots: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Debug-signed; a mismatching older certificate requires a clean install, which clears local settings." ./*
+          fi
+  windows-preview:
+    needs: [windows, android-release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GAME_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SmashFrnds-V4-Windows-x64
+          path: incoming/windows
+      - name: Publish the verified Windows EXE while Apple builds finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GAME_SHA"
+          exe=incoming/windows/SmashFrnds-V4.exe
+          actual="$(sha256sum "$exe" | cut -d' ' -f1)"
+          test "$actual" = "$(tr -d '\r\n' < incoming/windows/EXE-SHA256.txt)"
+          mkdir -p windows-public/notices
+          cp "$exe" windows-public/
+          cp LICENSE LICENSING.md assets/LICENSE.md windows-public/notices/
+          cp licenses/*.txt docs/FIGHTER_VOICE_CREDITS.json windows-public/notices/
+          cp assets/fonts/barlow/OFL.txt windows-public/notices/Barlow-OFL.txt
+          (cd windows-public && zip -qr SmashFrnds-V4-Windows-Notices.zip notices && sha256sum SmashFrnds-V4.exe SmashFrnds-V4-Windows-Notices.zip > SHA256SUMS.txt)
+          tag=v4.0.6-windows-demo.1
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GAME_SHA"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p SmashFrnds-V4.exe --dir "$RUNNER_TEMP/published-windows"
+            cmp "$exe" "$RUNNER_TEMP/published-windows/SmashFrnds-V4.exe"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GAME_SHA" --title 'SmashFrnds V4.0.6 — Windows build' --prerelease --latest=false --notes "Exact Windows x64 EXE from $GAME_SHA. Native exported smoke tests include the new Storm and Forest platform movement. Unsigned." windows-public/SmashFrnds-V4.exe windows-public/SmashFrnds-V4-Windows-Notices.zip windows-public/SHA256SUMS.txt
           fi
   full-release:
     needs: [pin, android-release, build-and-launch, windows, mac-test, compile]

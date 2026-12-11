@@ -57,7 +57,7 @@ for c in meta['fighters']:
         assert clip['fps']>0 and isinstance(clip['loop'],bool), name
     assert c['sheet'] == c['id']+'_animations.png'
     png(ANIM/c['sheet'],(cols*w,rows*h),True)
+# Authored overscan: center crop to the current screen, not pre-stretch to 16:9.
 for name in ['sunset_neon_rooftop_arena.png','forest_ruins_arena.png','golden_bazaar_sunset_arena.png']:
-    w,h = png(ROOT/'assets/maps'/name,None)
-    assert w>=1672 and h>=941 and abs(w/h-16/9)<0.005, name
+    png(ROOT/'assets/maps'/name,(1536,1024))
 print('PASS roster, animation contract and 23 PNG images')
