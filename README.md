@@ -19,7 +19,7 @@
 
 **These public binaries are the earlier `v4.0.0-preview.1` build:** ten fighters and three arenas. They don’t include Taal, the two new arenas, or the touch redesign shown above. For the latest game, use [the V4 source instructions](#play-v4-from-source). See the [submission checkpoint](docs/V4_CHECKPOINT.md) for the separate judging build.
 
-[Download the preview all-platform ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-All-Platforms.zip) (four builds in one file) or choose a platform below.
+[Download the preview all-platform ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.0-preview.1/SmashFrnds-V4-All-Platforms.zip) (Windows, macOS, Android, and an **unsigned iPhone IPA that cannot be installed**) or choose a platform below.
 
 | Platform | Download | Before you install |
 | --- | --- | --- |
