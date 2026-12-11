@@ -2,9 +2,9 @@
 
 **An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
 
-![Nine seconds of Storm Observatory gameplay: a fighter lands a hit, blocks, and falls for a 25 HP penalty while the upper ledge slides](docs/screenshots/v4-gameplay.webp)
+![Blaze lands Cinder Brake for 40 HP, Titan blocks a follow-up, then falls and respawns on Storm Observatory](docs/screenshots/v409-gameplay.webp)
 
-*4.0.6 gameplay on Storm Observatory: hit, block, and a 25 HP fall with respawn. Recorded in Godot with scripted inputs.*
+*Nine seconds of 4.0.9 gameplay on Storm Observatory: Blaze’s command special, a guarded follow-up, and Titan’s 25 HP fall and respawn.*
 
 [Download SmashFrnds 4.0.9](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
@@ -29,20 +29,22 @@
 
 ## Screenshots
 
-Desktop views were captured in Godot from the 4.0.6 release source, then resized. The Android image is from the published APK running on an Android 14 emulator.
+Captured in Godot from the 4.0.9 release source. The mobile image shows the touch layout at phone dimensions, not a physical-device capture.
 
 | | | |
 | --- | --- | --- |
-| ![The 11-fighter carousel shows Taal and Meilin with separate P1 and P2 selection cards](docs/screenshots/v4-02-hero-select.webp)<br>**Hero Select** | ![Two fighters on a blue-hour rooftop with a wide service deck and two lit gantries](docs/screenshots/v4-03-neon-rooftop.webp)<br>**Neon Rooftop** | ![Two fighters ride chained platforms above the forest sluice, with the loose chain between them](docs/screenshots/v4-04-forest-ruins.webp)<br>**Forest Ruins** |
-| ![Two fighters face off above a canal market with sandstone ledges and merchant stalls](docs/screenshots/v4-05-golden-bazaar.webp)<br>**Golden Bazaar** | ![Taal fights on the wide waterside pier beneath two raised platforms at dusk](docs/screenshots/v4-06-ferry-ghat-at-dusk.webp)<br>**Ferry Ghat at Dusk** | ![Titan stands on the sliding west platform while Shade waits on the fixed east ledge](docs/screenshots/v4-07-storm-observatory.webp)<br>**Storm Observatory** |
+| ![Hero Select shows Blaze and Meilin with separate P1 and P2 selection cards and a fighter carousel](docs/screenshots/v409-02-hero-select.webp)<br>**Hero Select** | ![Blaze and Meilin face off on a wide rooftop between water towers at dusk](docs/screenshots/v409-03-neon-rooftop.webp)<br>**Neon Rooftop** | ![Two fighters ride chained platforms above the forest sluice, with the loose chain between them](docs/screenshots/v409-04-forest-ruins.webp)<br>**Forest Ruins** |
+| ![Two fighters face off above a canal market with sandstone ledges and merchant stalls](docs/screenshots/v409-05-golden-bazaar.webp)<br>**Golden Bazaar** | ![Taal fights on the wide waterside pier beneath two raised platforms at dusk](docs/screenshots/v409-06-ferry-ghat-at-dusk.webp)<br>**Ferry Ghat at Dusk** | ![Titan stands on the sliding west platform while Shade waits on the fixed east ledge](docs/screenshots/v409-07-storm-observatory.webp)<br>**Storm Observatory** |
 
 | Mode & Arena | Match finish |
 | --- | --- |
-| ![Match Setup shows mode choices and the arena carousel with its Ready button](docs/screenshots/v4-01-mode-and-arena.webp)<br>**Match Setup** | ![Blaze wins as Titan drops to zero health and the K.O. banner appears above Storm Observatory](docs/screenshots/v4-08-knockout.webp)<br>**K.O.** · [Results screen](docs/screenshots/v4-09-results.webp) |
+| ![Match Setup shows mode choices and the arena carousel with its Ready button](docs/screenshots/v409-01-mode-and-arena.webp)<br>**Match Setup** | ![Blaze wins as Titan drops to zero health and the K.O. banner appears above Storm Observatory](docs/screenshots/v409-08-knockout.webp)<br>**K.O.** · [Results screen](docs/screenshots/v409-09-results.webp) |
 
-![Blaze and Meilin fight on the rebuilt Neon Rooftop with all eight customizable Android touch controls visible](docs/screenshots/v406-android-neon-rooftop.webp)
+![Blaze and Meilin fight on the rebuilt Neon Rooftop with all eight customizable Android touch controls visible](docs/screenshots/v409-12-mobile-neon-rooftop.webp)
 
-*Android: two-thumb controls and live match HUD.*
+*Mobile layout: eight customizable touch controls and the live match HUD.*
+
+[Live desktop match](docs/screenshots/v409-11-live-fight.webp) · [Blaze’s command special](docs/screenshots/v409-10-command-special.webp)
 
 ## Command specials
 
@@ -140,20 +142,6 @@ Verification for the current **v4.0.9** release:
 
 <!-- downloads:start -->
 <!-- downloads:end -->
-
-<details>
-<summary>Older screenshots (before the V4 picker)</summary>
-
-The gameplay shots are actual captures. The loading-screen image is an illustration.
-
-<!-- screenshot-gallery:start -->
-![Loading screen](docs/screenshots/00-loading-screen.png)
-![Character selection](docs/screenshots/01-character-selection.png)
-![Player versus CPU](docs/screenshots/02-player-vs-cpu.png)
-![Local multiplayer](docs/screenshots/03-local-multiplayer.png)
-<!-- screenshot-gallery:end -->
-
-</details>
 
 ## Development
 
