@@ -109,6 +109,45 @@ jobs:
           [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
           adb logcat -d --pid="$pid" > emulator-evidence/game.log
           if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/game.log; then exit 1; fi
+          # Dismiss only Android's first-use fullscreen tutorial through its normal button.
+          # This is a disposable API-34 emulator, not a user device.
+          read_fullscreen_tutorial() {
+            local file="$1"
+            timeout 20 adb shell uiautomator dump /sdcard/smashfrnds-window.xml > /dev/null
+            adb exec-out cat /sdcard/smashfrnds-window.xml > "$file"
+            python3 - "$file" <<'PY'
+          import re
+          import sys
+          from xml.etree import ElementTree
+          nodes = [n for n in ElementTree.parse(sys.argv[1]).iter("node")
+                   if n.get("package") == "com.android.systemui"]
+          if not any(n.get("text", "").strip().casefold() == "viewing full screen" for n in nodes):
+              print("absent")
+              raise SystemExit(0)
+          buttons = [n for n in nodes if n.get("text", "").strip().casefold() == "got it"
+                     and n.get("enabled") == "true"]
+          assert len(buttons) == 1, "Fullscreen tutorial has no unique enabled Got it button"
+          bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", buttons[0].get("bounds", ""))
+          assert bounds, "Fullscreen tutorial button has invalid bounds"
+          x1, y1, x2, y2 = map(int, bounds.groups())
+          assert x1 < x2 and y1 < y2, "Fullscreen tutorial button has empty bounds"
+          print((x1 + x2) // 2, (y1 + y2) // 2)
+          PY
+          }
+          tutorial="$(read_fullscreen_tutorial emulator-evidence/window-before.xml)"
+          if [[ "$tutorial" != absent ]]; then
+            read -r x y <<< "$tutorial"
+            adb shell input tap "$x" "$y"
+            sleep 2
+            [[ "$(read_fullscreen_tutorial emulator-evidence/window-after.xml)" == absent ]]
+            echo 'ANDROID_FULL_SCREEN_TUTORIAL=dismissed'
+          else
+            echo 'ANDROID_FULL_SCREEN_TUTORIAL=not_shown'
+          fi
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          adb logcat -d --pid="$pid" > emulator-evidence/game.log
+          grep -q SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/game.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/game.log; then exit 1; fi
           adb exec-out screencap -p > emulator-evidence/menu.png
           python3 -c 'from pathlib import Path; p=Path("emulator-evidence/menu.png"); assert p.stat().st_size > 512 and p.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a")'
           echo 'SMASHFRNDS_V4_ANDROID_EMULATOR_RESULT install=pass menu=pass process=alive'
