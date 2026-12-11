@@ -175,7 +175,7 @@ jobs:
           screenshot, target = sys.argv[1:]
           regions = {
               "START": ((900, 875, 1500, 1040), (229, 184, 109)),
-              "READY": ((400, 740, 1150, 990), (223, 185, 117)),
+              "READY": ((400, 740, 1045, 990), (223, 185, 117)),
               "START MATCH": ((1680, 780, 2350, 1035), (223, 185, 117)),
           }
           im = Image.open(screenshot).convert("RGB")
@@ -187,7 +187,7 @@ jobs:
           for y in range(y0, y1):
               hits = [
                   x for x in range(x0, x1)
-                  if sum(abs(a-b) for a,b in zip(pixels[x,y], color)) <= 15
+                  if sum(abs(a-b) for a,b in zip(pixels[x,y], color)) <= 7
               ]
               if len(hits) < 120:
                   continue
@@ -203,7 +203,7 @@ jobs:
           PY
           locate_button() {
             local image="$1" name="$2" point
-            for ((i=0; i<8; i++)); do
+            for ((i=0; i<20; i++)); do
               capture_wide "$image"
               if point="$(python3 "$RUNNER_TEMP/find-button.py" "$image" "$name")"; then
                 printf '%s\n' "$point"
