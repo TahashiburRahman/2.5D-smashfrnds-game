@@ -41,6 +41,7 @@ var bot_tick := 0.0
 var bot_recovery_tick := 0.0
 var bot_guard_left := 0.0
 var bot_jump := false
+var bot_drop := false
 var bot_light := false
 var bot_heavy := false
 var bot_guard := false
@@ -50,6 +51,7 @@ var art: AnimatedSprite2D
 var shield: Polygon2D
 const StatusEffects = preload("res://scripts/status_effects.gd")
 const Geometry = preload("res://scripts/combat_geometry.gd")
+const FighterKeyline = preload("res://shaders/fighter_keyline.tres")
 var profile: Dictionary = {}
 var fighter_id := ""
 var statuses = StatusEffects.new()
@@ -101,6 +103,7 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	art.offset = visual["offset"]
 	art.scale = visual["scale"]
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.material = FighterKeyline
 	art.flip_h = facing < 0
 	add_child(art)
 	art.play(&"idle")
@@ -153,8 +156,12 @@ func action(name: String, held: bool = false) -> bool:
 	var key := "p%d_%s" % [player,name]
 	return Input.is_action_pressed(key) if held else Input.is_action_just_pressed(key)
 
+func can_drop_through_platform() -> bool:
+	return is_on_floor() and position.y < floor_y-35
+
 func bot_controls() -> float:
 	bot_jump = false
+	bot_drop = false
 	bot_light = false
 	bot_heavy = false
 	bot_guard = false
@@ -179,6 +186,11 @@ func bot_controls() -> float:
 	var easy := bot_difficulty == CpuDifficulty.Level.EASY
 	if decide_now:
 		bot_tick = CpuDifficulty.think_interval(bot_difficulty, randf())
+		# Reuse human platform drop when grounded on a ledge above a nearby rival.
+		if dy>70 and absf(dx)<135 and can_drop_through_platform() and attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root"):
+			bot_jump = true
+			bot_drop = true
+			return 0.0
 		if absf(dy)<65:
 			var can_light := absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
 			var can_heavy := absf(dx)<float(heavy["reach"])*0.85*(Geometry.MELEE_REACH_SCALE if heavy["kind"]=="melee" else 1.0)
@@ -285,6 +297,7 @@ func _physics_process(delta: float) -> void:
 	if cpu:
 		axis = bot_controls()
 		jump_now = bot_jump
+		down_now = bot_drop
 		light_now = bot_light
 		heavy_now = bot_heavy
 		guard_now = bot_guard
@@ -367,7 +380,7 @@ func _physics_process(delta: float) -> void:
 			art.set_frame_and_progress(0,0.0)
 		else:
 			velocity.x = move_toward(velocity.x,axis*move_speed*statuses.speed_factor(),2200*delta)
-			if jump_buffer > 0 and down_now and is_on_floor() and position.y < floor_y-35:
+			if jump_buffer > 0 and down_now and can_drop_through_platform():
 				jump_buffer = 0
 				coyote = 0
 				jumps = 1

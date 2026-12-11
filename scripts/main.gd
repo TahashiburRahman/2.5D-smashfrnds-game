@@ -706,7 +706,10 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 		tile.add_theme_stylebox_override("pressed",active_style)
 		tile.add_theme_stylebox_override("hover_pressed",active_style)
 		var icon_rect := Rect2(15,4,88,53) if compact_roster else Rect2(9,3,64,36)
-		texture_at(tile,icon_rect,load(Catalog.ROOT+str(fighter["sprite"])))
+		var tile_portrait: Texture2D = load(Catalog.ROOT+str(fighter["sprite"]))
+		if uses_touch_ui():
+			tile_portrait = mobile_roster_thumbnail(tile_portrait,str(fighter["id"]))
+		texture_at(tile,icon_rect,tile_portrait)
 		var caption := text_at(tile,fighter_name,Vector2(1,60 if compact_roster else 41),25 if compact_roster else 16)
 		caption.size.x = tile_width - 2
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -727,6 +730,26 @@ func _add_shared_roster(shell: Control, fight: Button, update_story: Callable, c
 	synchronize.call()
 	if not uses_touch_ui():
 		p1.grab_focus()
+
+# Mobile roster buttons preview the original face/shoulders, not the whole pose.
+# Coordinates are art-directed for the existing square fighter textures so hair,
+# hoods and armor remain legible without introducing another set of assets.
+const MOBILE_ROSTER_CROP_ORIGIN := {
+	"aegis": Vector2(255,37), "blaze": Vector2(276,20),
+	"dune": Vector2(279,42), "frost": Vector2(246,39),
+	"meilin": Vector2(245,20), "nyx": Vector2(260,25),
+	"shade": Vector2(270,22), "thorn": Vector2(263,28),
+	"titan": Vector2(275,23), "volt": Vector2(252,28),
+}
+
+func mobile_roster_thumbnail(portrait: Texture2D, fighter_id: String) -> Texture2D:
+	if not portrait or portrait.get_size() != Vector2(1024,1024) or not MOBILE_ROSTER_CROP_ORIGIN.has(fighter_id):
+		return portrait
+	var crop := AtlasTexture.new()
+	crop.atlas = portrait
+	crop.region = Rect2(MOBILE_ROSTER_CROP_ORIGIN[fighter_id],Vector2(550,333))
+	crop.filter_clip = true
+	return crop
 
 func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 	var id := str(fighter["id"])
@@ -816,6 +839,10 @@ func show_loading() -> void:
 	loading_screen = screen()
 	loading_screen.z_index = 80
 	loading_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Covered controls must leave the keyboard focus chain as well as mouse hit-testing.
+	for covered in [menu,overlay]:
+		if is_instance_valid(covered):
+			covered.hide()
 	# Cover the expanded viewport, independently of the fitted iOS composition.
 	var backdrop := ColorRect.new()
 	backdrop.color = INK
@@ -1463,6 +1490,7 @@ func finish_match(authority_winner: int = -2) -> void:
 	if authority_winner != -2:
 		winner = authority_winner
 	if lan:
+		lan.dismiss_leave_prompt()
 		lan.publish_finish(winner)
 	for f in fighters:
 		f.clear_shadow_echo()

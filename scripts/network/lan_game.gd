@@ -169,9 +169,7 @@ func load_match() -> void:
 		lobby.hide()
 		lobby.queue_free()
 		lobby = null
-	if is_instance_valid(leave_prompt):
-		leave_prompt.queue_free()
-		leave_prompt = null
+	dismiss_leave_prompt()
 	active_epoch = session.epoch
 	applied_tick = -1
 	snapshot_tick = 0
@@ -246,10 +244,17 @@ func request_rematch(button: Button) -> void:
 		button.text = "WAITING FOR OTHER PLAYER"
 		button.disabled = true
 
+func dismiss_leave_prompt() -> void:
+	if is_instance_valid(leave_prompt):
+		leave_prompt.hide()
+		leave_prompt.queue_free()
+	leave_prompt = null
+
 func toggle_leave_prompt() -> void:
 	if is_instance_valid(leave_prompt):
-		leave_prompt.queue_free()
-		leave_prompt = null
+		dismiss_leave_prompt()
+		return
+	if not game.running:
 		return
 	leave_prompt = game.screen()
 	var card: Control = game.panel(leave_prompt,Rect2(420,235,440,248),Color("142132"))
@@ -265,9 +270,8 @@ func clear_connection() -> void:
 	active_epoch = 0
 	remote_held = 0
 	remote_edges = 0
-	for control in [lobby,leave_prompt]:
-		if is_instance_valid(control):
-			control.hide()
-			control.queue_free()
+	if is_instance_valid(lobby):
+		lobby.hide()
+		lobby.queue_free()
 	lobby = null
-	leave_prompt = null
+	dismiss_leave_prompt()
