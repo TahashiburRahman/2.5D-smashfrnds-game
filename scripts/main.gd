@@ -235,9 +235,12 @@ func update_mobile_layout() -> void:
 		var positions := mobile_controls.custom_positions if mobile_controls.editing else mobile_positions
 		mobile_controls.configure(visible_size,mobile_size_index,mobile_opacity_index,mobile_mirrored,positions,safe_area)
 
+func mobile_settings_path() -> String:
+	return MOBILE_SETTINGS_PATH
+
 func load_mobile_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(MOBILE_SETTINGS_PATH) == OK:
+	if cfg.load(mobile_settings_path()) == OK:
 		mobile_size_index = clampi(int(cfg.get_value("touch","size",1)),0,2)
 		mobile_opacity_index = clampi(int(cfg.get_value("touch","opacity",1)),0,2)
 		mobile_mirrored = bool(cfg.get_value("touch","mirrored",false))
@@ -258,7 +261,7 @@ func save_mobile_settings() -> void:
 	cfg.set_value("touch","opacity",mobile_opacity_index)
 	cfg.set_value("touch","mirrored",mobile_mirrored)
 	cfg.set_value("touch","positions",mobile_positions)
-	if cfg.save(MOBILE_SETTINGS_PATH) != OK:
+	if cfg.save(mobile_settings_path()) != OK:
 		push_warning("Unable to save touch control preferences")
 
 func update_mobile_setting_labels() -> void:

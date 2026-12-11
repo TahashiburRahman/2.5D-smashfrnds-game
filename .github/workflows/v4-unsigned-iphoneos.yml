@@ -18,8 +18,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     env:
-      GAME_SHA: 4a7e952d5c3a400665038c5da16d499a218bb0d2
-      GAME_TREE: 56a46828a6ebf2c5d9b6efc676a35a5219a0c33c
+      GAME_SHA: 16ff63688bfa18a68b37d044f0945383c22ca135
+      GAME_TREE: fbc94dab94e7dc7427a75883756d9cbe80545d3b
       GODOT_BASE: https://github.com/godotengine/godot-builds/releases/download/4.3-stable
       TEMPLATE_SHA256: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
     steps:
@@ -88,13 +88,13 @@ jobs:
           runs=("$TMPDIR"/smashfrnds-v4-iphoneos.*)
           [[ "${#runs[@]}" == 1 ]]
           evidence="$RUNNER_TEMP/v4-unsigned-evidence"
-          cp "${runs[0]}/SmashFrnds-V4-925d1d9-UNSIGNED-DO-NOT-INSTALL.ipa" "$evidence/"
+          cp "${runs[0]}/SmashFrnds-V4-779b597-UNSIGNED-DO-NOT-INSTALL.ipa" "$evidence/"
           cp "${runs[0]}/macho-platform.log" "${runs[0]}/xcode-version.txt" "$evidence/"
           cp "${projects[0]}/../source-sha.txt" \
             "${projects[0]}/../IOS-PACKAGING-CONFIGURATION.diff" "$evidence/"
           (
             cd "$evidence"
-            shasum -a 256 SmashFrnds-V4-925d1d9-UNSIGNED-DO-NOT-INSTALL.ipa > SHA256SUMS.txt
+            shasum -a 256 SmashFrnds-V4-779b597-UNSIGNED-DO-NOT-INSTALL.ipa > SHA256SUMS.txt
             printf 'source=%s\nworkflow_commit=%s\nplatform=iPhoneOS-arm64\nunsigned=yes\ninstall_or_launch=not_run\n' \
               "$GAME_SHA" "$GITHUB_SHA" > RESULT.txt
           )
@@ -102,7 +102,7 @@ jobs:
       - name: Upload unsigned IPA and validation receipts only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: SmashFrnds-V4-925d1d9-unsigned-iPhoneOS-compile
+          name: SmashFrnds-V4-779b597-unsigned-iPhoneOS-compile
           path: ${{ runner.temp }}/v4-unsigned-evidence/
           if-no-files-found: error
           retention-days: 3
