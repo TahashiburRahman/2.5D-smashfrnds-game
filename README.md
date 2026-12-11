@@ -2,7 +2,7 @@
 
 **An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
 
-**4.0.6 Responsive Arenas:** [Download Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6-android-demo.1/SmashFrnds-V4-Android-Touch.apk) · [Download Windows EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6-windows-demo.1/SmashFrnds-V4.exe) · [Other downloads](#download-v4-for-all-platforms)
+**4.0.6 Responsive Arenas:** [Download Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk) · [Download Windows EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4.exe) · [Other downloads](#download-v4-for-all-platforms)
 
 [Play from source](#play-v4-from-source) · [Earlier builds](#download-v4-preview) · [Controls](#controls) · [What’s tested](#v4-platform-status)
 
@@ -16,20 +16,20 @@
 
 ## Download V4 for all platforms
 
-The tested 4.0.6 Android and Windows builds are available now. The macOS app, unsigned iPhone IPA, and combined four-platform ZIP below are still **4.0.5** while their 4.0.6 checks finish.
+All four 4.0.6 packages use the same verified source. The iPhone IPA is unsigned and cannot be installed until signed and provisioned.
 
-**[Download all four builds in one ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-Four-Platform.zip)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.5)
+**[Download all four builds in one ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Four-Platform.zip)** · [Release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6)
 
 | Platform | Latest download | Install notes |
 | --- | --- | --- |
-| Windows | [4.0.6 standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6-windows-demo.1/SmashFrnds-V4.exe) | Unsigned; 643 checks passed on the exported EXE. |
-| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. Export smoke-tested on both. |
-| Android | [4.0.6 Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6-android-demo.1/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64, debug-signed. Three live matches verified on an Android 14 emulator. |
-| iPhone | [Unsigned iPhone IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.5/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned. |
+| Windows | [4.0.6 standalone x64 EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4.exe) | Unsigned; 643 checks passed on the exported EXE. |
+| macOS | [Universal app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. Export smoke-tested on both. |
+| Android | [4.0.6 Android APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64, debug-signed. Three live matches verified on an Android 14 emulator. |
+| iPhone | [Unsigned iPhone IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable** until signed and provisioned. |
 
 ### Download for Android
 
-**[Download SmashFrnds 4.0.6 for Android](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6-android-demo.1/SmashFrnds-V4-Android-Touch.apk)** · [Android release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6-android-demo.1)
+**[Download SmashFrnds 4.0.6 for Android](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.6/SmashFrnds-V4-Android-Touch.apk)** · [Android release notes and checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.6)
 
 The published APK was installed and tested in live Neon Rooftop, Forest Ruins, and Storm Observatory matches on a wide Android 14 emulator. If Android reports a signing conflict with an older APK, a clean install may be required; uninstalling can clear local settings.
 
