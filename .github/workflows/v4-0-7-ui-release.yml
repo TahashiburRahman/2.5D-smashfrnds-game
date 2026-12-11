@@ -271,10 +271,15 @@ jobs:
                   left,top,right,bottom = candidates[0]
                   print(l+round((left+right+1)*cropped.width/(2*mask.width)), t+round((top+bottom+1)*cropped.height/(2*mask.height)))
                   sys.exit(0)
+          import os
+          ocr_env = dict(os.environ, OMP_THREAD_LIMIT="1")
           for mode in ("11", "7", "6", "12"):
-              result = subprocess.run(
-                  ["tesseract", "stdin", "stdout", "--psm", mode, "tsv"],
-                  input=png.getvalue(), capture_output=True, check=True)
+              try:
+                  result = subprocess.run(
+                      ["tesseract", "stdin", "stdout", "--psm", mode, "tsv"],
+                      input=png.getvalue(), capture_output=True, check=True, timeout=15, env=ocr_env)
+              except subprocess.TimeoutExpired:
+                  continue
               lines = defaultdict(list)
               for row in csv.DictReader(result.stdout.decode().splitlines(), delimiter="\t"):
                   token = re.sub(r"[^A-Z0-9]", "", row["text"].upper())
@@ -348,11 +353,14 @@ jobs:
               assert spread >= minimum and darkest < 0.40, f"Missing authored arena at {name}"
           ARENA_CHECK
           cat > "$RUNNER_TEMP/check-stage.py" <<'STAGE_CHECK'
+          import os
           import re
           import subprocess
           import sys
           from io import BytesIO
           from PIL import Image, ImageOps, ImageStat
+
+          ocr_env = dict(os.environ, OMP_THREAD_LIMIT="1")
 
           file, title, phase = sys.argv[1:]
           image = Image.open(file).convert("RGB")
@@ -365,10 +373,13 @@ jobs:
               buf = BytesIO()
               crop.save(buf,"PNG")
               for mode in ("11", "6"):
-                  text = subprocess.run(
-                      ["tesseract","stdin","stdout","--psm",mode],
-                      input=buf.getvalue(), capture_output=True, check=True, timeout=5
-                  ).stdout.decode().upper()
+                  try:
+                      text = subprocess.run(
+                          ["tesseract","stdin","stdout","--psm",mode],
+                          input=buf.getvalue(), capture_output=True, check=True, timeout=15, env=ocr_env
+                      ).stdout.decode().upper()
+                  except subprocess.TimeoutExpired:
+                      continue
                   if needle in re.sub(r"[^A-Z0-9]", "", text):
                       if phase == "match":
                           # A UI label over the old flat fallback is not stage proof.
