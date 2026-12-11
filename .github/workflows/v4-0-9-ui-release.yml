@@ -1,4 +1,5 @@
 # GitHub-only media are excluded from Godot's project import.
+# Command specials and all moving-arena gates use Wi-Fi protocol 9.
 name: SmashFrnds V4.0.9 — verify and publish
 on:
   push:

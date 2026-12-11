@@ -25,7 +25,7 @@ func run() -> void:
 		if game.arena_pool[i].id == "storm_observatory":
 			which = i
 	check(which >= 0,"Storm accessible through existing arena list")
-	check(Transport.VERSION==8,"Current release protects the moving Storm geometry")
+	check(Transport.VERSION == 9,"Current release protects the moving Storm geometry")
 	check(is_equal_approx(Rail.displacement(0),Rail.displacement(Rail.CYCLE_TICKS)),"Motion cycle wraps exactly")
 	check(absf(Rail.displacement(Rail.CYCLE_TICKS/2)-Rail.TRAVEL)<0.01,"Motion reaches specified upper rail limit")
 	if which < 0:
