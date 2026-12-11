@@ -81,6 +81,21 @@ jobs:
           python-version: '3.12'
       - name: Install PNG verification dependency
         run: python3 -m pip install 'Pillow==11.3.0'
+      - name: Stage the Android V4 download and notices
+        run: |
+          set -euo pipefail
+          mkdir -p android-distribution
+          cp "$RUNNER_TEMP/SmashFrnds-V4.apk" LICENSE assets/LICENSE.md android-distribution/
+          cp -R licenses android-distribution/
+          cp docs/FIGHTER_VOICE_CREDITS.json emulator-evidence/BUILD_IDENTITY.txt android-distribution/
+          (cd android-distribution && sha256sum SmashFrnds-V4.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: SmashFrnds-V4-Android-QA
+          path: android-distribution/
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
       - name: Prepare same-run APK smoke probe
         run: |
           set -euo pipefail
