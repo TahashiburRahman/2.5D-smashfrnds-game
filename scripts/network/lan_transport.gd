@@ -2,8 +2,8 @@ extends RefCounted
 ## Transport only: no combat authority, public matchmaking or UI.
 const PORT := 27842
 signal message_received(data: PackedByteArray)
-# Same map index, different Neon geometry. Reject mixed old/new builds.
-const VERSION := 7
+# Both Forest decks move in this release; older terrain cannot pair safely.
+const VERSION := 8
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3

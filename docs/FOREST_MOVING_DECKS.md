@@ -1,0 +1,8 @@
+# Forest Ruins linked hanging platforms
+The two upper one-way slate decks swing beneath fixed timber brackets on each side. Each deck uses its own stone silhouette from the original Forest artwork. The alternate background removes the old platform/chain silhouettes but retains the approved ruin architecture, main floor and playable borders. Taut support chains attach to two fixed eyes per side. The separate, loose center chain follows both moving deck eyes and increases sag as the gap closes. It is decorative only and never supports a fighter.
+
+Each deck remains level on its own AnimatableBody2D with a one-way rectangle. Their shared 420-tick phase produces opposite horizontal directions (about ±70 world px each) and the same ~6.7 px maximum rise, below the verified weakest-jump limit. There is a minimum gap greater than 250 world px between the decks. Both riders inherit horizontal and vertical motion. Jump leaves either deck; Down+Jump drops onto the main floor at no HP cost. Genuine exits still deduct 25 HP and respawn opposite. Projectile interaction tracks both moving rectangles.
+
+Offline starts at tick zero, advancing on physics ticks until pause/end. A Wi-Fi guest projects the exact host snapshot phase without locally simulating fighter movement. Guest decks use the received phase immediately; host bodies remain synchronized to physics. The middle-chain endpoints use actual synchronized bodies. Production protocol 8 prevents a connection to earlier releases with different stage geometry.
+
+Proof paths: `tests/forest_chain_probe.gd`, `tests/storm_rail_probe.gd`, `tests/authored_arenas_responsive_probe.gd`.

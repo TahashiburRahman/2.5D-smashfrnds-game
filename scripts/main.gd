@@ -62,6 +62,12 @@ var active_art_stage: Dictionary = {}
 const StormRail = preload("res://scripts/storm_rail_platform.gd")
 const STORM_RAIL_BACKGROUND := "res://extras/arena_lab/art/storm_observatory_motion.webp"
 var storm_rail: StormRail
+const ForestChain = preload("res://scripts/forest_chain_platform.gd")
+const ForestSpan = preload("res://scripts/forest_chain_span.gd")
+const FOREST_CHAIN_BACKGROUND := "res://assets/maps/forest_ruins_motion.webp"
+var forest_chain: ForestChain
+var forest_chain_right: ForestChain
+var forest_visible_tick := 0
 var storm_local_tick := 0
 var storm_visible_tick := 0
 var arena_wings: ArenaWings
@@ -698,6 +704,9 @@ func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> Text
 
 func clear_match() -> void:
 	storm_rail = null
+	forest_chain = null
+	forest_chain_right = null
+	forest_visible_tick = 0
 	storm_local_tick = 0
 	storm_visible_tick = 0
 	if not active_art_stage.is_empty():
@@ -1484,7 +1493,13 @@ func start_match() -> void:
 	add_child(stage_root)
 	var background := Sprite2D.new()
 	var has_storm_rail: bool = stage["id"] == "storm_observatory" and ResourceLoader.exists(STORM_RAIL_BACKGROUND,"Texture2D")
-	background.texture = load(STORM_RAIL_BACKGROUND if has_storm_rail else Catalog.map_texture_path(stage))
+	var has_forest_chain: bool = stage["id"] == "forest" and ResourceLoader.exists(FOREST_CHAIN_BACKGROUND,"Texture2D")
+	var background_path := Catalog.map_texture_path(stage)
+	if has_storm_rail:
+		background_path = STORM_RAIL_BACKGROUND
+	elif has_forest_chain:
+		background_path = FOREST_CHAIN_BACKGROUND
+	background.texture = load(background_path)
 	if is_instance_valid(arena_wings):
 		# Match wings use native canvas drawing. The arena itself remains the only
 		# Sprite2D in the collision-aligned central rectangle on every platform.
@@ -1527,8 +1542,27 @@ func start_match() -> void:
 			storm_rail.setup(ledge)
 			stage_root.add_child(storm_rail)
 			projectile_platforms.append(ledge)
+		elif has_forest_chain:
+			var east := i == 1
+			stage_root.add_child(ForestChain.fixed_support(east))
+			var chain := ForestChain.new()
+			if lan and lan.is_guest_match():
+				chain.sync_to_physics = false
+			chain.name = "ForestEastSwingingDeck" if east else "ForestWestSwingingDeck"
+			chain.setup(ledge,east)
+			stage_root.add_child(chain)
+			if east:
+				forest_chain_right = chain
+			else:
+				forest_chain = chain
+			projectile_platforms.append(ledge)
 		else:
 			create_platform(ledge,true)
+	if is_instance_valid(forest_chain) and is_instance_valid(forest_chain_right):
+		var span := ForestSpan.new()
+		span.west = forest_chain
+		span.east = forest_chain_right
+		stage_root.add_child(span)
 	debug_lines.visible = stage_debug
 	var floor_line: Vector3 = stage["floor"]
 	for i in range(2):
@@ -1919,18 +1953,25 @@ func apply_storm_rail_tick(tick: int) -> void:
 		storm_visible_tick = tick
 		projectile_platforms[1] = storm_rail.set_phase(tick)
 
+func apply_dynamic_platform_tick(tick: int) -> void:
+	apply_storm_rail_tick(tick)
+	if is_instance_valid(forest_chain):
+		forest_visible_tick = tick
+		projectile_platforms[1] = forest_chain.set_phase(tick)
+		projectile_platforms[2] = forest_chain_right.set_phase(tick)
+
 func _physics_process(delta: float) -> void:
 	if lan:
 		lan.tick()
 		if lan.is_guest_match():
 			return
 	if running and not paused and not ended and is_instance_valid(stage_root):
-		if is_instance_valid(storm_rail):
+		if is_instance_valid(storm_rail) or is_instance_valid(forest_chain):
 			if lan and lan.is_lan_match():
-				apply_storm_rail_tick(lan.snapshot_tick)
+				apply_dynamic_platform_tick(lan.snapshot_tick)
 			else:
 				storm_local_tick += 1
-				apply_storm_rail_tick(storm_local_tick)
+				apply_dynamic_platform_tick(storm_local_tick)
 		ProjectileSystem.step(stage_root,delta,projectile_platforms,projectile_flash,reflect_flash,defense_flash)
 
 func defense_flash(point: Vector2,kind: String) -> void:

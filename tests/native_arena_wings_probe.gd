@@ -57,10 +57,14 @@ func run() -> void:
 				"Native feather is outside the authored platform span")
 		var left: Vector3 = game.projectile_platforms[1]
 		var home: Vector3 = arena["ledges"][0]
-		var left_ok: bool = left==home if not is_instance_valid(game.storm_rail) else (
-			is_equal_approx(left.z,home.z) and is_equal_approx(left.y-left.x,home.y-home.x))
-		check(game.projectile_platforms[0]==arena["floor"] and left_ok
-			and game.projectile_platforms[2]==arena["ledges"][1],"Floor and fixed ledges retain their registered coordinates")
+		var dynamic: bool = is_instance_valid(game.storm_rail) or is_instance_valid(game.forest_chain)
+		var left_ok: bool = left==home if not dynamic else (
+			absf(left.z-home.z)<7.0 and is_equal_approx(left.y-left.x,home.y-home.x))
+		var right: Vector3 = game.projectile_platforms[2]
+		var right_home: Vector3 = arena["ledges"][1]
+		var right_ok: bool = right==right_home if not is_instance_valid(game.forest_chain_right) else (
+			absf(right.z-right_home.z)<7.0 and is_equal_approx(right.y-right.x,right_home.y-right_home.x))
+		check(game.projectile_platforms[0]==arena["floor"] and left_ok and right_ok,"Floor and ledges retain registered extents")
 	game.show_menu()
 	await process_frame
 	check(game.mobile_backdrop.visible and not game.arena_wings.visible,"Return restores the menu backdrop")
