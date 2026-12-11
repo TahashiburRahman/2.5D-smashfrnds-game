@@ -12,12 +12,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SOURCE_SHA: ca4845c4c082b088116ae8da15f1f71d4a4a9af9
-      SOURCE_TREE: 4e4b869feedcdb130bc841b32b64a9a8a73371f8
+      SOURCE_SHA: 499739d5e315d8ba53531b9bf680749f9a5357a3
+      SOURCE_TREE: a2b24b727205bdc375bbe8557ac51741ce87d33b
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ca4845c4c082b088116ae8da15f1f71d4a4a9af9
+          ref: 499739d5e315d8ba53531b9bf680749f9a5357a3
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -326,7 +326,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SmashFrnds-V4-Left-Jump-Touch-Android-14-evidence
+          name: SmashFrnds-V4-Per-Button-Styles-Android-14-evidence
           path: emulator-evidence/
           if-no-files-found: ignore
           retention-days: 3
