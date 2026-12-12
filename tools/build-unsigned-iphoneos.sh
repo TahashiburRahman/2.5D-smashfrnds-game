@@ -39,7 +39,7 @@ app="$out/derived/Build/Products/Debug-iphoneos/$name.app"
 plist="$app/Info.plist"
 plutil -lint "$plist"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$plist")" == iPhoneOS ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" == 4.0.0 ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" == "${EXPECTED_GAME_VERSION:-4.0.0}" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" == "$bundle" ]]
 binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
 xcrun lipo "$app/$binary" -verify_arch arm64
@@ -56,7 +56,7 @@ cmp "$app/$name.pck" "$src/$name.pck"
 # Only archive a successfully compiled, checked, actual device app.
 mkdir "$out/Payload"
 ditto "$app" "$out/Payload/$name.app"
-ipa="$out/SmashFrnds-V4-ef5ebb4-UNSIGNED-DO-NOT-INSTALL.ipa"
+ipa="$out/SmashFrnds-V4-${expected:0:7}-UNSIGNED-DO-NOT-INSTALL.ipa"
 ditto -c -k --keepParent "$out/Payload" "$ipa"
 python3 - "$ipa" "$name" "$binary" <<'PY'
 import pathlib, sys, zipfile
