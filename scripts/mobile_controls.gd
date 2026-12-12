@@ -21,6 +21,16 @@ const BUTTONS := [
 	{"action":REGEN,"label":"REGEN","center":Vector2(944,644),"radius":60.0},
 	{"action":FINISH,"label":"FINISH","center":Vector2(944,380),"radius":60.0},
 ]
+# The stick is a layout target only; its outputs are the ordinary P1 actions.
+const STICK := "move_stick"
+const JOYSTICK := {"action":STICK,"label":"JOYSTICK","center":Vector2(168,574),"radius":100.0}
+const STICK_BUTTONS := [JOYSTICK,BUTTONS[3],BUTTONS[4],BUTTONS[5],BUTTONS[6],BUTTONS[7],BUTTONS[8],BUTTONS[9]]
+var joystick := false
+var targets := BUTTONS
+var stick_id := -1
+var stick_offset := Vector2.ZERO
+var stick_axes := Vector2i.ZERO
+
 const ARCADE_SKIN := preload("res://assets/ui/touch_arcade.svg")
 const ARCADE_CELL := 128.0
 const BASE_VIEW := Vector2(1280,720)
@@ -47,8 +57,12 @@ var editing := false
 var drag_fingers: Dictionary = {}
 var drag_offsets: Dictionary = {}
 
-func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_handed: bool, positions: Dictionary = {}, safe_area: Rect2 = Rect2(), styles: Dictionary = {}) -> void:
+func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_handed: bool, positions: Dictionary = {}, safe_area: Rect2 = Rect2(), styles: Dictionary = {}, use_joystick: bool = false) -> void:
 	release_all()
+	joystick = use_joystick
+	targets = STICK_BUTTONS if joystick else BUTTONS
+	if (edit_action == STICK and not joystick) or (joystick and edit_action in ["p1_left","p1_right","p1_down"]):
+		edit_action = "p1_light"
 	layout_view = view_size
 	var visible := Rect2(Vector2.ZERO,view_size)
 	layout_safe_area = visible.intersection(safe_area) if safe_area.has_area() else visible
@@ -67,7 +81,7 @@ func configure(view_size: Vector2, size_choice: int, opacity_choice: int, left_h
 static func sanitize_positions(value: Variant) -> Dictionary:
 	var clean: Dictionary = {}
 	if value is Dictionary:
-		for button in BUTTONS:
+		for button in BUTTONS + [JOYSTICK]:
 			var action: String = button["action"]
 			var point: Variant = value.get(action)
 			if point is Vector2 and point.is_finite():
@@ -77,7 +91,7 @@ static func sanitize_positions(value: Variant) -> Dictionary:
 static func sanitize_styles(value: Variant) -> Dictionary:
 	var clean: Dictionary = {}
 	if value is Dictionary:
-		for button in BUTTONS:
+		for button in BUTTONS + [JOYSTICK]:
 			var action: String = button["action"]
 			var entry: Variant = value.get(action)
 			if entry is Dictionary:
@@ -109,7 +123,7 @@ func cycle_edit_style(kind: String) -> void:
 	edit_selection_changed.emit()
 
 func edit_action_label() -> String:
-	for button in BUTTONS:
+	for button in targets:
 		if button["action"] == edit_action:
 			return "LEFT" if edit_action == "p1_left" else ("RIGHT" if edit_action == "p1_right" else button["label"])
 	return ""
@@ -137,7 +151,7 @@ func update_ios_default_offsets() -> void:
 	for group in range(2):
 		var extent_min := Vector2(INF,INF)
 		var extent_max := Vector2(-INF,-INF)
-		for button in BUTTONS:
+		for button in targets:
 			if default_group(button) != group:
 				continue
 			var center := default_center(button)
@@ -178,10 +192,10 @@ func reflow_custom_collisions() -> void:
 		return
 	var occupied: Array[Vector2] = []
 	# Don't move authored controls to make room for a saved placement.
-	for button in BUTTONS:
+	for button in targets:
 		if button.action not in [FINISH,REGEN] and not custom_positions.has(button["action"]):
 			occupied.append(projected_center(button))
-	for button in BUTTONS:
+	for button in targets:
 		var action: String = button["action"]
 		if action in [FINISH,REGEN] or not custom_positions.has(action):
 			continue
@@ -218,6 +232,8 @@ func reflow_custom_collisions() -> void:
 # Old eight-button layouts have priority. If a saved target occupies the new
 # slot, find the nearest free space without rewriting anyone's preferences.
 func _place_extras() -> void:
+	if joystick:
+		_place_extra(JOYSTICK)
 	_place_extra(BUTTONS.back())
 	_place_extra(BUTTONS[8])
 
@@ -228,8 +244,12 @@ func _place_extra(button: Dictionary) -> void:
 		for ray in range(1 if step == 0 else 16):
 			var point := keep_inside(preferred+Vector2.LEFT.rotated(ray*TAU/16.0)*radius*0.55*step,radius)
 			var clear := true
-			for other in BUTTONS:
-				if other.action != button.action and not (button.action == FINISH and other.action == REGEN) and point.distance_to(button_center(other)) < radius+button_radius(other):
+			for other in targets:
+				if other.action == button.action or (button.action == FINISH and other.action == REGEN):
+					continue
+				if button.action == STICK and other.action in [FINISH,REGEN]:
+					continue
+				if point.distance_to(button_center(other)) < radius+button_radius(other):
 					clear = false
 					break
 			if clear:
@@ -331,13 +351,13 @@ func _draw_finisher(center: Vector2, radius: float, alpha: float, overlap: float
 	draw_set_transform(Vector2.ZERO)
 
 func move_button(action: String, point: Vector2) -> void:
-	for button in BUTTONS:
+	for button in targets:
 		if button["action"] != action:
 			continue
 		var center := keep_inside(point,button_radius(button))
 		# Never bury one button completely under another. Some overlap remains
 		# possible when switching aspect/size, but centers stay distinguishable.
-		for other in BUTTONS:
+		for other in targets:
 			if other["action"] != action and center.distance_to(button_center(other)) < (button_radius(button)+button_radius(other))*0.70:
 				return
 		var normalized := (center-(BASE_VIEW-layout_view)*0.5)/layout_view
@@ -374,7 +394,7 @@ var fighter_overlap: Dictionary = {}
 
 func update_fighter_visibility(rects: Array[Rect2], delta: float) -> void:
 	var changed := false
-	for button in BUTTONS:
+	for button in targets:
 		var action: String = button["action"]
 		var center := button_center(button)
 		var radius := button_radius(button)
@@ -409,16 +429,34 @@ func _ready() -> void:
 func action_at(point: Vector2) -> String:
 	var nearest := ""
 	var best := INF
-	for button in BUTTONS:
+	for button in targets:
 		var distance := point.distance_to(button_center(button))
 		if distance <= button_radius(button) and distance < best:
 			best = distance
 			nearest = str(button["action"])
 	return nearest
 
+func sample_stick(point: Vector2) -> void:
+	var delta := (point-button_center(JOYSTICK))/button_radius(JOYSTICK)
+	# Allow some thumb overshoot but neutralize an abandoned pointer.
+	if delta.length_squared() > 2.25 or not layout_safe_area.has_point(point+(layout_view-BASE_VIEW)*0.5):
+		delta = Vector2.ZERO
+	stick_offset = delta.limit_length(1.0)
+	var side := int(signf(stick_offset.x))
+	var x_gate := 0.22 if side == stick_axes.x else 0.38
+	var down_gate := 0.31 if stick_axes.y > 0 else 0.52
+	stick_axes.x = side if absf(stick_offset.x) >= x_gate else 0
+	stick_axes.y = 1 if stick_offset.y >= down_gate else 0
+
 func sync_actions() -> void:
 	var next: Dictionary = {}
+	if stick_axes.x != 0:
+		next["p1_right" if stick_axes.x > 0 else "p1_left"] = true
+	if stick_axes.y > 0:
+		next["p1_down"] = true
 	for action in fingers.values():
+		if action == STICK:
+			continue
 		if action != "" and (action != FINISH or finisher_ready) and (action != REGEN or regen_ready):
 			next[action] = true
 	for action in held:
@@ -437,6 +475,9 @@ func set_active(value: bool) -> void:
 		release_all()
 
 func release_all() -> void:
+	stick_id = -1
+	stick_offset = Vector2.ZERO
+	stick_axes = Vector2i.ZERO
 	fingers.clear()
 	drag_fingers.clear()
 	drag_offsets.clear()
@@ -453,7 +494,7 @@ func edit_input(event: InputEvent) -> void:
 			edit_selection_changed.emit()
 			# A second finger on the same button does not take ownership.
 			if not drag_fingers.values().has(action):
-				for button in BUTTONS:
+				for button in targets:
 					if button["action"] == action:
 						drag_fingers[event.index] = action
 						drag_offsets[event.index] = point-button_center(button)
@@ -483,15 +524,32 @@ func _input(event: InputEvent) -> void:
 			var action := action_at(get_global_transform_with_canvas().affine_inverse() * event.position)
 			if action == "" or (action == FINISH and not finisher_ready) or (action == REGEN and not regen_ready):
 				return
+			if action == STICK:
+				if stick_id >= 0:
+					return
+				stick_id = event.index
+				sample_stick(get_global_transform_with_canvas().affine_inverse()*event.position)
 			fingers[event.index] = action
 		elif fingers.has(event.index):
+			if event.index == stick_id:
+				stick_id = -1
+				stick_offset = Vector2.ZERO
+				stick_axes = Vector2i.ZERO
 			fingers.erase(event.index)
 		else:
 			return
 		sync_actions()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and fingers.has(event.index):
-		var action := action_at(get_global_transform_with_canvas().affine_inverse() * event.position)
+		var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+		if event.index == stick_id:
+			sample_stick(point)
+			sync_actions()
+			get_viewport().set_input_as_handled()
+			return
+		var action := action_at(point)
+		if action == STICK:
+			action = ""
 		# Require a deliberate first tap, never a slide from another attack.
 		fingers[event.index] = "" if action in [FINISH,REGEN] and fingers[event.index] != action else action
 		sync_actions()
@@ -507,7 +565,9 @@ func _exit_tree() -> void:
 func _draw() -> void:
 	var font := preload("res://assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf")
 	var grabbed: Array = drag_fingers.values()
-	for i in range(BUTTONS.size()):
+	if joystick:
+		draw_stick()
+	for i in range(3 if joystick else 0,BUTTONS.size()):
 		var button: Dictionary = BUTTONS[i]
 		var center := button_center(button)
 		var radius := button_radius(button)
@@ -563,3 +623,29 @@ func draw_faded_direction(center: Vector2,radius: float,forward: bool,overlap: f
 	draw_line(end,tip,edge,6.2,true)
 	draw_polyline(corners,mark,3.7,true)
 	draw_line(end,tip,mark,3.7,true)
+
+func draw_stick() -> void:
+	var center := button_center(JOYSTICK)
+	var radius := button_radius(JOYSTICK)
+	var alpha: float = OPACITIES[style_index(STICK,"opacity")]
+	var fade := 0.0 if editing else float(fighter_overlap.get(STICK,0.0))
+	var rim := Color(Color("b2def4"),alpha)
+	var gold := Color(Color("ffc45a"),minf(1.0,alpha+0.22))
+	var ink := Color(Color("071729"),alpha*(1.0-0.78*fade))
+	draw_set_transform(center,0,Vector2.ONE*radius/112.0)
+	draw_circle(Vector2.ZERO,107,ink,true,-1,true)
+	draw_arc(Vector2.ZERO,106,0,TAU,72,rim,3,true)
+	draw_arc(Vector2.ZERO,65,0,TAU,48,Color(rim,alpha*0.45),2,true)
+	for axis in [Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN]:
+		var side: Vector2 = axis.orthogonal()*14
+		var live: bool = axis.dot(Vector2(stick_axes)) > 0
+		var points := PackedVector2Array([axis*77+side,axis*91,axis*77-side])
+		draw_polyline(points,gold if live else rim,6,true)
+	var knob := stick_offset*59
+	draw_circle(knob,43,ink,true,-1,true)
+	draw_circle(knob,38,Color(Color("37678c"),alpha*(1.0-0.55*fade)),true,-1,true)
+	draw_arc(knob,39,0,TAU,48,gold if stick_id>=0 else rim,4,true)
+	draw_circle(knob,10,gold if stick_axes!=Vector2i.ZERO else rim,true,-1,true)
+	if editing and edit_action == STICK:
+		draw_arc(Vector2.ZERO,111,0,TAU,72,gold,3,true)
+	draw_set_transform(Vector2.ZERO)

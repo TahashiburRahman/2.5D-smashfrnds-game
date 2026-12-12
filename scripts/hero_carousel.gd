@@ -7,6 +7,7 @@ const FIRST_TILE_Y := 58.0
 const TILE_BOTTOM := 159.0
 const SWIPE_MIN := 36.0
 const MOUSE_POINTER := -2
+var compact := false
 var cards: Array[Button] = []
 var active_index := 0
 var press_id := -1
@@ -25,7 +26,7 @@ func present(index: int, width: float, animate: bool = false) -> void:
 		var delta := posmod(i-active_index+half_count,cards.size())-half_count
 		var distance := absi(delta)
 		var was_visible := card.visible
-		card.visible = distance <= 2
+		card.visible = distance <= (1 if compact else 2)
 		if animations.has(i):
 			animations[i].kill()
 			animations.erase(i)
@@ -34,6 +35,10 @@ func present(index: int, width: float, animate: bool = false) -> void:
 		var card_width: float = [184.0,140.0,108.0][distance]
 		var card_height: float = [98.0,88.0,75.0][distance]
 		var lateral: float = [0.0,0.225,0.402][distance]
+		if compact:
+			card_width = 204.0 if distance==0 else 180.0
+			card_height = 103.0
+			lateral = 0.32
 		var destination := Vector2(center_x+signf(delta)*track.size.x*lateral-card_width*0.5,TILE_BOTTOM-card_height)
 		card.z_index = 3-distance
 		card.modulate = Color(0.82,0.84,0.90) if distance==2 else Color.WHITE
@@ -47,15 +52,17 @@ func present(index: int, width: float, animate: bool = false) -> void:
 			card.position = destination
 		var portrait := card.get_node("CardPortrait") as TextureRect
 		portrait.position = Vector2(7,3)
-		portrait.size = Vector2(card_width-14,card_height-28)
+		portrait.size = Vector2(card_width-14,card_height-(35 if compact else 28))
 		var caption := card.get_node("CardName") as Label
-		caption.position = Vector2(2,card_height-24)
-		caption.size = Vector2(card_width-4,21)
+		caption.position = Vector2(2,card_height-(32 if compact else 24))
+		caption.size = Vector2(card_width-4,30 if compact else 21)
 		var accent := card.get_node("CardTrim") as ColorRect
 		accent.position = Vector2(8,0)
 		accent.size = Vector2(card_width-16,3 if distance==0 else 2)
 
 func swipe_area() -> Rect2:
+	if compact:
+		return Rect2(106,56,size.x-212,TILE_BOTTOM-55)
 	return Rect2(77,FIRST_TILE_Y,size.x-154,TILE_BOTTOM-FIRST_TILE_Y+1)
 
 func _input(event: InputEvent) -> void:
