@@ -29,13 +29,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 172,
-    "sha256": "a178bac1a44bd7f282a7d6eb4b98b054fa75a910facf54afba8b2a2a9c7486f3",
-    "source_sha256": "62fcce5fd8bc7b4c711e59d77abee5b867c0940ab263d084d6785c0eb63817b7",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "b5385e7f7f5502afec42c8b628207d7c29980d984ea5f02072bfd9f8412703c0",
+    "source_sha256": "b624a0256f7ee71a790d2073a76d97f901914af25526fdcbc0d3a54bf0ca2e98",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "dune": {
@@ -98,13 +97,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 573,
-    "sha256": "7d314e1ca57e530513ce0ca14b0871498f0a3a606ab675902a2aca3376a5c888",
-    "source_sha256": "a452d029cd440ac1abbe3196be5e2b050b4ea2b985034e102e14ce1d6b5e87a9",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "59887b9812ad5e86044788a007198a3321a6ce2a9d0a50efd349c8484336163f",
+    "source_sha256": "eac1755e0cd35c5db1167f2b447436054f4454993115ec5cd64fe1805586bbab",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "nyx": {
