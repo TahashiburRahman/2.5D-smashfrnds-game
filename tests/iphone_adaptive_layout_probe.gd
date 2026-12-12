@@ -4,7 +4,7 @@ extends SceneTree
 const Platform = preload("res://scripts/mobile_platform.gd")
 const Controls = preload("res://scripts/mobile_controls.gd")
 
-class Phone extends "res://scripts/main.gd":
+class Phone extends "res://scripts/standard_game.gd":
 	var safe_ratio := Rect2(0.02,0.02,0.97,0.94)
 
 	func runtime_platform() -> String:
@@ -65,8 +65,11 @@ func run() -> void:
 	for physical in [Vector2i(568,320),Vector2i(667,375),Vector2i(844,390),
 			Vector2i(932,430),Vector2i(1024,768),Vector2i(2556,1179)]:
 		root.size = physical
+		set_meta(&"smashfrnds_open_setup",true)
 		var game := Phone.new()
 		root.add_child(game)
+		await process_frame
+		tap(game.menu.find_child("SetupReady",true,false))
 		await process_frame
 		var view := root.get_visible_rect().size
 		var safe := game.mobile_safe_area(view)
@@ -76,10 +79,10 @@ func run() -> void:
 		var roster := game.menu.find_child("SharedRoster",true,false) as Control
 		var fight := game.menu.find_child("FightAction",true,false) as Button
 		verify(fits(safe,roster) and fits(safe,fight),"picker and Fight fit %s" % physical)
-		verify(roster.get_node("Roster0").visible and roster.get_node("Roster9").visible and not roster.get_node("Roster5").visible,
+		verify(roster.cards[0].visible and roster.cards.back().visible and not roster.cards[5].visible,
 			"iPhone-sized carousel shows centered fighter and wraparound neighbors %s" % physical)
-		tap(roster.get_node("Roster2"))
-		verify(game.pick1.selected == 2,"transformed roster accepts pointer input %s" % physical)
+		tap(roster.cards.back())
+		verify(game.pick1.selected == roster.cards.size()-1,"transformed roster accepts pointer input %s" % physical)
 		game.show_loading()
 		verify(fits(safe,game.loading_screen.find_child("MatchLoadingComposition",true,false)),"loading composition fits %s" % physical)
 		verify(rect_on_screen(game.mobile_loading_cover).is_equal_approx(Rect2(Vector2.ZERO,view)),"loading covers full viewport %s" % physical)
@@ -132,8 +135,11 @@ func run() -> void:
 		await process_frame
 	for physical in [Vector2i(568,320),Vector2i(932,430),Vector2i(2400,1080),Vector2i(1600,1200)]:
 		root.size = physical
+		set_meta(&"smashfrnds_open_setup",true)
 		var android := Android.new()
 		root.add_child(android)
+		await process_frame
+		tap(android.menu.find_child("SetupReady",true,false))
 		await process_frame
 		var view := root.get_visible_rect().size
 		var safe := android.mobile_safe_area(view)
@@ -147,10 +153,11 @@ func run() -> void:
 		verify(exit != null and fits(safe,exit) and rect_on_screen(exit).get_center().y < safe.get_center().y,
 			"Android Exit remains reachable in the header %s" % physical)
 		verify(fits(safe,android.menu.find_child("FightAction",true,false)), "Android Fight fits %s" % physical)
-		verify(fits(safe,android.pickmap),"Android Arena picker fits %s" % physical)
-		var compact: bool = android.menu.find_child("FightAction",true,false).size.y >= 96.0
-		verify(compact == (physical.y <= 420 or Vector2(physical).aspect() >= 1.7),
-			"Android picker chooses compact controls independent of Retina pixel count %s" % physical)
+		verify(fits(safe,android.menu.find_child("ChangeMatchSetup",true,false)),"Android Arena button fits %s" % physical)
+		var rail = android.menu.find_child("SharedRoster",true,false)
+		var shown: int = rail.cards.filter(func(card):return card.visible).size()
+		verify(shown == (3 if physical.y <= 420 else 5) and android.menu.find_child("FightAction",true,false).size.y >= 96.0,
+			"Android picker uses the correct card count and guided match button %s" % physical)
 		var control_settings := android.menu.find_child("MenuTouchSettings",true,false) as Button
 		verify(control_settings != null and fits(safe,control_settings),"Android Controls settings are discoverable %s" % physical)
 		tap(control_settings)
@@ -165,8 +172,9 @@ func run() -> void:
 			await process_frame
 			verify(android.menu.visible and android.ui.get_child_count() == 0,
 				"Android Settings returns to fighter select and cleans up the preview %s" % physical)
-		var fill := android.mobile_backdrop.material as ShaderMaterial
-		verify(fill.get_shader_parameter("is_menu") == true,"Picker uses neutral backdrop %s" % physical)
+		verify(android.stage_preview.is_visible_in_tree() and android.stage_preview.texture != null
+			and rect_on_screen(android.stage_preview).is_equal_approx(Rect2(Vector2.ZERO,view)),
+			"Picker arena backdrop fills the viewport %s" % physical)
 		verify(android.mobile_backdrop.size.is_equal_approx(view),"Backdrop fills the window %s" % physical)
 		tap(android.menu.find_child("FightAction",true,false))
 		await process_frame

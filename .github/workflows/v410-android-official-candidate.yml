@@ -84,9 +84,21 @@ jobs:
           "$GODOT" --headless --path . --script tests/lan_transport_probe.gd --log-file "$RUNNER_TEMP/lan-transport.log"
           grep -E 'SMASHFRNDS_LAN_TRANSPORT_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/lan-transport.log"
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/lan-transport.log"; then exit 1; fi
-          for probe in joystick_probe joystick_gameplay_probe command_special_pose_probe fighter_motion_probe motion_contact_probe midair_result_probe block_recoil_probe; do
+          for probe in joystick_probe joystick_gameplay_probe command_special_pose_probe fighter_motion_probe motion_contact_probe midair_result_probe block_recoil_probe setup_carousel_probe iphone_adaptive_layout_probe; do
             log="$RUNNER_TEMP/$probe.log"
             "$GODOT" --headless --path . --fixed-fps 60 --script "tests/$probe.gd" --log-file "$log"
+            if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then exit 1; fi
+          done
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends xvfb xauth
+          fi
+          for shape in desktop phone; do
+            log="$RUNNER_TEMP/frontend-$shape.log"
+            args=(--smashfrnds-lan-preview)
+            if [[ "$shape" == phone ]]; then args+=(--phone); fi
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT" --rendering-method gl_compatibility --audio-driver Dummy --path . --fixed-fps 60 --script tests/redesign_playthrough.gd --log-file "$log" -- "${args[@]}"
+            grep -E 'SMASHFRNDS_RENDERED_PLAYTHROUGH phone=(true|false) checks=[1-9][0-9]* failures=0' "$log"
             if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then exit 1; fi
           done
       - name: Export APK and verify package and signature
@@ -112,6 +124,9 @@ jobs:
               for abi in ("arm64-v8a", "x86_64"):
                   assert any(n.startswith("lib/"+abi+"/") and n.endswith(".so") for n in names), abi
               assert "AndroidManifest.xml" in names
+              for stem in ("loading_roster_11.png", "smashfrnds-versus-key-art.png"):
+                  assert not any(stem in name for name in names), f"Superseded art exported: {stem}"
+              assert any("loading_roster.webp" in name for name in names), "Current loading banner missing"
               adaptive = [n for n in names if "mipmap-anydpi-v26/" in n and n.endswith(".xml")]
               assert adaptive, "No Android adaptive icon XML found in the exported APK"
               for leaf in ("icon_foreground.png", "icon_background.png"):
@@ -224,13 +239,13 @@ jobs:
           import sys
           from collections import defaultdict
           from io import BytesIO
-          from PIL import Image
+          from PIL import Image, ImageOps
 
           screenshot, target = sys.argv[1:]
           im = Image.open(screenshot).convert("RGB")
           assert im.size == (2400, 1080), im.size
           regions = {
-              "START": (940, 792, 1460, 1025),
+              "START": (1050, 892, 1350, 967),
               "READY": (230, 710, 1100, 1000),
               "START MATCH": (1640, 765, 2390, 1020),
           }
@@ -238,7 +253,11 @@ jobs:
           l, t, r, b = regions[target]
           cropped = im.crop((l, t, r, b))
           png = BytesIO()
-          cropped.save(png, "PNG")
+          ocr_scale = 2 if target == "START" else 1
+          ocr_art = ImageOps.autocontrast(cropped.convert("L")).resize(
+              (cropped.width * ocr_scale, cropped.height * ocr_scale), Image.Resampling.LANCZOS
+          ) if ocr_scale > 1 else cropped
+          ocr_art.save(png, "PNG")
           # The CTA can shift with real Android safe areas and italic font hinting.
           # Find its large amber face rather than relying on OCR alone.
           if target == "START MATCH":
@@ -295,7 +314,7 @@ jobs:
                           top = min(int(row["top"]) for _, row in phrase)
                           right = max(int(row["left"])+int(row["width"]) for _, row in phrase)
                           bottom = max(int(row["top"])+int(row["height"]) for _, row in phrase)
-                          hits.append((l+(left+right)//2, t+(top+bottom)//2))
+                          hits.append((l+round((left+right)/(2*ocr_scale)), t+round((top+bottom)/(2*ocr_scale))))
               if len(hits) == 1:
                   print(*hits[0])
                   sys.exit(0)

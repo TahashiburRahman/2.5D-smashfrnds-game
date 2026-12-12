@@ -52,10 +52,11 @@ func present(index: int, width: float, animate: bool = false) -> void:
 			card.position = destination
 		var portrait := card.get_node("CardPortrait") as TextureRect
 		portrait.position = Vector2(7,3)
-		portrait.size = Vector2(card_width-14,card_height-(35 if compact else 28))
+		var caption_space := 32 if compact else (29 if card.get_node("CardName").get_theme_font_size("font_size") > 19 else 24)
+		portrait.size = Vector2(card_width-14,card_height-caption_space-(3 if compact else 4))
 		var caption := card.get_node("CardName") as Label
-		caption.position = Vector2(2,card_height-(32 if compact else 24))
-		caption.size = Vector2(card_width-4,30 if compact else 21)
+		caption.position = Vector2(2,card_height-caption_space)
+		caption.size = Vector2(card_width-4,caption_space-(2 if compact else 3))
 		var accent := card.get_node("CardTrim") as ColorRect
 		accent.position = Vector2(8,0)
 		accent.size = Vector2(card_width-16,3 if distance==0 else 2)

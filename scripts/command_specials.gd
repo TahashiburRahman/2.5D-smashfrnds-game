@@ -1,7 +1,6 @@
 extends RefCounted
 ## Ground-only, fully committed command attacks: same hit damage, different geometry.
 const Geometry = preload("res://scripts/combat_geometry.gd")
-const DAMAGE := 40.0
 const FINISHER_HP := 60.0
 const FINISHER_WINDUP := 0.56
 const COOLDOWN := 8.0

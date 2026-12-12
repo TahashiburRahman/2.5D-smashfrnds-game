@@ -32,7 +32,7 @@ func tap(control: Control) -> void:
 	event.pressed = false
 	root.push_input(event,true)
 
-func gesture(surface: Control, delta: Vector2, use_touch: bool) -> void:
+func gesture(surface: Control, delta: Vector2, use_touch: bool, canceled := false) -> void:
 	var from := area(surface).get_center()
 	var offset := surface.get_global_transform_with_canvas().basis_xform(delta)
 	if use_touch:
@@ -48,6 +48,7 @@ func gesture(surface: Control, delta: Vector2, use_touch: bool) -> void:
 		root.push_input(drag,true)
 		touch.position = from+offset
 		touch.pressed = false
+		touch.canceled = canceled
 		root.push_input(touch,true)
 	else:
 		var button := InputEventMouseButton.new()
@@ -57,6 +58,7 @@ func gesture(surface: Control, delta: Vector2, use_touch: bool) -> void:
 		root.push_input(button,true)
 		button.position = from+offset
 		button.pressed = false
+		button.canceled = canceled
 		root.push_input(button,true)
 
 func run() -> void:
@@ -105,6 +107,31 @@ func run() -> void:
 		expect(arenas.selected==0,"Mostly vertical gesture does not change arena")
 		gesture(swipe,Vector2(-20,0),true)
 		expect(arenas.selected==0,"Short swipe does not change arena")
+		for touch in [true,false]:
+			var before := arenas.selected
+			gesture(swipe,Vector2(-150,0),touch,true)
+			expect(arenas.selected==before,"Cancelled %s must not commit" % ("touch" if touch else "mouse drag"))
+		for interrupt in ["focus","pause","audio"]:
+			var orphan := InputEventScreenTouch.new()
+			orphan.index = 5
+			orphan.position = area(swipe).get_center()
+			orphan.pressed = true
+			root.push_input(orphan,true)
+			expect(swipe.get("finger")==5,"Preview captured original finger before "+interrupt)
+			match interrupt:
+				"focus": swipe.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+				"pause": swipe.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+				"audio":
+					tap(setup.find_child("SetupAudioSettings",true,false))
+					tap(game.audio_panel.find_child("CloseAudioSettings",true,false))
+			var target := (arenas.selected+1)%arenas.item_count
+			gesture(swipe,Vector2(-100,0),true)
+			expect(arenas.selected==target,"New finger accepted after "+interrupt)
+			orphan.pressed = false
+			orphan.position.x -= 125
+			root.push_input(orphan,true)
+			expect(arenas.selected==target,"Stale release ignored after "+interrupt)
+			tap(previous)
 		tap(next)
 		expect(setup.find_child("SetupArenaCounter",true,false).text=="02 / 05","Count follows selected arena")
 		tap(ready)

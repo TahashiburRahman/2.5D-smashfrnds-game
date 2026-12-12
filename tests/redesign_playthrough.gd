@@ -64,6 +64,16 @@ func actual_button(node: Node, caption: String) -> Button:
 func wait_game(game) -> bool:
 	return await wait_until(func(): return game.running,5.0)
 
+func press_key(k: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.physical_keycode = k
+	e.pressed = true
+	root.push_input(e,true)
+	e.pressed = false
+	root.push_input(e,true)
+	await process_frame
+
 func run() -> void:
 	if DisplayServer.get_name()=="headless":
 		push_error("A real render display is required for redesign_playthrough.gd")
@@ -132,7 +142,16 @@ func run() -> void:
 	var heal := game.menu.find_child("RecoveryCycle",true,false) as Button
 	verify(heal.visible and not heal.get_global_rect().intersects(fight.get_global_rect()),"settings leave Start Match visible")
 	await shot("06-options")
-	tap(options)
+	if not phone:
+		verify(root.gui_get_focus_owner()==game.menu.find_child("CPUDifficultyCycle",true,false),"CPU focus")
+		await press_key(KEY_TAB)
+		verify(root.gui_get_focus_owner()==game.menu.find_child("GraphicsQualityCycle",true,false),"Graphics focus")
+		await press_key(KEY_TAB)
+		verify(root.gui_get_focus_owner()==heal,"Heal focus")
+		await press_key(KEY_ESCAPE)
+		verify(root.gui_get_focus_owner()==options and not heal.is_visible_in_tree(),"Escape restores toggle")
+	else:
+		tap(options)
 	for i in range(4):
 		tap(next)
 		await process_frame
@@ -165,7 +184,16 @@ func run() -> void:
 		quit(1)
 		return
 	await shot("09-results")
-	verify(tap(actual_button(game.overlay,"REMATCH")),"tap the actual Rematch button")
+	if phone:
+		verify(tap(actual_button(game.overlay,"REMATCH")),"tap the actual Rematch button")
+	else:
+		verify(root.gui_get_focus_owner()==actual_button(game.overlay,"REMATCH"),"automatic Rematch focus")
+		await press_key(KEY_TAB)
+		verify(root.gui_get_focus_owner()==actual_button(game.overlay,"MAIN MENU"),"Tab to Main Menu")
+		await press_key(KEY_TAB)
+		verify(root.gui_get_focus_owner()==actual_button(game.overlay,"REMATCH"),"Tab back to Rematch")
+		await press_key(KEY_ENTER)
+		verify(await wait_game(game) and not game.ended,"Enter rematch")
 	verify(await wait_game(game) and not game.ended and game.fighters[0].health()==100.0 and game.fighters[1].health()==100.0,"Rematch resets both fighters and clears result")
 	await shot("10-rematch")
 	game.clear_match()

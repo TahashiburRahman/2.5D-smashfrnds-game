@@ -1,23 +1,30 @@
 # SmashFrnds — developer and AI handoff
 
-Start with the [V4 checkpoint](docs/V4_CHECKPOINT.md) and [skill index](SKILLS.md); open only the skill and source relevant to the task. Git commits, test receipts, and artifact contents supersede prior chat summaries. V2 and v1.5.0 evidence is historical, not coverage for V4.
+Start with the [4.1 development review](docs/V4_1_DEV_REVIEW.md) and [skill index](SKILLS.md); open only the skill and source relevant to the task. Git commits, test receipts, and artifact contents supersede prior chat summaries. V2 and v1.5.0 evidence is historical, not coverage for V4.
 
 ## Contract
-- Godot 4, GDScript, 1280×720 logical coordinates, Compatibility rendering. Ten standard fighters and three standard arenas; Taal and two more arenas remain offline in Taal Lab. Preserve the accepted 1.25× scale, foot anchors, 100 HP, zero-HP KO, 25 HP arena-fall penalty with opposite-side nonlethal respawn, and health-based timeout, player controls and distinct signature abilities.
+- Godot 4, GDScript, 1280×720 logical coordinates, Compatibility rendering. The 4.1 source has 20 playable fighters, including Taal, and five arenas. A separate Taal Lab is a manual development fixture. Preserve the accepted 1.25× scale, foot anchors, 100 HP, zero-HP KO, 25 HP arena-fall penalty with opposite-side nonlethal respawn, and health-based timeout, player controls and distinct signature abilities.
 - Read combat profiles and shared geometry before adjusting movement, skills, hitboxes or timing. Animation release frames are physics driven; use existing projectile sweep and status-effect systems rather than duplicating them.
 - Preserve the approved HD artwork and cinematic loading banner; verify image hashes, grid, anchor and alpha. The banner is key art, not a gameplay screenshot. Keep only runtime-used assets in the export. Use real Godot viewport captures for README.
 - Maintain graphics presets and the F4 FPS display. Avoid hardware-specific performance claims without measurements.
 - Check the branch, clean staged changes, and current SHA before edits. Never force-update an active branch, reset user work, or replace an existing stable release. The obsolete backup branch has been retired.
-- Test asset contracts, source import/smoke, graphical animation/UI, 45 crossmatch pairings and exported Windows EXE as applicable. Report exact observed results and pending tests separately.
+- Test asset contracts, source import/smoke, graphical animation/UI, the current roster matrix and exported platform builds as applicable. Report exact observed results and pending tests separately.
 
 ## Mobile touch controls
 
-- Android and iPhone share `scripts/mobile_controls.gd`. The movement diamond is Jump, Left/Right, Down. The attack diamond is Block, Heavy/Light, Dodge. Keep the four-by-four defaults and mirror both groups for left-handed play.
+- Android and iPhone share `scripts/mobile_controls.gd`. Phones default to a customizable joystick with separate Jump and action buttons. Keep the directional-button fallback, saved layouts, and left-handed mirroring. Windows and macOS default to keyboard controls.
 - In **Pause → Edit Touch Layout**, tap to select a button, drag to move it, and use Size and Opacity for that selection. **Done** saves its settings; **Reset All** clears per-button overrides without changing the global defaults. Preserve existing saved positions and fall back safely on invalid config types.
-- Run `tests/mobile_input_probe.gd`, `tests/mobile_custom_collision_probe.gd`, `tests/iphone_touch_probe.gd`, and `tests/iphone_adaptive_layout_probe.gd` with Godot 4.3. Check both handednesses and test hit radius, release, save/reload, and reset. Source simulations are not physical-device results.
+- Run `tests/joystick_probe.gd`, `tests/joystick_gameplay_probe.gd`, `tests/mobile_input_probe.gd`, `tests/mobile_custom_collision_probe.gd`, `tests/iphone_touch_probe.gd`, and `tests/iphone_adaptive_layout_probe.gd` with Godot 4.3. Check both handednesses and test hit radius, release, save/reload, and reset. Source simulations are not physical-device results.
+
+## Repository layout
+
+- `scenes/` and `scripts/`: production game and UI. LAN traffic handling lives under `scripts/network/`.
+- `assets/`: game content; `extras/` retains the Taal lab fixture and current Taal materials. Check manifest and scene references before moving any asset.
+- `tests/` and `tools/`: repeatable checks, local capture, and build helpers. Public images and reports go under `docs/`, not in the production export.
+- `.github/workflows/`: platform export and validation; older release workflows are historical and use their original trigger branches.
 
 ## Release workflow
 
 - Freeze and record the candidate SHA before exporting. Keep README, changelog and checkpoint claims tied to the exact artifact tested; a docs-only commit does not create a new runtime.
-- V4 submission remains private unless the owner authorizes publication and the applicable validation gates pass. Do not alter main, overwrite a published binary, or substitute an iOS project/archive from another version.
-- Use the [V4 checkpoint](docs/V4_CHECKPOINT.md) for active work, [historical release gates](docs/FINAL_RELEASE.md) for v1.5.0, and [LAN preview](docs/V2_LAN_PREVIEW.md) for shared networking behavior. No public matchmaking or infrastructure is required for LAN.
+- Keep development candidates out of GitHub Releases until the owner authorizes promotion and the applicable validation gates pass. Do not alter main, overwrite a published binary, or substitute an iOS project/archive from another version.
+- Use the [4.1 development review](docs/V4_1_DEV_REVIEW.md) for current source, [historical release gates](docs/FINAL_RELEASE.md) for v1.5.0, and [LAN preview](docs/V2_LAN_PREVIEW.md) for shared networking behavior. No public matchmaking or infrastructure is required for LAN.

@@ -1156,12 +1156,15 @@ func show_menu() -> void:
 	recovery_option.tooltip_text = "A clean heavy hit restores up to 8 HP, then recharges for 18 seconds. In Wi-Fi, the host sets this rule for both players."
 	recovery_option.item_selected.connect(func(index: int): recovery_enabled = index == 1)
 	var cpu_cycle := picker_option_cycle(details,cpu_difficulty_option,&"CPUDifficultyCycle")
-	picker_option_cycle(details,quality_option,&"GraphicsQualityCycle")
+	var graphics_cycle := picker_option_cycle(details,quality_option,&"GraphicsQualityCycle")
 	picker_option_cycle(details,recovery_option,&"RecoveryCycle")
 	mode.item_selected.connect(func(_index: int): cpu_cycle.disabled = cpu_difficulty_option.disabled)
 	details.hide()
 	var settings_toggle := button_at(shell,"+ MATCH OPTIONS",Rect2(940,454,318,76),func(): details.visible = not details.visible)
 	settings_toggle.name = &"MatchOptionsToggle"
+	settings_toggle.pressed.connect(func():
+		if details.visible and not uses_touch_ui():
+			(graphics_cycle if cpu_cycle.disabled else cpu_cycle).grab_focus())
 	settings_toggle.add_theme_color_override("font_color",Ringside.AQUA)
 	settings_toggle.add_theme_font_size_override("font_size",23)
 	details.visibility_changed.connect(func():
@@ -1302,7 +1305,9 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 	var status := muted_at(bench,"",Vector2(386,-19),22)
 	status.name = &"CarouselStatus"
 	status.size.x = 323.0
-	Marquee.title(status,23)
+	Marquee.title(status,28 if uses_touch_ui() else 23)
+	if uses_touch_ui():
+		status.add_theme_color_override("font_color", Color("fff0ce"))
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var synchronized := func(animate: bool):
 		var active := pick1 if editing[0]==0 else pick2
@@ -1426,7 +1431,7 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 		if bench.compact:
 			caption.add_theme_font_size_override("font_size",22)
 		else:
-			Marquee.title(caption,19)
+			Marquee.title(caption,23 if uses_touch_ui() else 19)
 		caption.name = &"CardName"
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var owner_tag := text_at(tile,"",Vector2(8,1),15)
@@ -2738,3 +2743,5 @@ func finish_match(authority_winner: int = -2) -> void:
 	home.add_theme_font_size_override("font_size",22)
 	Ringside.mount(p,Ringside.Cut.RESULT)
 	Marquee.title(title,35)
+	if not uses_touch_ui():
+		rematch.grab_focus()
