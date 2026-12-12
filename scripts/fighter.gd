@@ -132,6 +132,7 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	art.flip_h = facing < 0
 	add_child(art)
 	art.play(&"idle")
+	preload("res://scripts/frost_focus.gd").bind_fighter(art,fighter_id)
 	add_child(FighterMotion.new(art, fighter_id))
 	shield = Polygon2D.new()
 	var points := PackedVector2Array()

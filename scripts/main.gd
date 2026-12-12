@@ -91,6 +91,7 @@ var mobile_positions: Dictionary = {}
 var mobile_button_styles: Dictionary = {}
 var mobile_edit_hint: Label
 var desktop_shortcuts: Control
+var taught_finisher := false
 var fighter_hud_cards: Array[Control] = []
 var mobile_edit_size_button: Button
 var mobile_edit_opacity_button: Button
@@ -988,15 +989,17 @@ func show_menu() -> void:
 	Marquee.title(picker_title,48)
 	Ringside.mount(shell,Ringside.Cut.HEADER)
 	muted_at(shell,"02  /  CHOOSE YOUR FIGHTERS",Vector2(27,57),19)
-	var audio := button_at(shell,"AUDIO",Rect2(696,18,76,64) if uses_touch_ui() else Rect2(890,18,144,64),open_audio_settings.bind(menu))
+	var audio := button_at(shell,"AUDIO",Rect2(602,11,151,72) if uses_touch_ui() else Rect2(890,18,144,64),open_audio_settings.bind(menu))
 	audio.name = &"MenuAudioSettings"
 	audio.tooltip_text = "Audio settings"
 	if not uses_touch_ui():
 		Marquee.glyph(audio,Marquee.GEAR)
 	var show_exit := runtime_platform() != "iOS"
 	if uses_touch_ui():
-		var controls := button_at(shell,"CONTROLS",Rect2(782,18,152,64),show_menu_touch_settings)
+		var controls := button_at(shell,"CONTROLS",Rect2(782,11,183,72),show_menu_touch_settings)
 		controls.name = &"MenuTouchSettings"
+		controls.add_theme_color_override("font_color",Ringside.AQUA)
+		controls.add_theme_font_size_override("font_size",22)
 		controls.tooltip_text = "Set up and test your touch controls before playing"
 	var header_line := rule(shell,Rect2(24,91,1172,1),Color("494e4c"))
 
@@ -1051,6 +1054,25 @@ func show_menu() -> void:
 	story_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	story_copy.size = Vector2(623,75)
 	story_copy.clip_text = true
+	if uses_touch_ui():
+		# Keep the roster tappable while reading a fighter’s story.
+		story.position.y = 123
+		story.size.y = 165
+		story.z_index = 4
+		story_copy.size.y = 155
+		story_copy.add_theme_font_size_override("font_size",26)
+		story_slot.add_theme_font_size_override("font_size",18)
+		story.hide()
+		var about := button_at(poster,"+  STORY",Rect2(9,300,189,68),func(): story.visible = not story.visible)
+		about.name = &"ToggleFighterStory"
+		about.add_theme_font_size_override("font_size",23)
+		about.add_theme_color_override("font_color",Ringside.AQUA)
+		story.visibility_changed.connect(func():
+			about.text = "−  STORY" if story.visible else "+  STORY")
+		for role in [fighter_role1,fighter_role2]:
+			role.position.y = 257
+			Marquee.title(role,23)
+			role.add_theme_color_override("font_color",PAPER)
 	var update_story := func(fighter: Dictionary, side: int):
 		for card_index in range(2):
 			var card: Panel = left_card if card_index==0 else right_card
@@ -1061,7 +1083,7 @@ func show_menu() -> void:
 			line.color = ACCENT if card_index==side else edge
 		left_tag.text = "P1  /  SELECTING" if side==0 else "P1"
 		right_tag.text = "P2  /  SELECTING" if side==1 else "P2"
-		story_slot.text = "P1  /  STORY" if side == 0 else "OPPONENT  /  STORY"
+		story_slot.text = "P1  /  STORY" if side == 0 else ("OPPONENT" if uses_touch_ui() else "OPPONENT  /  STORY")
 		story_slot.add_theme_color_override("font_color",p1_color if side == 0 else p2_color)
 		story_name.text = str(fighter["name"])
 		story_copy.text = str(fighter.get("bio","")).strip_edges()
@@ -1159,6 +1181,10 @@ func show_menu() -> void:
 	var footer_line := rule(shell,Rect2(24,footer_y,840 if compact_roster else 1172,1),Color("494e4c"))
 	var rules := muted_at(shell,"100 HP   /   3 minutes   /   Falls cost 25 HP",Vector2(24,652),14 if not compact_roster else 17)
 	rules.name = &"HeroMatchRules"
+	if uses_touch_ui():
+		rules.position = Vector2(238,421)
+		rules.add_theme_font_size_override("font_size",25)
+		rules.add_theme_color_override("font_color",Color("f6ddb6"))
 	show_taal_lab_button(shell)
 	if show_exit:
 		var exit := button_at(shell,"Exit",Rect2(1060,18,136,64),func(): get_tree().quit())
@@ -1211,6 +1237,35 @@ func fighter_card_style(accent: Color,featured: bool = false) -> StyleBoxFlat:
 	return style
 
 # One continuous track edits either slot; hidden selectors still serve LAN and match start.
+# Windows onto the live 512-square masters, not extra baked assets. Keep the
+# wider shield, braid, drum strap and hat compositions distinct at thumb size.
+const ROSTER_WINDOWS := {
+	"blaze": Rect2(158,35,241,116),
+	"meilin": Rect2(163,32,243,117),
+	"aegis": Rect2(93,57,350,169),
+	"dune": Rect2(133,56,289,139),
+	"titan": Rect2(148,55,251,121),
+	"nyx": Rect2(162,62,298,144),
+	"volt": Rect2(120,51,308,149),
+	"frost": Rect2(130,47,259,125),
+	"thorn": Rect2(125,57,242,117),
+	"shade": Rect2(154,86,220,106),
+	"taal": Rect2(143,33,273,132)
+}
+
+func roster_thumbnail(fighter: Dictionary) -> Texture2D:
+	var source := roster_portrait(fighter)
+	var id := str(fighter["id"])
+	if not source or not ROSTER_WINDOWS.has(id):
+		return source
+	var framed := AtlasTexture.new()
+	framed.atlas = source
+	var crop: Rect2 = ROSTER_WINDOWS[id]
+	var fit := source.get_size()/512.0
+	framed.region = Rect2(crop.position*fit,crop.size*fit)
+	framed.filter_clip = true
+	return framed
+
 func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_compact_roster: bool) -> void:
 	var bench := HeroCarousel.new()
 	bench.name = &"SharedRoster"
@@ -1221,7 +1276,7 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 	var editing := [0]
 	var tabs: Array[Button] = []
 	var owners: Array[Label] = []
-	var status := muted_at(bench,"",Vector2(352,17),19)
+	var status := muted_at(bench,"",Vector2(352,12),23 if uses_touch_ui() else 19)
 	status.name = &"CarouselStatus"
 	status.size.x = 505.0
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1278,6 +1333,9 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 	for tab in tabs:
 		tab.toggle_mode = true
 		tab.add_theme_font_size_override("font_size",16)
+		if uses_touch_ui():
+			tab.text = ("P1  •  HOST" if tab==tabs[0] else "P2  •  GUEST") if guided_wi_fi else ("P1  •  YOU" if tab==tabs[0] else "P2  •  RIVAL")
+			tab.add_theme_font_size_override("font_size",22)
 		tab.add_theme_stylebox_override("pressed",tab_style)
 		tab.add_theme_stylebox_override("hover_pressed",tab_style)
 	tabs[0].focus_neighbor_right = tabs[0].get_path_to(tabs[1])
@@ -1315,8 +1373,16 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 		tile.add_theme_stylebox_override("hover",fighter_card_style(accent,true))
 		tile.add_theme_stylebox_override("pressed",active)
 		tile.add_theme_stylebox_override("hover_pressed",active)
-		var portrait := texture_at(tile,Rect2(6,4,148,69),roster_portrait(fighter))
+		var portrait := texture_at(tile,Rect2(6,4,148,69),roster_thumbnail(fighter))
 		portrait.name = &"CardPortrait"
+		# An ink wash behind the transparent portrait separates dark
+		# silhouettes from the button, while leaving player markers readable.
+		var wash := ColorRect.new()
+		wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wash.show_behind_parent = true
+		wash.color = accent.lerp(Color("a8dcde"),0.35).darkened(0.48)
+		portrait.add_child(wash)
+		wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var trim := rule(tile,Rect2(8,0,144,2),accent)
 		trim.name = &"CardTrim"
 		var caption := text_at(tile,fighter_name.to_upper(),Vector2(2,72),17)
@@ -1340,6 +1406,7 @@ func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 		idle.name = &"IdlePreview"
 		idle.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		portrait.add_child(idle)
+	preload("res://scripts/frost_focus.gd").bind_fighter(idle,id)
 
 	var sheet := str(catalog.sheet_paths.get(id,""))
 	if not sheet.is_empty() and ResourceLoader.exists(sheet) and catalog.clips_for(id).has("idle"):
@@ -1708,6 +1775,22 @@ func create_hud(stage_name: String) -> void:
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Ringside.mount(center,Ringside.Cut.CLOCK)
+	# First round: teach the charge rule in the existing arena caption slot.
+	if not taught_finisher:
+		taught_finisher = true
+		name_label.name = &"FinisherTip"
+		name_label.text = "TAKE 60 DMG TO UNLOCK FINISH"
+		name_label.position.y = 35 if touch_hud else 42
+		Marquee.title(name_label,19 if touch_hud else 20)
+		name_label.add_theme_color_override("font_color",Color("ffda87"))
+		var lesson := name_label.create_tween()
+		lesson.tween_interval(7.0)
+		lesson.tween_callback(func():
+			name_label.position.y = 38 if touch_hud else 43
+			name_label.text = stage_name
+			name_label.remove_theme_font_override("font")
+			name_label.add_theme_font_size_override("font_size",16 if touch_hud else 18)
+			name_label.remove_theme_color_override("font_color"))
 	Marquee.title(clock_label,32 if touch_hud else 37)
 	if touch_hud:
 		mobile_controls = MobileControls.new()
@@ -2155,14 +2238,18 @@ func avoid_fighter_tag_overlap() -> void:
 		marker.position = Vector2(-marker.size.x*0.5,-135*Geometry.FIGHTER_SCALE)
 		status.position = Vector2(-status.size.x*0.5,marker.position.y-status.size.y-3)
 		# Ledges are drawn in the same world space as the fighter. Clear their trim.
-		if status.visible:
+		for badge in [marker,status]:
+			if not badge.visible:
+				continue
 			for j in range(1,projectile_platforms.size()):
 				var line: Vector3 = projectile_platforms[j]
 				var y := line.z-float(fighter.position.y)
-				if fighter.position.x+status.position.x>line.y or fighter.position.x-status.position.x<line.x:
+				if fighter.position.x+badge.position.x>line.y or fighter.position.x-badge.position.x<line.x:
 					continue
-				if status.position.y<y+18.0 and status.position.y+status.size.y>y-6.0:
-					status.position.y = y-status.size.y-6.0
+				if badge.position.y<y+18.0 and badge.position.y+badge.size.y>y-6.0:
+					badge.position.y = y-badge.size.y-6.0
+					if badge == marker:
+						status.position.y = marker.position.y-status.size.y-3
 		var marker_bounds := marker.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,marker.size)
 		var status_bounds := status.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,status.size)
 		var pack: Rect2 = marker_bounds if status.text.is_empty() else marker_bounds.merge(status_bounds)
@@ -2175,7 +2262,20 @@ func avoid_fighter_tag_overlap() -> void:
 			if occupied.grow(gap).intersects(pack):
 				drop = maxf(drop,occupied.end.y+gap-pack.position.y)
 		if drop > 0.0:
-			var offset: Vector2 = fighter.get_global_transform_with_canvas().affine_inverse().basis_xform(Vector2(-15.0 if fighter.player==1 else 15.0,drop))
+			# When the HUD leaves no overhead room, tuck badges to the
+			# inside shoulder rather than dropping the marker across the head.
+			var offset: Vector2 = fighter.get_global_transform_with_canvas().affine_inverse().basis_xform(Vector2(0.0,drop))
+			if marker.position.y+marker.size.y+offset.y > -124.0:
+				var sign_x := 1.0 if fighter.position.x<640.0 else -1.0
+				offset.x = sign_x*(65.0+(status.size.x if status.visible else marker.size.x)*0.5)
+				var shifted: Vector2 = fighter.get_global_transform_with_canvas().basis_xform(Vector2(offset.x,0))
+				var candidate := Rect2(pack.position+shifted,pack.size)
+				for card in fighter_hud_cards:
+					if is_instance_valid(card):
+						var rect: Rect2 = card.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,card.size)
+						if rect.grow(gap).intersects(candidate):
+							drop = maxf(drop,rect.end.y+gap-pack.position.y)
+				offset.y = fighter.get_global_transform_with_canvas().affine_inverse().basis_xform(Vector2(0,drop)).y
 			marker.position += offset
 			status.position += offset
 

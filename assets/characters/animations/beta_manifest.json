@@ -52,9 +52,9 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
-    "sha256": "e2b128696188400d467c6b3dcd7e4f5785ba209851868989209ac1625ae5fe2c",
-    "source_sha256": "b4fe6d6ec75a00e94b7ff5a9997158ce9282668dfb46131ad98c547c43c8f99d",
+    "processing": "4.1.0 identity pass: 16 generated custom poses on a transparent grid; registered to (128,224) with Godot and a 0.37 alpha threshold.",
+    "sha256": "50459150808955da1b6c7626472e2de89452a8b7c89f1ec96936da6221ac3aef",
+    "source_sha256": "61141abb74970e8f6e821b6dc4d4e1fcf28e3f1d6e6d9b82bc43d80157e80e26",
     "source_size": [
       1254,
       1254
@@ -156,9 +156,9 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
-    "sha256": "6afcfbbd21cac5dd2e71e8c2e3796c9ed0a654e6f841c4ed62b8e2822787db68",
-    "source_sha256": "b919a4fdcc28ad09c70a9d23c5cc5a5d2e97333724ab5601c55450aa7b704728",
+    "processing": "4.1.0 identity pass: 16 generated custom poses on a transparent grid; registered to (128,224) with Godot and a 0.37 alpha threshold.",
+    "sha256": "7076b149388b38f1672bf96c435bd3a4f739d7e3c7461f6f6f05af63e8fc6436",
+    "source_sha256": "7537dc63b54fe49afa67e552f32a87b9663c8b96cb8dda47700e629133df00b7",
     "source_size": [
       1254,
       1254
