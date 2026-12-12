@@ -1,0 +1,122 @@
+name: Verify 4.1.0 exported Windows launch (QA only)
+on:
+  push:
+    branches: ['qa/v410-windows-graphics']
+    paths: ['.github/workflows/v410-windows-graphics.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - name: Confirm exact artifact identity
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16608063593" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $a.expired -or $a.id -ne 16608063593 -or $a.workflow_run.id -ne 48955097740 -or $a.workflow_run.head_sha -ne '51d993c9954b6d0fc4275ba1819237ac83b9ff49' -or $a.name -ne 'dev-410-windows-x64-51d993c9954b6d0fc4275ba1819237ac83b9ff49') { throw 'Unexpected artifact identity or expiration' }
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48955097740
+          name: dev-410-windows-x64-51d993c9954b6d0fc4275ba1819237ac83b9ff49
+          path: verified
+      - name: Open the exact exported EXE and capture its window
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path verified/SmashFrnds.exe).Path
+          if (-not (Select-String -Quiet -Path verified/source.txt -Pattern '^source=51d993c9954b6d0fc4275ba1819237ac83b9ff49$')) { throw 'Source SHA mismatch' }
+          $hashLine = (Get-Content -Raw verified/SHA256SUMS.txt).Trim()
+          if ($hashLine -notmatch '^([a-fA-F0-9]{64})\s+\*?SmashFrnds\.exe$') { throw 'Expected one relative executable checksum' }
+          $expected = $Matches[1].ToLowerInvariant()
+          $actual = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw 'EXE checksum mismatch' }
+          New-Item -ItemType Directory -Path evidence | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WindowCapture {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left,top,right,bottom; }
+            [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X,Y; }
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags);
+          }
+          '@
+          function HasArt($bitmap) {
+            $colors = @{}
+            foreach ($x in (1..12)) {
+              foreach ($y in (1..8)) {
+                $pix = $bitmap.GetPixel([int]($x * $bitmap.Width / 13),[int]($y * $bitmap.Height / 9))
+                $colors[$pix.ToArgb()] = 1
+              }
+            }
+            return $colors.Count -gt 35
+          }
+          $log = Join-Path $PWD 'evidence/launch.log'
+          $p = Start-Process -FilePath $exe -WorkingDirectory $PWD.Path -ArgumentList @('--resolution','900x506','--position','36,36','--log-file','evidence/launch.log') -PassThru
+          try {
+            $live = $false
+            foreach ($i in 1..75) {
+              $p.Refresh()
+              if ($p.HasExited) { throw "EXE exited with code $($p.ExitCode)" }
+              if ($p.MainWindowHandle -ne 0 -and [WindowCapture]::IsWindowVisible($p.MainWindowHandle)) { $live = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $live) { if (Test-Path $log) { Get-Content $log -Tail 30 }; throw 'No visible graphical game window on this runner' }
+            $ready = $false
+            foreach ($i in 1..90) {
+              $p.Refresh()
+              if ($p.HasExited) { throw 'Process died before title ready' }
+              if ((Test-Path $log) -and (Select-String -Quiet -Path $log -SimpleMatch 'SMASHFRNDS_LAUNCH_START_READY')) { $ready = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw 'No Start-ready marker in the exported launch log' }
+            $h = $p.MainWindowHandle
+            if (-not [WindowCapture]::IsWindowVisible($h)) { throw 'Export window is not visible' }
+            [void][WindowCapture]::SetWindowPos($h,[IntPtr]::Zero,32,32,0,0,0x0045)
+            [void][WindowCapture]::SetForegroundWindow($h)
+            Start-Sleep -Seconds 1
+            $r = New-Object WindowCapture+RECT
+            if (-not [WindowCapture]::GetClientRect($h,[ref]$r)) { throw 'Could not size game window' }
+            $w = $r.right - $r.left
+            $he = $r.bottom - $r.top
+            if ($w -lt 640 -or $he -lt 340) { throw "Unexpected client extent: ${w}x${he}" }
+            $shot = New-Object System.Drawing.Bitmap $w,$he
+            $g = [System.Drawing.Graphics]::FromImage($shot)
+            try {
+              $dc = $g.GetHdc()
+              try { [void][WindowCapture]::PrintWindow($h,$dc,3) } finally { $g.ReleaseHdc($dc) }
+              if (-not (HasArt $shot)) {
+                if ([WindowCapture]::GetForegroundWindow() -ne $h) { throw 'Game is not in the foreground; will not capture other windows' }
+                $origin = New-Object WindowCapture+POINT
+                if (-not [WindowCapture]::ClientToScreen($h,[ref]$origin)) { throw 'Game window origin unavailable' }
+                $g.CopyFromScreen($origin.X,$origin.Y,0,0,$shot.Size)
+              }
+              if (-not (HasArt $shot)) { throw 'The renderer returned a blank capture' }
+              $shot.Save((Join-Path $PWD 'evidence/SmashFrnds-4.1.0-Actual-Windows-EXE.png'),[System.Drawing.Imaging.ImageFormat]::Png)
+              Start-Sleep -Seconds 3
+              $p.Refresh()
+              if ($p.HasExited -or -not [WindowCapture]::IsWindowVisible($h)) { throw 'Graphical game window did not survive startup' }
+              if (Select-String -Quiet -Path $log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:|FATAL EXCEPTION') { throw 'Godot startup errors in log' }
+              "WINDOWS_GRAPHICAL_LAUNCH ready=pass nonblank=pass visible=pass artifact=16608063593 size=${w}x${he}"
+              "EXE_SHA256=$actual`nSource commit: 51d993c9954b6d0fc4275ba1819237ac83b9ff49" | Set-Content evidence/VERIFIED.txt
+            } finally { $g.Dispose(); $shot.Dispose() }
+          } finally { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SmashFrnds-4.1.0-Actual-Windows-Screenshot
+          path: evidence/
+          retention-days: 7
