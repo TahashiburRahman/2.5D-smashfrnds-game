@@ -7,7 +7,7 @@ func run() -> void:
 	root.add_child(game)
 	await ticks(4)
 	Quality.set_preset(Quality.HIGH)
-	check(game.catalog.roster.size()==11,"roster")
+	check(game.catalog.roster.size()==Manifest.COUNT,"roster")
 	for i in range(game.catalog.roster.size()):
 		for heavy in [false,true]:
 			await reset_round(i,1)

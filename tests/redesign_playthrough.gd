@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 ## Rendered UI smoke: click through the same controllers the user sees.
 ## The optional phone mode injects landscape geometry; it is not a native device test.
 
@@ -122,7 +123,7 @@ func run() -> void:
 	var next := track.get_node("NextFighter") as Button
 	tap(previous)
 	await create_timer(0.22).timeout
-	verify(game.pick1.selected==10 and game.pick2.selected==1 and track.cards.size()==11,"continuous roster reaches Taal while revealing opponent")
+	verify(game.pick1.selected==Manifest.COUNT-1 and game.pick2.selected==1 and track.cards.size()==Manifest.COUNT,"continuous roster reaches last entry while revealing opponent")
 	await shot("05-hero-select")
 	var options := game.menu.find_child("MatchOptionsToggle",true,false) as Button
 	tap(options)

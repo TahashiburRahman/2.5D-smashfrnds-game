@@ -65,6 +65,13 @@ func swipe_area() -> Rect2:
 		return Rect2(106,56,size.x-212,TILE_BOTTOM-55)
 	return Rect2(77,FIRST_TILE_Y,size.x-154,TILE_BOTTOM-FIRST_TILE_Y+1)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		# The OS may swallow the release while the app is in the background.
+		if press_id != -1:
+			press_id = -1
+			present(active_index,size.x)
+
 func _input(event: InputEvent) -> void:
 	if cards.is_empty() or not is_visible_in_tree():
 		press_id = -1

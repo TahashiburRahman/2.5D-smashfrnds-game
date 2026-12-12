@@ -1,5 +1,5 @@
 {
-  "credit": "Original SmashFrnds dialogue. All 66 English lines were synthesized locally from new text using Kokoro-82M v1.0 stock style embeddings. These are synthetic performances, not recordings or imitations of named actors.",
+  "credit": "Original SmashFrnds dialogue. All 120 English lines were synthesized locally from new text using Kokoro-82M v1.0 stock style embeddings. These are synthetic performances, not recordings or imitations of named actors.",
   "model": "https://huggingface.co/hexgrad/Kokoro-82M",
   "model_license": "https://www.apache.org/licenses/LICENSE-2.0",
   "voice_documentation": "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md",
@@ -10,7 +10,7 @@
   "runtime_license": "https://github.com/microsoft/onnxruntime/blob/main/LICENSE",
   "distribution": "Only rendered Ogg Vorbis clips and metadata are distributed, not the weights, embeddings, voices, libraries, or rendering tools. The source links concern those tools and materials, not a change to the project's licensing scope. No actor likeness or endorsement is claimed.",
   "processing": "Local synthesis via ONNX Runtime using English eSpeak NG phonemes with pronunciation and pacing edits. Silence cleanup, short fades, low-frequency roll-off, loudness matching and FFmpeg Vorbis encoding at 24 kHz mono. No pitch-shifting. Each fighter has three selections plus one intro, signature and victory line.",
-  "casting_note": "The first entry is the lead style. Each blend is applied before synthesis, not mixed from multiple recordings. No fighter reuses their previous style in their new blend. Titan uses unshifted am_onyx. Frost uses a clear British voice.",
+  "casting_note": "Each fighter has a distinct lead style. Some secondary styles also serve in other blends. The weights are applied before synthesis, not mixed from recordings. Titan uses unshifted am_onyx. No actor was imitated.",
   "stock_voice_mapping": {
     "aegis": "bm_daniel",
     "blaze": "am_michael",
@@ -22,7 +22,16 @@
     "taal": "am_puck",
     "thorn": "bm_fable",
     "titan": "am_onyx",
-    "volt": "am_eric"
+    "volt": "am_eric",
+    "rivet": "af_nova",
+    "kheya": "bf_emma",
+    "pivvi": "bm_george",
+    "jori": "af_nicole",
+    "kiln": "af_jessica",
+    "nuri": "af_sky",
+    "orrik": "am_adam",
+    "benu": "bf_alice",
+    "ghum": "bm_lewis"
   },
   "style_weights": {
     "aegis": {
@@ -67,6 +76,44 @@
     "volt": {
       "am_eric": 0.72,
       "am_puck": 0.28
+    },
+    "rivet": {
+      "af_nova": 0.75,
+      "af_river": 0.25
+    },
+    "kheya": {
+      "bf_emma": 0.58,
+      "af_alloy": 0.42
+    },
+    "pivvi": {
+      "bm_george": 0.78,
+      "am_santa": 0.22
+    },
+    "jori": {
+      "af_nicole": 0.54,
+      "af_aoede": 0.46
+    },
+    "kiln": {
+      "af_jessica": 0.48,
+      "am_puck": 0.34,
+      "am_eric": 0.18
+    },
+    "nuri": {
+      "af_sky": 0.57,
+      "af_alloy": 0.43
+    },
+    "orrik": {
+      "am_adam": 0.62,
+      "am_fenrir": 0.22,
+      "bm_lewis": 0.16
+    },
+    "benu": {
+      "bf_alice": 0.6,
+      "bf_lily": 0.4
+    },
+    "ghum": {
+      "bm_lewis": 0.81,
+      "am_onyx": 0.19
     }
   },
   "style_sha256": {
@@ -86,6 +133,17 @@
     "bf_lily": "5e0ee32ebe64a467124976b14e69590746f1c4ce41a12b587a50c862edfea335",
     "bm_daniel": "6b3194bbceffb746733cbc22c8f593dd44e401a71d53895a2dca891bc595a1e8",
     "bm_fable": "f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1",
-    "bm_lewis": "b8f671cef828c30e66fdf0b0756a76bba58f6bb3398cbbf27058642acbcedb97"
+    "bm_lewis": "b8f671cef828c30e66fdf0b0756a76bba58f6bb3398cbbf27058642acbcedb97",
+    "af_nova": "18778272caa0d0eebaea251c35fd635f038434f9eee5e691d02a174bd328414f",
+    "af_river": "00a2bcf82b1d86e8f19902ede58c65ccf6c0e43b44b7d74fad54e5d8933c9c30",
+    "bf_emma": "669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73",
+    "af_alloy": "c4a6b876047fd7fb472edf4ebd63cfac7c3b958a7cae7c106e8f038ca6308c45",
+    "bm_george": "c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc",
+    "am_santa": "61150cf726ab6c5ed7a99f90a304f91f5a72c00c592e89ec94e5df11c319227a",
+    "af_nicole": "cd2191ab31b914ed7b318416b0e4440fdf392ddad9106a060819aa600a64f59a",
+    "af_aoede": "4a004c33430762e2461eedb2013fad808ef4ab3121f5300f554476caf58d8361",
+    "af_jessica": "a240a5e3c15b43563d6e923bdca8ef5613a23471d9b77653694012435df23bd8",
+    "af_sky": "4435255c9744f3f31659e0d714ab7689bf65d9e77ec1cce060f083912614f0b9",
+    "bf_alice": "08afa6ba24da61ea5e8efa139e5aadc938d83f0a6da5a900adaf763ac1da5573"
   }
 }

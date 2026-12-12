@@ -369,6 +369,280 @@
       "status_resist": {
         "stun": 0.7
       }
+    },
+    "rivet": {
+      "speed": 326,
+      "weight": 1.08,
+      "guard": 0.25,
+      "dodge_speed": 495,
+      "dodge_cd": 1.05,
+      "tint": "16d9ce",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.15,
+      "preferred_range": 0,
+      "light": {
+        "name": "Bolt Check",
+        "kind": "melee",
+        "damage": 9,
+        "reach": 84,
+        "vertical": 78,
+        "knockback": 1
+      },
+      "heavy": {
+        "name": "Lift Jack",
+        "kind": "melee",
+        "damage": 17,
+        "reach": 57,
+        "vertical": 72,
+        "rise_px": 160,
+        "knockback": 1.07
+      }
+    },
+    "kheya": {
+      "speed": 306,
+      "weight": 1.04,
+      "guard": 0.26,
+      "dodge_speed": 475,
+      "dodge_cd": 0.89,
+      "tint": "ff742f",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.16,
+      "preferred_range": 174,
+      "light": {
+        "name": "Dock Tap",
+        "kind": "melee",
+        "damage": 9,
+        "reach": 72,
+        "vertical": 74,
+        "knockback": 0.9
+      },
+      "heavy": {
+        "name": "Lifeline",
+        "kind": "projectile",
+        "damage": 14,
+        "reach": 264,
+        "vertical": 64,
+        "speed": 412,
+        "shape": "lifeline",
+        "knockback": 0.97
+      }
+    },
+    "pivvi": {
+      "speed": 374,
+      "weight": 0.94,
+      "guard": 0.28,
+      "dodge_speed": 501,
+      "dodge_cd": 1.1,
+      "tint": "ffde22",
+      "jump": 834,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.12,
+      "preferred_range": 0,
+      "approach_dash": true,
+      "light": {
+        "name": "Upstep",
+        "kind": "melee",
+        "damage": 8,
+        "reach": 67,
+        "vertical": 88,
+        "knockback": 1
+      },
+      "heavy": {
+        "name": "Floor Split",
+        "kind": "melee",
+        "damage": 16,
+        "reach": 106,
+        "vertical": 41,
+        "floor_sweep": true,
+        "knockback": 1.04
+      }
+    },
+    "jori": {
+      "speed": 316,
+      "weight": 1,
+      "guard": 0.25,
+      "dodge_speed": 488,
+      "dodge_cd": 1.03,
+      "tint": "fc267e",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.14,
+      "preferred_range": 118,
+      "light": {
+        "name": "Hem Check",
+        "kind": "melee",
+        "damage": 8,
+        "reach": 73,
+        "vertical": 72,
+        "knockback": 1.0
+      },
+      "heavy": {
+        "name": "Silk Line",
+        "kind": "melee",
+        "damage": 15,
+        "reach": 162,
+        "vertical": 81,
+        "knockback": 1.03,
+        "silk_tip": 95
+      }
+    },
+    "kiln": {
+      "speed": 264,
+      "weight": 1.24,
+      "guard": 0.24,
+      "dodge_speed": 422,
+      "dodge_cd": 0.98,
+      "tint": "ff793b",
+      "jump": 780,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.16,
+      "preferred_range": 0,
+      "light": {
+        "name": "Handle Bump",
+        "kind": "melee",
+        "damage": 10,
+        "reach": 96,
+        "vertical": 70,
+        "knockback": 1.0
+      },
+      "heavy": {
+        "name": "Lid Clap",
+        "kind": "melee",
+        "damage": 18,
+        "reach": 85,
+        "vertical": 67,
+        "knockback": 1.14
+      }
+    },
+    "nuri": {
+      "speed": 328,
+      "weight": 0.94,
+      "guard": 0.28,
+      "dodge_speed": 495,
+      "dodge_cd": 1.08,
+      "tint": "ffe534",
+      "jump": 794,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.13,
+      "preferred_range": 110,
+      "light": {
+        "name": "Wick",
+        "kind": "projectile",
+        "damage": 7,
+        "reach": 204,
+        "speed": 280,
+        "shape": "wick",
+        "knockback": 0.88,
+        "muzzle_px": [
+          53,
+          -78
+        ]
+      },
+      "heavy": {
+        "name": "Lamp Bloom",
+        "kind": "area",
+        "damage": 14,
+        "reach": 92,
+        "vertical": 65,
+        "knockback": 1.06
+      }
+    },
+    "orrik": {
+      "speed": 331,
+      "weight": 1.13,
+      "guard": 0.24,
+      "dodge_speed": 464,
+      "dodge_cd": 1.0,
+      "tint": "ff6348",
+      "jump": 727,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.15,
+      "preferred_range": 0,
+      "light": {
+        "name": "Waybill",
+        "kind": "melee",
+        "damage": 9,
+        "reach": 90,
+        "vertical": 73,
+        "knockback": 0.92
+      },
+      "heavy": {
+        "name": "Pass Shove",
+        "kind": "melee",
+        "damage": 11,
+        "reach": 90,
+        "vertical": 70,
+        "knockback": 1.32,
+        "lift_scale": 0.52
+      }
+    },
+    "benu": {
+      "speed": 345,
+      "weight": 0.89,
+      "guard": 0.29,
+      "dodge_speed": 522,
+      "dodge_cd": 0.91,
+      "tint": "7272ff",
+      "jump": 830,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.15,
+      "preferred_range": 0,
+      "light": {
+        "name": "Long Step",
+        "kind": "melee",
+        "damage": 7,
+        "reach": 107,
+        "vertical": 68,
+        "knockback": 0.82
+      },
+      "heavy": {
+        "name": "Pin Turn",
+        "kind": "melee",
+        "damage": 17,
+        "reach": 74,
+        "vertical": 83,
+        "knockback": 1.03
+      }
+    },
+    "ghum": {
+      "speed": 292,
+      "weight": 1.09,
+      "guard": 0.25,
+      "dodge_speed": 458,
+      "dodge_cd": 1.22,
+      "tint": "ffae62",
+      "jump": 755,
+      "damage_taken": 1,
+      "ground_resist": 1,
+      "recovery": 0.18,
+      "preferred_range": 0,
+      "light": {
+        "name": "Bread Rise",
+        "kind": "melee",
+        "damage": 10,
+        "reach": 67,
+        "vertical": 77,
+        "knockback": 0.94
+      },
+      "heavy": {
+        "name": "Tail Roll",
+        "kind": "melee",
+        "damage": 17,
+        "reach": 107,
+        "vertical": 42,
+        "knockback": 1.04,
+        "floor_sweep": true
+      }
     }
   }
 }

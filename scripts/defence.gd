@@ -5,6 +5,15 @@ const NEUTRAL := 100
 const MIN_RATING := 97
 const MAX_RATING := 103
 const RATINGS := {
+	"ghum": 100,
+	"benu": 100,
+	"orrik": 100,
+	"nuri": 100,
+	"kiln": 100,
+	"jori": 100,
+	"pivvi": 100,
+	"kheya": 100,
+	"rivet": 100,
 	"aegis": 100,
 	"blaze": 100,
 	"dune": 100,

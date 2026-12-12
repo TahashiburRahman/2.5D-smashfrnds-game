@@ -4,6 +4,15 @@ const Graphics = preload("res://scripts/graphics_quality.gd")
 # Beats per second, stance sway, attack follow-through, cloth lift. Heavy stances
 # wind up slowly; light fighters change guard twice within each breath.
 const STYLES := {
+	"ghum": Vector4(0.89, 0.88, 1.12, 0.94),
+	"benu": Vector4(1.15, 1.32, 1.04, 1.26),
+	"orrik": Vector4(0.86, 1.08, 0.94, 0.90),
+	"nuri": Vector4(1.61, 0.96, 0.89, 1.68),
+	"kiln": Vector4(0.79, 0.54, 1.23, 0.49),
+	"jori": Vector4(1.14, 1.08, 1.02, 1.55),
+	"pivvi": Vector4(1.84, 1.45, 1.05, 1.50),
+	"kheya": Vector4(0.90, 1.10, 0.98, 1.08),
+	"rivet": Vector4(1.28, 0.85, 1.24, 0.88),
 	"blaze": Vector4(1.52, 1.05, 1.18, 1.20),
 	"meilin": Vector4(1.32, 1.32, 0.98, 1.10),
 	"aegis": Vector4(0.83, 0.58, 0.82, 0.58),

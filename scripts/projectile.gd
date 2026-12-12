@@ -3,6 +3,9 @@ extends Node2D
 const Geometry = preload("res://scripts/combat_geometry.gd")
 const Graphics = preload("res://scripts/graphics_quality.gd")
 var source
+var launched_by: int
+var ring_seat := 0
+var ring_ink: ShaderMaterial
 var target
 var source_epoch := 0
 var target_epoch := 0
@@ -26,6 +29,7 @@ var redraw_elapsed := 0.0
 
 func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callable) -> void:
 	source = attacker
+	launched_by = attacker.get_instance_id()
 	target = victim
 	_snapshot_respawn_epochs()
 	direction = attacker.facing
@@ -33,13 +37,18 @@ func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callabl
 	strength = 2 if heavy else 1
 	radius = Geometry.shot_radius(heavy)
 	move = data.duplicate()
+	if move.get("shape","")=="lifeline":
+		ring_seat = attacker.player
+		ring_ink = attacker.art.material
+		ring_ink.set_shader_parameter("buoy_away",true)
+		tree_exiting.connect(_stow_buoy)
 	wind_visual = str(move.get("shape","orb"))=="wind"
 	if wind_visual:
 		build_wind_curve()
 	tint = Color(str(attacker.profile["tint"]))
 	speed = float(data["speed"])
 	distance_left = float(data["reach"])
-	position = Geometry.muzzle(attacker.position,direction)
+	position = Geometry.muzzle(attacker.position,direction,move)
 	# Overlapping hurtboxes do not turn a forward shot into a rear hit.
 	bypassing_target = (victim.position.x-attacker.position.x)*direction<0 and Geometry.contains_contact(Geometry.projectile_box(victim.position,radius),position)
 	z_index = 18
@@ -63,7 +72,13 @@ func valid_shot() -> bool:
 		and target.respawn_epoch == target_epoch
 	)
 
+func _stow_buoy() -> void:
+	if ring_ink:
+		ring_ink.set_shader_parameter("buoy_away",false)
+		ring_ink = null
+
 func retire() -> void:
+	_stow_buoy()
 	live = false
 	hide()
 	queue_free()
@@ -117,6 +132,9 @@ func _draw() -> void:
 	var shape := str(move.get("shape","orb"))
 	var d := float(direction)
 	var s := 1.35 if heavy else 1.0
+	if shape=="lifeline":
+		preload("res://scripts/rescue_ring.gd").flight(self,Vector2.ZERO,reflected,direction)
+		return
 	var glow := Color(tint.r,tint.g,tint.b,0.25)
 	var outer := Color(tint.r,tint.g,tint.b,0.09)
 	if Graphics.optional_glow():

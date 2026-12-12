@@ -21,7 +21,7 @@ const MAX_HP := 100.0
 const MAX_SECONDS := 180.0
 const COORD_LIMIT := 16384.0
 # Append new content IDs without changing the indices used by the original roster.
-const FIGHTER_COUNT := 11
+const FIGHTER_COUNT := preload("res://scripts/roster_manifest.gd").COUNT
 const ARENA_COUNT := 5
 const RECOVERY_MAX_MS := 18000
 const TAAL_PHASE_MS := 1200

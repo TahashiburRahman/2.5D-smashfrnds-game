@@ -9,7 +9,7 @@ func run() -> void:
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	await ticks(3)
-	check(game.catalog.roster.size()==11,"full roster present")
+	check(game.catalog.roster.size()==Manifest.COUNT,"full roster present")
 	for index in range(game.catalog.roster.size()):
 		await reset_round(index)
 		var f = game.fighters[0]

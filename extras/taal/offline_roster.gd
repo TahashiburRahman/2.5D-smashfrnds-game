@@ -19,6 +19,6 @@ func show_menu() -> void:
 		first_picker = false
 		# Start on the featured fighter in both compact and desktop pickers.
 		var shared := menu.find_child("SharedRoster",true,false)
-		shared.get_node("PreviousFighter").pressed.emit()
-	var badge := text_at(menu,"OFFLINE EXPERIMENT · 11 FIGHTERS",Vector2(925,35),16)
+		shared.fighter_selected.emit(Catalog.Manifest.TAAL_SLOT)
+	var badge := text_at(menu,"OFFLINE EXPERIMENT · %d FIGHTERS" % catalog.roster.size(),Vector2(925,35),16)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE

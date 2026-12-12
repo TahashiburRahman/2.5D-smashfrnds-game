@@ -66,7 +66,7 @@ func run() -> void:
 
 func run_host(port: int) -> void:
 	game.pick1.select(2)
-	game.pick2.select(game.catalog.roster.size()-1)
+	game.pick2.select(preload("res://scripts/roster_manifest.gd").TAAL_SLOT)
 	adapter.open_lobby()
 	if not expect(adapter.open_connection(true,"127.0.0.1",port)==OK,"host opens loopback Wi-Fi lobby"):
 		return

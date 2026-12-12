@@ -1,5 +1,6 @@
 extends RefCounted
 ## Loads the original assets and builds SpriteFrames from the uploaded JSON.
+const Manifest = preload("res://scripts/roster_manifest.gd")
 const ROOT = "res://assets/characters/"
 const ANIM = ROOT + "animations/"
 const MAP_ROOT = "res://assets/maps/"
@@ -81,10 +82,12 @@ func initialize() -> bool:
 	roster = read_json(ROOT + "roster.json").get("characters", [])
 	metadata = read_json(ANIM + "animations.json")
 	combat_profiles = read_json(ROOT + "combat_profiles.json").get("fighters",{})
-	if combat_profiles.size()!=10:
-		problems.append("Expected ten combat profiles")
-	if roster.size() != 10:
-		problems.append("Expected 10 roster entries")
+	var expected := Manifest.disk_ids()
+	if not Manifest.matches(roster,expected) or not Manifest.matches(metadata.get("fighters",[]),expected):
+		problems.append("Roster or atlas ID order does not match the manifest")
+		return false
+	if combat_profiles.size()!=expected.size():
+		problems.append("Unexpected combat profile count")
 	for fighter in metadata.get("fighters",[]):
 		var id: String = str(fighter["id"])
 		sheet_paths[id] = ANIM + str(fighter["sheet"])

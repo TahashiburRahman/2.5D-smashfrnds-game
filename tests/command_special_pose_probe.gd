@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 const Special = preload("res://scripts/command_specials.gd")
 const Pose = preload("res://scripts/command_special_pose.gd")
 var checks := 0
@@ -35,7 +36,7 @@ func run() -> void:
 	var game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	await ticks(3)
-	check(game.catalog.roster.size()==11 and Pose.TRACKS.size()==11,"all 11 actual fighters have choreographed command tracks")
+	check(game.catalog.roster.size()==Manifest.COUNT and Pose.TRACKS.size()==Manifest.COUNT,"all roster fighters have choreographed command tracks")
 	var fingerprints: Dictionary = {}
 	for i in range(game.catalog.roster.size()):
 		var id: String = game.catalog.roster[i].id

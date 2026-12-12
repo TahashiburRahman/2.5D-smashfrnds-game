@@ -1,4 +1,5 @@
 extends RefCounted
+const Manifest = preload("res://scripts/roster_manifest.gd")
 const Geometry = preload("res://scripts/combat_geometry.gd")
 ## Shared runtime probe for source and exported build; does not replace human playtesting.
 var failures := 0
@@ -22,7 +23,7 @@ func run(game) -> int:
 	check(game.catalog.problems.is_empty(),"catalog initializes")
 	if not game.catalog.problems.is_empty():
 		return 1
-	check(game.catalog.roster.size()==11 and roster_index(game,"taal")==10,"eleven offline roster entries including Taal")
+	check(Manifest.matches(game.catalog.roster,Manifest.IDS),"standard roster matches all manifest slots")
 	var g_key := InputEventKey.new()
 	g_key.physical_keycode = KEY_G
 	var p_key := InputEventKey.new()
@@ -292,7 +293,7 @@ func roster_index(game,id: String) -> int:
 	return -1
 
 func test_signature_combat(game) -> void:
-	check(game.catalog.combat_profiles.size()==11 and game.catalog.combat_profiles.has("taal"),"eleven unique offline combat profiles loaded")
+	check(game.catalog.combat_profiles.size()==Manifest.COUNT and game.catalog.combat_profiles.has("taal"),"all offline combat profiles loaded")
 	for id in ["dune","frost","shade","volt","meilin"]:
 		game.selection = [1,roster_index(game,id),roster_index(game,"meilin"),0]
 		game.start_match()
@@ -767,12 +768,12 @@ func test_regression_edges(game) -> void:
 	await ticks(game,2)
 
 func test_roster_sweep(game) -> void:
-	# Each roster member on all three maps; alternate CPU and local mode.
+	# Each roster member on all available maps; alternate CPU and local mode.
 	# Exercise real P1 light/heavy/dodge inputs and repeatedly tear down stages.
-	for arena in range(3):
-		for index in range(10):
+	for arena in range(game.arena_pool.size()):
+		for index in range(Manifest.COUNT):
 			var mode := (index+arena)%2
-			game.selection = [mode,index,(index+1)%10,arena]
+			game.selection = [mode,index,(index+1)%Manifest.COUNT,arena]
 			game.start_match()
 			await ticks(game,25)
 			var a = game.fighters[0]
@@ -807,7 +808,7 @@ func test_scaled_combat(game) -> void:
 	check(geometry.BODY_SIZE==Vector2(45,115),"physics and hurtbox dimensions scale together")
 	check(not system.path_clear(Vector2(250,260),Vector2(250,350),0.0,[Vector3(220,462,294)]),"vertical strike path cannot cross solid ledge")
 	check(system.path_clear(Vector2(200,260),Vector2(200,350),0.0,[Vector3(220,462,294)]),"vertical strike path clear outside ledge")
-	for id in ["aegis","blaze","dune","frost","meilin","nyx","shade","thorn","titan","volt"]:
+	for id in Manifest.IDS:
 		game.selection = [1,roster_index(game,id),roster_index(game,"dune"),0]
 		game.start_match()
 		await ticks(game,25)

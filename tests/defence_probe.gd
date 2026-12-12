@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 const Match = preload("res://scripts/standard_game.gd")
 const Defence = preload("res://scripts/defence.gd")
 var checks := 0
@@ -20,11 +21,11 @@ func run() -> void:
 	check(Defence.normalize(94)==97 and Defence.normalize(106)==103,"clamp both ends")
 	check(Defence.normalize(100.6)==101 and Defence.normalize(99.4)==99,"integer rounding")
 	check(Defence.rating("unknown")==100 and Defence.normalize(NAN)==100,"neutral defaults")
-	check(Defence.RATINGS.size()==11,"all roster ratings")
-	for index in range(11):
+	check(Defence.RATINGS.size()==Manifest.COUNT,"all roster ratings")
+	for index in range(Manifest.COUNT):
 		game.show_menu()
 		game.mode.select(0)
-		game.pick1.select((index+1)%11)
+		game.pick1.select((index+1)%Manifest.COUNT)
 		game.pick2.select(index)
 		game.pickmap.select(0)
 		game.start_selected()

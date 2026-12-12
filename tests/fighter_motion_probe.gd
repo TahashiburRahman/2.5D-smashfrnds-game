@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 const Motion = preload("res://scripts/fighter_motion.gd")
 const Graphics = preload("res://scripts/graphics_quality.gd")
 var failures := 0
@@ -60,7 +61,7 @@ func run() -> void:
 		await ticks(2)
 		check(motion.pose == Vector4.ZERO,id+" low preset")
 		Graphics.set_preset(Graphics.HIGH)
-	check(styles.size()==11,"full roster")
+	check(styles.size()==Manifest.COUNT,"full roster")
 	game.queue_free()
 	await process_frame
 	print("MOTION_CHECKS=",checks," failures=",failures)

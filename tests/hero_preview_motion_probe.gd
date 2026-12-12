@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 class Phone extends "res://scripts/standard_game.gd":
 	func runtime_platform() -> String: return "Android"
 	func mobile_safe_area(view_size: Vector2) -> Rect2:
@@ -126,7 +127,7 @@ func run() -> void:
 	check(game.hero_preview_clock==loop and loop.is_running() and delta_phase<0.055
 		and absf(left.position.x-home[0].x+home[1].x-right.position.x-27.0)<0.01,
 		"changing one fighter preserves the shared phase and opposite travel")
-	for i in range(11):
+	for i in range(Manifest.COUNT):
 		check(left.visible and left.is_playing() and game.hero_preview_clock==loop,"Roster entry %d retains shared motion"%i)
 		tap(track.get_node("NextFighter"))
 		await process_frame

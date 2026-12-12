@@ -3,6 +3,30 @@ extends RefCounted
 ## clock, not an independent tween. Uses existing atlas poses/clip IDs, so the
 ## selected poses are already representable by the Wi-Fi snapshot format.
 const TRACKS := {
+	"porter":[[[&"idle",1],[&"block",0],[&"heavy_attack",0]], [[&"heavy_attack",1]],
+		[[&"heavy_attack",2],[&"run",0],[&"idle",1]]],
+	"encore":[[[&"heavy_attack",0],[&"heavy_attack",1],[&"light_attack",0]], [[&"light_attack",1]],
+		[[&"light_attack",2],[&"idle",1],[&"idle",0]]],
+	"tail":[[[&"idle",0],[&"dodge",0],[&"heavy_attack",0]], [[&"heavy_attack",1]],
+		[[&"heavy_attack",2],[&"block",0],[&"idle",1]]],
+	# Stretch, flick and recoil. The last third of the ribbon is the threat.
+	"bobbin":[[[&"idle",1],[&"light_attack",0],[&"heavy_attack",0]], [[&"heavy_attack",1]],
+		[[&"block",0],[&"light_attack",2],[&"idle",1]]],
+	# Raise both handles, close the lid, settle after the unprotected clap.
+	"kiln_seal":[[[&"block",0],[&"heavy_attack",0],[&"heavy_attack",0]], [[&"heavy_attack",1]],
+		[[&"idle",1],[&"light_attack",2],[&"idle",0]]],
+	# A small folded silhouette blooms in both directions. No blindness or flight.
+	"wingflash":[[[&"light_attack",1],[&"block",0],[&"heavy_attack",0]], [[&"heavy_attack",1]],
+		[[&"idle",0],[&"block",0],[&"idle",1]]],
+	# Curtain Bounce: coil, extend close to the floor, recoil into a high knee.
+	"spring":[[[&"idle",1],[&"run",2],[&"heavy_attack",0]], [[&"heavy_attack",1],[&"light_attack",1]],
+		[[&"run",0],[&"light_attack",2],[&"idle",0]]],
+	# Lift the buoy overhead, drive it out, reel the arm back.
+	"lifeline":[[[&"idle",1],[&"block",0],[&"heavy_attack",0]], [[&"heavy_attack",1]],
+		[[&"light_attack",1],[&"block",0],[&"idle",1]]],
+	# Overhaul: brace, sink the mitt, drive up, then lower into stance.
+	"jack":[[[&"block",0],[&"idle",1],[&"heavy_attack",0]], [[&"heavy_attack",1]],
+		[[&"light_attack",2],[&"heavy_attack",2],[&"idle",0]]],
 	# Cinder Brake: lower into the lunge, commit with the broad fiery strike.
 	"lunge":[[[&"idle",1],[&"dodge",0],[&"heavy_attack",0]], [[&"heavy_attack",1]],
 		[[&"run",3],[&"heavy_attack",2],[&"idle",0]]],

@@ -46,7 +46,7 @@ func run_host(port: int) -> void:
 	print("SMASHFRNDS_LAN_LISTENING")
 	if not check(await wait_until(func(): return session.transport.ready), "host handshake"):
 		return
-	check(session.start_match(11, 1, 0) == ERR_INVALID_PARAMETER, "unknown fighter rejected")
+	check(session.start_match(Session.FIGHTER_COUNT, 1, 0) == ERR_INVALID_PARAMETER, "unknown fighter rejected")
 	if not check(session.start_match(4, 8, 1) == OK, "host starts first match"):
 		return
 	check(session.start_match(4, 8, 1) == ERR_BUSY, "active match cannot be replaced")

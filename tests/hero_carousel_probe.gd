@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 const Carousel = preload("res://scripts/hero_carousel.gd")
 class Phone extends "res://scripts/standard_game.gd":
 	func runtime_platform() -> String:
@@ -88,9 +89,9 @@ func run() -> void:
 	var track := game.menu.find_child("SharedRoster",true,false) as Carousel
 	var prev := track.get_node("PreviousFighter") as Button
 	var next := track.get_node("NextFighter") as Button
-	check(track.cards.size()==11 and game.pickmap.selected==4,"all eleven entries after Ready and chosen arena persists")
+	check(track.cards.size()==Manifest.COUNT and game.pickmap.selected==4,"all entries after Ready and chosen arena persists")
 	var seen: Dictionary = {}
-	for i in range(11):
+	for i in range(Manifest.COUNT):
 		check(game.pick1.selected==i and game.pick2.selected==1,"arrow selects correct P1 slot without changing P2")
 		var label: String = game.fighter_name1.text
 		seen[label] = true
@@ -100,33 +101,33 @@ func run() -> void:
 		var animation := game.portrait1.get_node("IdlePreview") as AnimatedSprite2D
 		check(animation.visible and animation.is_playing(),label+" large focal preview is animated")
 		next.pressed.emit()
-	check(seen.size()==11 and game.pick1.selected==0,"every fighter appears once and wraps forward")
+	check(seen.size()==Manifest.COUNT and game.pick1.selected==0,"every fighter appears once and wraps forward")
 	await keyboard_action(prev,&"ui_accept")
-	check(game.pick1.selected==10 and game.fighter_name1.text=="TAAL","keyboard/controller accept wraps backwards to Taal")
+	check(game.pick1.selected==Manifest.COUNT-1 and game.fighter_name1.text==game.catalog.roster.back().name.to_upper(),"keyboard/controller accept wraps backwards to final fighter")
 	var center := track.swipe_area().get_center()
 	await gesture(track,[center,center-Vector2(50,0),center-Vector2(115,0)])
-	check(game.pick1.selected==0,"left swipe advances and wraps from Taal")
+	check(game.pick1.selected==0,"left swipe advances and wraps from final fighter")
 	await gesture(track,[center,center+Vector2(50,0),center+Vector2(115,0)])
-	check(game.pick1.selected==10,"right swipe reverses and wraps to Taal")
+	check(game.pick1.selected==Manifest.COUNT-1,"right swipe reverses and wraps to final fighter")
 	await gesture(track,[center,center+Vector2(115,0)],true)
-	check(game.pick1.selected==10,"cancelled gesture does not choose")
+	check(game.pick1.selected==Manifest.COUNT-1,"cancelled gesture does not choose")
 	await gesture(track,[center,center+Vector2(3,85)])
-	check(game.pick1.selected==10,"vertical gesture does not select")
+	check(game.pick1.selected==Manifest.COUNT-1,"vertical gesture does not select")
 	if DisplayServer.get_name()!="headless":
 		await create_timer(0.18).timeout
-	var near := track.cards[9].get_rect().get_center()
+	var near := track.cards[Manifest.COUNT-2].get_rect().get_center()
 	await gesture(track,[near,near])
-	check(game.pick1.selected==9,"short touch chooses the tapped card")
+	check(game.pick1.selected==Manifest.COUNT-2,"short touch chooses the tapped card")
 	track.get_node("EditOpponent").pressed.emit()
-	check(game.pick1.selected==9 and game.pick2.selected==1 and track.active_index==1,"switching player role restores P2's own selection")
+	check(game.pick1.selected==Manifest.COUNT-2 and game.pick2.selected==1 and track.active_index==1,"switching player role restores P2's own selection")
 	next.pressed.emit()
-	check(game.pick2.selected==2 and game.pick1.selected==9,"P2 change does not overwrite P1")
+	check(game.pick2.selected==2 and game.pick1.selected==Manifest.COUNT-2,"P2 change does not overwrite P1")
 	track.get_node("EditPlayerOne").pressed.emit()
 	next.pressed.emit()
-	check(game.pick1.selected==10 and game.pick2.selected==2,"P1 Taal and P2 Aegis remain distinct")
+	check(game.pick1.selected==Manifest.COUNT-1 and game.pick2.selected==2,"P1 final fighter and P2 Aegis remain distinct")
 	if DisplayServer.get_name()!="headless":
 		await create_timer(1.30).timeout
-	await capture("hero-carousel-taal")
+	await capture("hero-carousel-last")
 	var fight := game.menu.find_child("FightAction",true,false) as Button
 	var options := game.menu.find_child("MatchOptionsToggle",true,false) as Button
 	options.pressed.emit()
@@ -142,7 +143,7 @@ func run() -> void:
 		if game.running:
 			break
 		await process_frame
-	check(game.running and game.fighters[0].fighter_id=="taal" and game.fighters[1].fighter_id=="aegis" and game.recovery_active,"Start Match opens the chosen fighters and heal rule")
+	check(game.running and game.fighters[0].fighter_id==Manifest.IDS.back() and game.fighters[1].fighter_id=="aegis" and game.recovery_active,"Start Match opens the chosen fighters and heal rule")
 	check(game.arena_pool[game.selection[3]]["id"]=="storm_observatory" and game.stage_root.get_child(0).texture.resource_path=="res://assets/maps/v410/storm_observatory.webp" and is_instance_valid(game.storm_rail),"Start Match opens the selected Storm arena with packaged moving artwork")
 	game.queue_free()
 	await process_frame

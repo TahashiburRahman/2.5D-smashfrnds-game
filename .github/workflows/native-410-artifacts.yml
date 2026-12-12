@@ -3,7 +3,7 @@ name: 4.1.0 native development checks
 on:
   push:
     branches: ['development/4.1.0-redesign']
-    paths: ['.github/workflows/native-410-artifacts.yml', 'export_presets.cfg']
+    paths: ['.github/workflows/native-410-artifacts.yml', 'export_presets.cfg', 'assets/characters/roster.json', 'scripts/roster_manifest.gd']
   workflow_dispatch:
 permissions:
   contents: read

@@ -19,7 +19,7 @@ func run() -> void:
 	var lines := Dialogue.lines_from_roster(catalog.roster)
 	var visited := {}
 	var longest := 0.0
-	check(lines.size()==11 and lines.has("taal"),"Expected eleven voiced fighters including Taal")
+	check(lines.size()==catalog.roster.size() and lines.has("taal"),"Expected every fighter to have dialogue")
 	for fighter in lines:
 		for kind in EXPECTED_COUNTS:
 			var cues: Array = lines[fighter].get(kind, [])
@@ -36,7 +36,7 @@ func run() -> void:
 				check(stream is AudioStreamOggVorbis and stream.get_length()>0.1,"Voice asset missing, empty, or invalid: "+path)
 				if stream is AudioStreamOggVorbis:
 					longest = maxf(longest,stream.get_length())
-	check(visited.size()==66,"Expected exactly 66 voice assets")
+	check(visited.size()==catalog.roster.size()*6,"Expected six voice assets per fighter")
 	var dialogue := Dialogue.new()
 	var layer := CanvasLayer.new()
 	root.add_child(layer)

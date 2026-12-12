@@ -2,16 +2,20 @@ extends RefCounted
 ## Transport only: no combat authority, public matchmaking or UI.
 const PORT := 27842
 signal message_received(data: PackedByteArray)
-# Both Forest decks move in this release; older terrain cannot pair safely.
-const VERSION := 12 # Same v11 packets, new Block → Dodge → Light input semantics.
+# v12 is the 11-fighter checkpoint. Each appended slot gets a distinct
+# handshake; also bump the base when rules change at the same roster size.
+const VERSION := 12 + (preload("res://scripts/roster_manifest.gd").COUNT - 11)
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3
 const REJECT := 4
+const CATALOG := 5
+const Manifest = preload("res://scripts/roster_manifest.gd")
 const SESSION_MESSAGE_MIN := 16
 const ACTION_MASK := 255
 var peer := ENetMultiplayerPeer.new()
 var hosting := false
+var verified_catalog_peer := 0
 var ready := false
 var remote_id := 0
 var last_tick := -1
@@ -51,6 +55,7 @@ func close() -> void:
 	reset_remote()
 
 func reset_remote() -> void:
+	verified_catalog_peer = 0
 	ready = false
 	remote_id = 0
 	last_tick = -1
@@ -58,12 +63,20 @@ func reset_remote() -> void:
 	remote_mask = 0
 	hello_sent = false
 
+# Keep the two-byte HELLO intact so older transports explicitly reject
+# mismatches. The reliable channel delivers the ID proof before HELLO.
+static func catalog_packet() -> PackedByteArray:
+	var key := Manifest.RULESET_REVISION + "|" + "|".join(Manifest.IDS)
+	return PackedByteArray([CATALOG,VERSION]) + key.sha256_buffer()
+
 func poll() -> void:
 	if peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		reset_remote()
 		return
 	peer.poll()
 	if not hosting and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and not hello_sent and not incompatible:
+		if Manifest.COUNT>11 and send_packet(1,catalog_packet(),true)!=OK:
+			return
 		hello_sent = send_packet(1, PackedByteArray([HELLO, VERSION]), true) == OK
 	# Bounded work per tick; no object deserialization of remote packets.
 	for i in range(mini(peer.get_available_packet_count(), 64)):
@@ -74,6 +87,8 @@ func poll() -> void:
 		reset_remote()
 
 func on_peer_disconnected(id: int) -> void:
+	if id == verified_catalog_peer:
+		verified_catalog_peer = 0
 	if id == remote_id:
 		reset_remote()
 
@@ -85,7 +100,10 @@ func send_packet(target: int, data: PackedByteArray, reliable: bool) -> Error:
 func handle_packet(sender: int, data: PackedByteArray) -> void:
 	if data.size() < 2:
 		return
-	if hosting and not ready and data.size() == 2 and data[0] == HELLO and sender > 1 and data[1] != VERSION:
+	if hosting and not ready and sender>1 and data[0]==CATALOG and Manifest.COUNT>11:
+		verified_catalog_peer = sender if data.size()==34 and data==catalog_packet() else 0
+		return
+	if hosting and not ready and data.size() == 2 and data[0] == HELLO and sender > 1 and (data[1] != VERSION or (Manifest.COUNT>11 and sender!=verified_catalog_peer)):
 		incompatible_joiner = true
 		send_packet(sender, PackedByteArray([REJECT, VERSION]), true)
 		return

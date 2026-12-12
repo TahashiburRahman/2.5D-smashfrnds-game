@@ -39,6 +39,60 @@ func _draw() -> void:
 			var x := float(side)*(100.0-22.0*progress)
 			draw_polyline(PackedVector2Array([center+Vector2(x+side*12,-12),center+Vector2(x,0),center+Vector2(x+side*12,12)]),Color("fff2bd"),4,true)
 	match move.kind:
+		"bobbin":
+			if priming:
+				draw_arc(Vector2(d*48,-96),13,0,TAU*elapsed/float(move.windup),20,bright,3,true)
+			else:
+				preload("res://scripts/silk_tip.gd").paint(self,d,78,reach,bright)
+		"kiln_seal":
+			var center := Vector2(d*51,-63)
+			var radius := 13.0 if priming else 27.0
+			draw_circle(center,radius,soft)
+			draw_arc(center,radius,0,TAU,22,bright,4,true)
+			draw_polyline(PackedVector2Array([center+Vector2(-10,-10),center,center+Vector2(10,-10),center+Vector2(0,15),center+Vector2(-10,-10)]),bright,3,true)
+		"wingflash":
+			for side in [-1,1]:
+				var extent := 18.0 if priming else reach
+				var petals := PackedVector2Array([Vector2(0,-65),Vector2(side*extent,-115),Vector2(side*extent,-75),Vector2(0,-53)])
+				draw_colored_polygon(petals,soft)
+				draw_polyline(petals,bright,3,true)
+		"porter":
+			for offset in [0,16]:
+				var x: float = ((40 if priming else reach)-offset)*d
+				draw_polyline(PackedVector2Array([Vector2(x-13*d,-92),Vector2(x,-71),Vector2(x-13*d,-50)]),bright,4,true)
+		"encore":
+			var heel := Vector2(d*(36 if priming else reach),-88)
+			for j in range(-2,3):
+				draw_line(heel-Vector2(d*35,j*12),heel,bright,3,true)
+		"tail":
+			for i in range(3):
+				var tip: float = d*((36 if priming else reach)-i*18)
+				draw_line(Vector2(tip,-10),Vector2(tip-9*d,-39),bright,5,true)
+		"spring":
+			if priming:
+				for x in [28,44,60]:
+					draw_line(Vector2(x*d,-6),Vector2((x+8)*d,-18),bright,3,true)
+			else:
+				var foot := Vector2(reach*d,-36)
+				var shoe := PackedVector2Array([Vector2(22*d,-27),Vector2(71*d,-33),foot])
+				if active>=0.5:
+					shoe = PackedVector2Array([foot,Vector2(63*d,-58),Vector2(55*d,-93)])
+				draw_polyline(shoe,soft,14,true)
+				draw_polyline(shoe,bright,4,true)
+		"jack":
+			if priming:
+				draw_arc(Vector2(37*d,-68),15,0,TAU*elapsed/float(move.windup),18,bright,3,true)
+			else:
+				var sweep := PackedVector2Array([Vector2(22*d,-59),Vector2(56*d,-79),Vector2(reach*d,-118),Vector2(60*d,-149),Vector2(18*d,-165)])
+				draw_polyline(sweep,soft,15,true)
+				draw_polyline(sweep,bright,5,true)
+		"lifeline":
+			var hub := Vector2(d*(43 if priming else reach-30),-59)
+			if priming:
+				draw_arc(hub,25,-PI/2,TAU*elapsed/float(move.windup)-PI/2,32,bright,3,true)
+			else:
+				draw_line(Vector2(d*17,-56),hub-Vector2(d*30,0),bright,3,true)
+				preload("res://scripts/rescue_ring.gd").paint(self,hub,30,bright,active*PI/2)
 		"lunge":
 			for i in range(4):
 				draw_line(Vector2(d*(14+float(i)*11),-12-float(i)*5),Vector2(d*(reach-float(i)*8),-25-float(i)*5),bright,3)

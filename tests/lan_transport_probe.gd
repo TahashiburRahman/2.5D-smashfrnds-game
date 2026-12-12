@@ -49,5 +49,24 @@ func run() -> void:
 	check(not host.ready and not client.ready and client.incompatible and host.incompatible_joiner,"different versions reject handshake and report mismatch on both sides")
 	client.close()
 	host.close()
+	if Transport.Manifest.COUNT>11:
+		var packet := Transport.catalog_packet()
+		check(packet.size()==34,"SHA-256 catalog handshake has fixed length")
+		for scenario in ["wrong key","short","long","missing"]:
+			check(host.host(server_port, "127.0.0.1") == OK and client.join("127.0.0.1", server_port) == OK,"reopen for "+scenario)
+			client.hello_sent = true
+			await pump()
+			var bad := packet.duplicate()
+			match scenario:
+				"wrong key": bad[3] ^= 1
+				"short": bad.resize(33)
+				"long": bad.append(0)
+			if scenario!="missing":
+				check(client.send_packet(1,bad,true)==OK,scenario+" proof sent")
+			check(client.send_packet(1,PackedByteArray([Transport.HELLO,Transport.VERSION]),true)==OK,"unchanged version hello")
+			await pump()
+			check(not host.ready and not client.ready and client.incompatible and host.incompatible_joiner,scenario+" rejected on both sides")
+			client.close()
+			host.close()
 	print("SMASHFRNDS_LAN_TRANSPORT_RESULT checks=%d failures=%d" % [checks,failures])
 	quit(0 if failures == 0 else 1)

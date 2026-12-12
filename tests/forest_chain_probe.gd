@@ -15,7 +15,7 @@ func check(ok: bool, why: String) -> void:
 func frames(n: int) -> void:
 	for i in range(n): await physics_frame
 func run() -> void:
-	check(Transport.VERSION==12,"Both Forest ledges require the current terrain protocol")
+	check(Transport.VERSION==12+(preload("res://scripts/roster_manifest.gd").COUNT-11),"Both Forest ledges require the current terrain protocol")
 	var extreme := Chain.displacement(Chain.CYCLE_TICKS/4)
 	check(extreme.x>67 and extreme.x<72 and extreme.y>-7,"Wide lateral swing without an unreachable height")
 	check(Chain.displacement(0).is_equal_approx(Chain.displacement(Chain.CYCLE_TICKS)),"Integer phase wraps deterministically")

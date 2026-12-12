@@ -228,7 +228,7 @@ func _ready() -> void:
 	fps_label.hide()
 	if catalog.initialize():
 		arena_pool = catalog.maps_for_offline_lab(requests_arena_lab())
-		if lan and requests_arena_lab() and (catalog.roster.size()!=11 or arena_pool.size()!=5):
+		if lan and (not Catalog.Manifest.matches(catalog.roster,Catalog.Manifest.IDS) or arena_pool.size()!=LanGame.Session.ARENA_COUNT):
 			# A partial asset pack remains playable offline, but cannot join the full roster protocol.
 			lan = null
 		if audio_mix.menu_music_enabled:
@@ -1253,6 +1253,9 @@ func fighter_card_style(accent: Color,featured: bool = false) -> StyleBoxFlat:
 # Windows onto the live 512-square masters, not extra baked assets. Keep the
 # wider shield, braid, drum strap and hat compositions distinct at thumb size.
 const ROSTER_WINDOWS := {
+	"nuri": Rect2(139,61,304,146),
+	"kiln": Rect2(178,123,304,146),
+	"jori": Rect2(119,18,316,152),
 	"blaze": Rect2(158,35,241,116),
 	"meilin": Rect2(163,32,243,117),
 	"aegis": Rect2(93,57,350,169),
@@ -1263,7 +1266,13 @@ const ROSTER_WINDOWS := {
 	"frost": Rect2(130,47,259,125),
 	"thorn": Rect2(125,57,242,117),
 	"shade": Rect2(154,86,220,106),
-	"taal": Rect2(143,33,273,132)
+	"taal": Rect2(143,33,273,132),
+	"rivet": Rect2(126,43,304,146),
+	"kheya": Rect2(156,12,304,146),
+	"orrik": Rect2(87,14,342,164),
+	"benu": Rect2(113,8,304,146),
+	"ghum": Rect2(134,51,304,146),
+	"pivvi": Rect2(144,25,304,146)
 }
 
 func roster_thumbnail(fighter: Dictionary) -> Texture2D:
@@ -1581,7 +1590,7 @@ func show_loading() -> void:
 	# composition plus its natural extensions on wider and taller devices.
 	var art := texture_at(composition,Rect2(-320,-180,1920,1080),load(LOADING_ART))
 	art.stretch_mode = TextureRect.STRETCH_SCALE
-	loading_portraits = 11
+	loading_portraits = Catalog.Manifest.COUNT
 	var stage := text_at(composition,str(arena_pool[selection[3]]["name"]).to_upper(),Vector2(0,575),33)
 	Marquee.title(stage,33)
 	stage.size.x = VIEW.x
@@ -1772,8 +1781,8 @@ func create_platform(line: Vector3, ledge: bool) -> void:
 	debug_lines.add_child(marker)
 
 # The in-fight portraits favor faces, not the carousel's wide prop crops.
-const HUD_FACE_X := {"blaze":324,"meilin":306,"aegis":289,"dune":289,"titan":282,
-	"nyx":340,"volt":281,"frost":277,"thorn":280,"shade":296,"taal":305}
+const HUD_FACE_X := {"nuri":290,"kiln":328,"jori":279,"blaze":324,"meilin":306,"aegis":289,"dune":289,"titan":282,
+	"nyx":340,"volt":281,"frost":277,"thorn":280,"shade":296,"taal":305,"rivet":287,"kheya":324,"orrik":289,"benu":265,"ghum":338,"pivvi":293}
 
 func hud_face(data: Dictionary) -> Texture2D:
 	var portrait := roster_portrait(data)
@@ -2064,7 +2073,7 @@ func resolve_command_contact(attacker,target_box: Rect2,source: Vector2) -> void
 		return
 	# A guard or a dodge consumes this one contact, not a later repeated hit.
 	attacker.attack_fired = true
-	var direction: int = attacker.facing if not attacker.command_move.kind in ["ring","pulse"] else (1 if target.position.x>=attacker.position.x else -1)
+	var direction: int = attacker.facing if not attacker.command_move.kind in ["ring","pulse","wingflash"] else (1 if target.position.x>=attacker.position.x else -1)
 	var tint := Color(str(attacker.command_move.tint))
 	if target.invuln > 0:
 		return
@@ -2092,9 +2101,14 @@ func resolve_strike(attacker, heavy: bool) -> void:
 	var kind := str(move["kind"])
 	var reach := float(move["reach"])
 	if kind=="projectile":
+		if move.get("shape","") in ["lifeline","wick"]:
+			# Reflections still count against the thrower's one active buoy or light.
+			for shot in get_tree().get_nodes_in_group("match_projectile"):
+				if shot.get_parent()==stage_root and shot.live and shot.launched_by==attacker.get_instance_id():
+					return
 		if not heavy and attacker.profile.has("deflect_range") and try_gale_deflect(attacker):
 			return
-		var muzzle := Geometry.muzzle(attacker.position,attacker.facing)
+		var muzzle := Geometry.muzzle(attacker.position,attacker.facing,move)
 		var origin: Vector2 = attacker.position+Vector2(0,Geometry.MUZZLE.y)
 		if not ProjectileSystem.path_clear(origin,muzzle,Geometry.shot_radius(heavy),projectile_platforms):
 			projectile_flash(origin,Color(str(attacker.profile["tint"])),false)
@@ -2107,6 +2121,13 @@ func resolve_strike(attacker, heavy: bool) -> void:
 		area_flash(attacker.position,reach,Color(str(attacker.profile["tint"])))
 		if absf(dx)<=reach and absf(dy)<=float(move["vertical"]) and ProjectileSystem.path_clear(attacker.position+Geometry.BODY_CENTER,target.position+Geometry.BODY_CENTER,0.0,projectile_platforms):
 			apply_combat_hit(attacker,target,move,heavy,1 if dx>=0 else -1)
+	elif move.has("lift_scale") and not attacker.is_on_floor():
+		# The porter needs footing to transfer the pack’s weight.
+		return
+	elif move.get("floor_sweep",false) and (not attacker.is_on_floor() or not target.is_on_floor() or absf(dy)>6.0):
+		# Even the first real lift-off tick must escape the shoe, and a high deck
+		# never sweeps the floor beneath it. Ordinary attacks use shared logic.
+		return
 	elif Geometry.melee_hits(attacker.position,attacker.facing,target.position,move):
 		if ProjectileSystem.path_clear(attacker.position+Geometry.BODY_CENTER,target.position+Geometry.BODY_CENTER,0.0,projectile_platforms):
 			apply_combat_hit(attacker,target,move,heavy,attacker.facing)
@@ -2150,6 +2171,9 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 	if not target.receive_hit(amount,direction,heavy,float(move.get("knockback",1.0))):
 		return
 	if not blocked:
+		# Pass Shove sends the defender across the deck, not into a high launch.
+		if move.has("lift_scale"):
+			target.velocity.y *= float(move.lift_scale)
 		var effect := str(move.get("effect",""))
 		if not effect.is_empty():
 			var applied: bool = target.apply_status(effect,float(move.get("duration",0)),float(move.get("dot",0)))
@@ -2340,6 +2364,8 @@ func avoid_fighter_tag_overlap() -> void:
 			continue
 		status.visible = not status.text.is_empty()
 		marker.position = Vector2(-marker.size.x*0.5,-135*Geometry.FIGHTER_SCALE)
+		if fighter.profile.heavy.has("rise_px") and fighter.art.animation==&"heavy_attack":
+			marker.position.y = minf(marker.position.y,-fighter.profile.heavy.rise_px-marker.size.y-5)
 		status.position = Vector2(-status.size.x*0.5,marker.position.y-status.size.y-3)
 		# Ledges are drawn in the same world space as the fighter. Clear their trim.
 		for badge in [marker,status]:
@@ -2369,7 +2395,8 @@ func avoid_fighter_tag_overlap() -> void:
 			# When the HUD leaves no overhead room, tuck badges to the
 			# inside shoulder rather than dropping the marker across the head.
 			var offset: Vector2 = fighter.get_global_transform_with_canvas().affine_inverse().basis_xform(Vector2(0.0,drop))
-			if marker.position.y+marker.size.y+offset.y > -124.0:
+			var clearance := maxf(124.0,float(fighter.profile.heavy.get("rise_px",0.0))+8.0)
+			if marker.position.y+marker.size.y+offset.y > -clearance:
 				var sign_x := 1.0 if fighter.position.x<640.0 else -1.0
 				offset.x = sign_x*(65.0+(status.size.x if status.visible else marker.size.x)*0.5)
 				var shifted: Vector2 = fighter.get_global_transform_with_canvas().basis_xform(Vector2(offset.x,0))

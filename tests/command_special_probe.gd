@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 
 const Specials = preload("res://scripts/command_specials.gd")
 const Sequence = preload("res://scripts/command_input.gd")
@@ -111,7 +112,7 @@ func run() -> void:
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	await ticks(3)
-	check(game.catalog.roster.size()==11,"all eleven command profiles correspond to the live roster")
+	check(game.catalog.roster.size()==Manifest.COUNT,"all command profiles correspond to the live roster")
 	var kinds := {}
 	for index in range(game.catalog.roster.size()):
 		var id: String = game.catalog.roster[index].id
@@ -129,7 +130,7 @@ func run() -> void:
 		await ticks(100)
 		check(is_equal_approx(target.health(),60.0),"%s dealt exactly 40 HP once to the target (HP %0.1f)" % [id,target.health()])
 		check(fighter.command_move.is_empty() and fighter.command_cooldown>0.0,"%s definitely returns to idle-ready recovery with cooldown" % id)
-	check(kinds.size()==11,"eleven distinct geometry styles")
+	check(kinds.size()==Manifest.COUNT,"distinct geometry for every fighter")
 
 	await reset_round(1)
 	await combo()

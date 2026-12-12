@@ -141,6 +141,10 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	art.play(&"idle")
 	preload("res://scripts/frost_focus.gd").bind_fighter(art,fighter_id)
 	add_child(FighterMotion.new(art, fighter_id))
+	if profile.heavy.has("silk_tip"):
+		add_child(preload("res://scripts/silk_tip.gd").new(art,profile.heavy))
+	if fighter_id=="rivet":
+		add_child(preload("res://scripts/rivet_trail.gd").new(art))
 	shield = Polygon2D.new()
 	var points := PackedVector2Array()
 	for i in range(32):
@@ -297,6 +301,8 @@ func bot_controls() -> float:
 		preferred = 0.0
 	var decide_now := bot_tick <= 0.0
 	var easy := bot_difficulty == CpuDifficulty.Level.EASY
+	var rivet := fighter_id=="rivet" and not easy
+	var pivvi := fighter_id=="pivvi" and not easy
 	if decide_now:
 		bot_tick = CpuDifficulty.think_interval(bot_difficulty, randf())
 		# Reuse human platform drop when grounded on a ledge above a nearby rival.
@@ -304,9 +310,20 @@ func bot_controls() -> float:
 			bot_jump = true
 			bot_drop = true
 			return 0.0
-		if absf(dy)<65:
+		# Read a visible descent on a normal decision tick, not the opponent's input.
+		if (heavy.has("rise_px") and idle_cpu and is_on_floor() and attack_cd<=0
+				and dy<=-65 and dy>=-float(heavy.rise_px) and opponent.velocity.y>0
+				and absf(dx)<float(heavy.reach)*Geometry.MELEE_REACH_SCALE):
+			bot_heavy = true
+		elif absf(dy)<65:
 			var can_light := not use_close_counter and absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
 			var can_heavy := absf(dx)<float(heavy["reach"])*0.85*(Geometry.MELEE_REACH_SCALE if heavy["kind"]=="melee" else 1.0)
+			if heavy.has("silk_tip"):
+				can_heavy = can_heavy and absf(dx)>float(heavy.silk_tip)-Geometry.BODY_SIZE.x*0.5
+			if heavy.has("lift_scale"):
+				can_heavy = can_heavy and is_on_floor()
+			if heavy.get("floor_sweep",false):
+				can_heavy = can_heavy and is_on_floor() and opponent.is_on_floor() and absf(dy)<=6.0
 			# Volt can cash in an opening rather than fire at point-blank range.
 			var heavy_chance := 0.35
 			if fighter_id=="volt" and not easy and (absf(dx)<90 or opponent.dodge_left>0.0):
@@ -330,6 +347,43 @@ func bot_controls() -> float:
 		elif (opponent.attack_fired and bot_tick<0.05 and attack_cd<=0
 				and absf(dx)<float(light["reach"])*0.88*Geometry.MELEE_REACH_SCALE):
 			bot_light = not bot_heavy
+	# When Upstep is outranged, guard the exposed approach to Floor Split.
+	# This only responds to a visible windup, never the opponent's inputs.
+	if (pivvi and idle_cpu and is_on_floor() and absf(dy)<58 and absf(dx)>=100
+			and absf(dx)<float(heavy.reach)*Geometry.MELEE_REACH_SCALE+30
+			and opponent.attack_left>0 and not opponent.attack_fired and opponent.attack_elapsed>=4.0/60.0):
+		bot_light = false
+		bot_heavy = false
+		guard_threat = true
+	# Lift Jack's narrow catch window can fall between two decision ticks.
+	# Read only visible airborne movement. Stay grounded under a close jumper.
+	if rivet and idle_cpu and is_on_floor() and attack_cd<=0:
+		var upper_reach := float(heavy["reach"])*Geometry.MELEE_REACH_SCALE
+		if dy < -12 and dy>=-float(heavy["rise_px"]) and absf(dx)<upper_reach and not opponent.is_on_floor():
+			bot_jump = false
+			if opponent.velocity.y>0 or (opponent.velocity.y<0 and dy > -55):
+				bot_heavy = true
+				bot_light = false
+		elif absf(dy)<58 and absf(dx)<float(light["reach"])*0.95*Geometry.MELEE_REACH_SCALE:
+			# Don't swing into a committed windup. Step in with Bolt Check
+			# after release, allowing a small grace around the normal decision.
+			if opponent.attack_left>0 and not opponent.attack_fired and opponent.attack_elapsed>=4.0/60.0:
+				bot_light = false
+				bot_heavy = false
+			elif bot_tick<0.033 and (opponent.attack_left<=0 or opponent.attack_fired):
+				bot_light = true
+				bot_heavy = false
+	# Upstep recovers much sooner than Floor Split. Keep a committed
+	# close-range windup guarded; jab at the next opening rather than
+	# planting a long sweep in the opponent's face.
+	if pivvi and idle_cpu and is_on_floor() and attack_cd<=0 and absf(dy)<58:
+		if absf(dx)<float(light["reach"])*0.95*Geometry.MELEE_REACH_SCALE:
+			if opponent.attack_left>0 and not opponent.attack_fired and opponent.attack_elapsed>=4.0/60.0:
+				bot_light = false
+				bot_heavy = false
+			elif bot_tick<0.067 and (opponent.attack_left<=0 or opponent.attack_fired):
+				bot_light = true
+				bot_heavy = false
 	if easy and decide_now and guard_threat and not (bot_light or bot_heavy):
 		bot_guard_left = 0.16
 	bot_guard = guard_threat and not (bot_light or bot_heavy) and (not easy or bot_guard_left > 0)
@@ -367,9 +421,9 @@ func bot_controls() -> float:
 			var gap: float = (position.x-shot.position.x)*shot.direction
 			if gap<0 or absf(shot.position.y-(position.y+Geometry.BODY_CENTER.y))>Geometry.BODY_SIZE.y*0.5+shot.radius:
 				continue
-			# Taal can slip through a nearby shot instead of hanging in the air.
+			# Taal, Rivet and Pivvi can slip through a nearby shot instead of hanging in the air.
 			# Keep the jump fallback during cooldown, at long range and near edges.
-			if (fighter_id=="taal" and not easy and is_on_floor() and dodge_cd<=0 and 75<absf(dx) and absf(dx)<300
+			if ((fighter_id=="taal" or rivet or pivvi) and not easy and is_on_floor() and dodge_cd<=0 and 75<absf(dx) and absf(dx)<300
 					and gap<=float(shot.speed)*0.22+25
 					and position.x>stage_floor.x+110 and position.x<stage_floor.y-110):
 				facing = -shot.direction
@@ -383,7 +437,7 @@ func bot_controls() -> float:
 			# Against a dual-projectile keepaway fighter, matching the jump
 			# to the shot avoids repeated no-contact rounds; retain cooldown.
 			var kite: bool = opponent.profile["light"]["kind"]=="projectile" and opponent.profile["heavy"]["kind"]=="projectile"
-			if (fighter_id=="taal" or (fighter_id=="thorn" and (decide_now or (kite and bot_tick<0.06)) and bot_projectile_jump_cd<=0.0)) and is_on_floor() and jumps>0 and absf(dx)>135 and gap>38 and gap<=float(shot.speed)*0.22+25:
+			if (fighter_id=="taal" or rivet or pivvi or (fighter_id=="thorn" and (decide_now or (kite and bot_tick<0.06)) and bot_projectile_jump_cd<=0.0)) and is_on_floor() and jumps>0 and absf(dx)>135 and gap>38 and gap<=float(shot.speed)*0.22+25:
 				bot_jump = true
 				if fighter_id=="thorn":
 					bot_projectile_jump_cd = 2.0
@@ -592,6 +646,8 @@ func _physics_process(delta: float) -> void:
 		elif (light_now or heavy_now) and attack_cd <= 0:
 			# bot_controls already chooses facing, including projectile responses.
 			attack_heavy = heavy_now
+			if heavy_now and (profile.heavy.has("rise_px") or profile.heavy.has("lift_scale") or profile.heavy.get("floor_sweep",false)) and is_on_floor():
+				velocity.x = 0.0
 			attack_left = attack_duration(heavy_now)
 			attack_cd = attack_left+float(profile["recovery"])
 			attack_elapsed = 0

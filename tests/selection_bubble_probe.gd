@@ -1,4 +1,5 @@
 extends SceneTree
+const Manifest = preload("res://scripts/roster_manifest.gd")
 class Phone extends "res://scripts/standard_game.gd":
 	func runtime_platform() -> String:
 		return "iOS" if "--ios" in OS.get_cmdline_user_args() else "Android"
@@ -33,7 +34,7 @@ func run() -> void:
 		track.get_node("EditOpponent" if side else "EditPlayerOne").pressed.emit()
 		verify(not bubble.visible,"Side transition cancels previous line")
 		for round_index in 3:
-			for i in 11:
+			for i in Manifest.COUNT:
 				var fighter: Dictionary = g.catalog.roster[i]
 				var entry: Dictionary = fighter.dialogue.select[round_index]
 				track.cards[i].pressed.emit()
@@ -47,14 +48,23 @@ func run() -> void:
 				g.apply_hero_preview_phase(0.21)
 				verify(audio.generation==ticket,"No repeated speech on active selection or hop")
 	var cursor: Dictionary = audio.next_index.duplicate()
-	for i in 3:
+	var swipes := 3
+	var edited: OptionButton = g.pick2 if track.get_node("EditOpponent").button_pressed else g.pick1
+	var slot := posmod(edited.selected+swipes,Manifest.COUNT)
+	var expected: Dictionary = g.catalog.roster[slot]
+	var cue := str(expected.id)+"/select"
+	var line: int = int(cursor[cue]) % expected.dialogue.select.size()
+	for i in swipes:
 		track.step_requested.emit(1)
 		await process_frame
 		verify(not bubble.visible and not audio.voice.playing,"Nothing during rapid swiping")
 	await create_timer(0.26).timeout
-	verify(bubble.visible and bubble.speaker.text=="AEGIS","Final settled swipe speaks")
+	verify(edited.selected==slot and track.active_index==slot and expected.id==Manifest.IDS[slot],"Final settled swipe uses the edited seat")
+	verify(bubble.visible and bubble.speaker.text==str(expected.name).to_upper(),"Final settled swipe speaks")
+	verify(bubble.subtitle.text==expected.dialogue.select[line].text and audio.voice.stream!=null and audio.voice.stream.resource_path==expected.dialogue.select[line].audio,"Final subtitle and voice agree")
+	verify(audio.next_index[cue]==line+1,"Final cue advances exactly once")
 	for key in cursor:
-		if key!="aegis/select":
+		if key!=cue:
 			verify(cursor[key]==audio.next_index[key],"No stale cue: "+key)
 	await create_timer(audio.hide_timer.time_left+0.1).timeout
 	verify(not bubble.visible and bubble.versus.visible and not audio.voice.playing,"Fade restores face-off")

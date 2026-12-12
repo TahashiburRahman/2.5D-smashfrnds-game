@@ -1,5 +1,6 @@
 extends RefCounted
 ## Opt-in LAN preview adapter. No public matchmaking, discovery, or automatic port forwarding.
+const Buoy = preload("res://scripts/rescue_ring.gd")
 const Session = preload("res://scripts/network/lan_session.gd")
 const Transport = preload("res://scripts/network/lan_transport.gd")
 const ProjectileProjection = preload("res://scripts/network/lan_projection.gd")
@@ -146,11 +147,11 @@ func tick() -> void:
 		return
 	if is_instance_valid(lobby):
 		if session.transport.incompatible:
-			set_status("Incompatible version. Download the same SmashFrnds release on both devices.")
+			set_status("Different build, roster or rules. Use the same build on both devices.")
 		elif session.transport.ready:
 			set_status("Connected. Start when ready." if session.transport.hosting else "Connected. Waiting for the host to start.")
 		elif session.transport.hosting and session.transport.incompatible_joiner:
-			set_status("A player tried to join with an incompatible build. Use the same SmashFrnds release.")
+			set_status("Guest build, roster or rules differ. Use the same build on both devices.")
 		elif not session.transport.hosting and Time.get_ticks_msec()-started_at_ms > 8000:
 			session.close()
 			session = null
@@ -238,7 +239,10 @@ func publish_snapshot(reliable: bool) -> void:
 	var shots: Array = []
 	for shot in game.get_tree().get_nodes_in_group("match_projectile"):
 		if shot.live and shot.is_visible_in_tree():
-			shots.append([shot.position,shot.tint.to_rgba32()])
+			var color: int = shot.tint.to_rgba32()
+			if shot.ring_seat:
+				color = Buoy.encode(shot.ring_seat,shot.reflected,shot.direction)
+			shots.append([shot.position,color])
 			if shots.size() == Session.MAX_PROJECTILES:
 				break
 	var state := PackedInt32Array([0,0,0,0])
@@ -268,6 +272,13 @@ func apply_snapshot() -> void:
 		var total: int = fighter.art.sprite_frames.get_frame_count(fighter.art.animation)
 		fighter.art.set_frame_and_progress(clampi(frame.poses[i*3+1],0,maxi(0,total-1)),0.0)
 		fighter.art.flip_h = (flags & 1) != 0
+		if fighter.fighter_id=="kheya":
+			var away := false
+			for shot in frame.shots:
+				if Buoy.seat(shot[1].to_rgba32())==i+1:
+					away = true
+					break
+			fighter.art.material.set_shader_parameter("buoy_away",away)
 		fighter.shield.visible = (flags & 2) != 0
 		fighter.visible = (flags & 4) == 0
 		fighter.project_finisher_state(frame.finishers[i])

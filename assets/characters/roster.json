@@ -131,6 +131,114 @@
                                              512,
                                              512
                                          ]
+                       },
+                       {
+                           "id": "rivet",
+                           "name": "Rivet",
+                           "role": "Workshop boxer",
+                           "bio": "Rivet fixes her rivals’ gloves between rounds. The prize would reopen the night class for her apprentices.",
+                           "dialogue": {"select":[{"text":"These mitts? Class project.","audio":"res://assets/audio/fighter_dialogue/rivet/select-01.ogg"},{"text":"Let me fix that glove.","audio":"res://assets/audio/fighter_dialogue/rivet/select-02.ogg"},{"text":"Tuck that strap in.","audio":"res://assets/audio/fighter_dialogue/rivet/select-03.ogg"}],"intro":[{"text":"Watch my elbow.","audio":"res://assets/audio/fighter_dialogue/rivet/intro-01.ogg"}],"signature":[{"text":"Up you go!","audio":"res://assets/audio/fighter_dialogue/rivet/signature-01.ogg"}],"victory":[{"text":"Night class is back on!","audio":"res://assets/audio/fighter_dialogue/rivet/victory-01.ogg"}]},
+                           "sprite": "rivet.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "kheya",
+                           "name": "Kheya",
+                           "role": "Ferry skipper",
+                           "bio": "Kheya kept the last ferry running for the night shift. Now her crew is counting on the prize to reopen their pier.",
+                           "dialogue": {"select":[{"text":"Last ferry. Room for one.","audio":"res://assets/audio/fighter_dialogue/kheya/select-01.ogg"},{"text":"Night shift aboard?","audio":"res://assets/audio/fighter_dialogue/kheya/select-02.ogg"},{"text":"We wait for stragglers.","audio":"res://assets/audio/fighter_dialogue/kheya/select-03.ogg"}],"intro":[{"text":"Keep your footing.","audio":"res://assets/audio/fighter_dialogue/kheya/intro-01.ogg"}],"signature":[{"text":"Line out!","audio":"res://assets/audio/fighter_dialogue/kheya/signature-01.ogg"}],"victory":[{"text":"Tell the crew. We got our pier.","audio":"res://assets/audio/fighter_dialogue/kheya/victory-01.ogg"}]},
+                           "sprite": "kheya.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "pivvi",
+                           "name": "Pivvi",
+                           "role": "Rooftop acrobat",
+                           "bio": "Pivvi took the lead when the circus tent came down. His sister bet he couldn’t finish a round with both feet on the floor.",
+                           "dialogue": {"select":[{"text":"Am I on? I'm on!","audio":"res://assets/audio/fighter_dialogue/pivvi/select-01.ogg"},{"text":"No tent? More sky!","audio":"res://assets/audio/fighter_dialogue/pivvi/select-02.ogg"},{"text":"The shoes go first.","audio":"res://assets/audio/fighter_dialogue/pivvi/select-03.ogg"}],"intro":[{"text":"Watch this, sis!","audio":"res://assets/audio/fighter_dialogue/pivvi/intro-01.ogg"}],"signature":[{"text":"Splits!","audio":"res://assets/audio/fighter_dialogue/pivvi/signature-01.ogg"}],"victory":[{"text":"Does one foot count?","audio":"res://assets/audio/fighter_dialogue/pivvi/victory-01.ogg"}]},
+                           "sprite": "pivvi.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "jori",
+                           "name": "Jori",
+                           "role": "Wedding weaver",
+                           "bio": "Jori has more wedding orders than hours in the day. Each rival gets a scrap of the first sari she learned to mend.",
+                           "dialogue": {"select":[{"text":"Three weddings by Friday.","audio":"res://assets/audio/fighter_dialogue/jori/select-01.ogg"},{"text":"Hold this end for me.","audio":"res://assets/audio/fighter_dialogue/jori/select-02.ogg"},{"text":"I promised the bride.","audio":"res://assets/audio/fighter_dialogue/jori/select-03.ogg"}],"intro":[{"text":"Mind the loose thread.","audio":"res://assets/audio/fighter_dialogue/jori/intro-01.ogg"}],"signature":[{"text":"Silk snap!","audio":"res://assets/audio/fighter_dialogue/jori/signature-01.ogg"}],"victory":[{"text":"Here. A scrap for luck.","audio":"res://assets/audio/fighter_dialogue/jori/victory-01.ogg"}]},
+                           "sprite": "jori.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "kiln",
+                           "name": "Kiln",
+                           "role": "Clay guardian",
+                           "bio": "Kiln woke up before the potter could sign its base. Now it asks every rival to sign the inside of its lid.",
+                           "dialogue": {"select":[{"text":"May I have your autograph?","audio":"res://assets/audio/fighter_dialogue/kiln/select-01.ogg"},{"text":"My maker forgot to sign.","audio":"res://assets/audio/fighter_dialogue/kiln/select-02.ogg"},{"text":"Blue suits my cracks!","audio":"res://assets/audio/fighter_dialogue/kiln/select-03.ogg"}],"intro":[{"text":"Got a pen?","audio":"res://assets/audio/fighter_dialogue/kiln/intro-01.ogg"}],"signature":[{"text":"Lid down!","audio":"res://assets/audio/fighter_dialogue/kiln/signature-01.ogg"}],"victory":[{"text":"Right here. Inside the lid!","audio":"res://assets/audio/fighter_dialogue/kiln/victory-01.ogg"}]},
+                           "sprite": "kiln.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "nuri",
+                           "name": "Nuri",
+                           "role": "Market lamplighter",
+                           "bio": "Nuri lights the stalls after the market closes. The prize would buy a generator so the night vendors can keep trading.",
+                           "dialogue": {"select":[{"text":"Yes, I like lamps.","audio":"res://assets/audio/fighter_dialogue/nuri/select-01.ogg"},{"text":"The stalls need power.","audio":"res://assets/audio/fighter_dialogue/nuri/select-02.ogg"},{"text":"I work after closing.","audio":"res://assets/audio/fighter_dialogue/nuri/select-03.ogg"}],"intro":[{"text":"Too bright for you?","audio":"res://assets/audio/fighter_dialogue/nuri/intro-01.ogg"}],"signature":[{"text":"Bloom!","audio":"res://assets/audio/fighter_dialogue/nuri/signature-01.ogg"}],"victory":[{"text":"One generator, coming up.","audio":"res://assets/audio/fighter_dialogue/nuri/victory-01.ogg"}]},
+                           "sprite": "nuri.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "orrik",
+                           "name": "Orrik",
+                           "role": "Mountain porter",
+                           "bio": "Orrik found a rival’s missing parcel on a mountain pass. He wants to hand it back across the ring in the final.",
+                           "dialogue": {"select":[{"text":"Parcel for my rival.","audio":"res://assets/audio/fighter_dialogue/orrik/select-01.ogg"},{"text":"No, I haven't peeked.","audio":"res://assets/audio/fighter_dialogue/orrik/select-02.ogg"},{"text":"Best take the high pass.","audio":"res://assets/audio/fighter_dialogue/orrik/select-03.ogg"}],"intro":[{"text":"Give me some room.","audio":"res://assets/audio/fighter_dialogue/orrik/intro-01.ogg"}],"signature":[{"text":"Clear the pass!","audio":"res://assets/audio/fighter_dialogue/orrik/signature-01.ogg"}],"victory":[{"text":"Still sealed. Still climbing.","audio":"res://assets/audio/fighter_dialogue/orrik/victory-01.ogg"}]},
+                           "sprite": "orrik.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "benu",
+                           "name": "Benu",
+                           "role": "Station dancer",
+                           "bio": "Benu still dances for the crowd she remembers at the old station. A win on television would earn her troupe a second show.",
+                           "dialogue": {"select":[{"text":"Platform three. My first stage.","audio":"res://assets/audio/fighter_dialogue/benu/select-01.ogg"},{"text":"Is that camera live?","audio":"res://assets/audio/fighter_dialogue/benu/select-02.ogg"},{"text":"Places, please.","audio":"res://assets/audio/fighter_dialogue/benu/select-03.ogg"}],"intro":[{"text":"Five, six, seven, eight!","audio":"res://assets/audio/fighter_dialogue/benu/intro-01.ogg"}],"signature":[{"text":"Pivot!","audio":"res://assets/audio/fighter_dialogue/benu/signature-01.ogg"}],"victory":[{"text":"Two shows! Tell the troupe.","audio":"res://assets/audio/fighter_dialogue/benu/victory-01.ogg"}]},
+                           "sprite": "benu.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
+                       },
+                       {
+                           "id": "ghum",
+                           "name": "Ghum",
+                           "role": "Night baker",
+                           "bio": "Ghum works the overnight shift and sometimes nods off at the scales. The prize would buy the whole bakery crew a day off.",
+                           "dialogue": {"select":[{"text":"Did I weigh that twice?","audio":"res://assets/audio/fighter_dialogue/ghum/select-01.ogg"},{"text":"Flour in my ears again.","audio":"res://assets/audio/fighter_dialogue/ghum/select-02.ogg"},{"text":"Is it morning already?","audio":"res://assets/audio/fighter_dialogue/ghum/select-03.ogg"}],"intro":[{"text":"Wake me at the bell.","audio":"res://assets/audio/fighter_dialogue/ghum/intro-01.ogg"}],"signature":[{"text":"Roll!","audio":"res://assets/audio/fighter_dialogue/ghum/signature-01.ogg"}],"victory":[{"text":"Nobody sets an alarm tonight.","audio":"res://assets/audio/fighter_dialogue/ghum/victory-01.ogg"}]},
+                           "sprite": "ghum.png",
+                           "canvas_px": [
+                               512,
+                               512
+                           ]
                        }
                    ]
 }
