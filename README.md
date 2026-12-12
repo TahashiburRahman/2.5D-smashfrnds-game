@@ -1,12 +1,14 @@
 # SmashFrnds
 
+Built by [**Tahashibur Rahman**](https://github.com/TahashiburRahman), a web developer, with AI assistance.
+
 > Active development is paused. **[4.1.0 · Ringside](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.1.0)** is the final official release. The source and downloads remain public. Issues and pull requests are welcome; there is no schedule for maintainer support or future releases.
 
 **An original 2.5D platform fighter with 20 fighters and five arenas.** Win by knocking your rival down to zero HP. Play against the CPU, a local opponent, or a friend on the same Wi-Fi.
 
 ![Jori's ribbon hits Rivet, who closes the gap and counters with Overhaul](docs/screenshots/v410-gameplay.webp)
 
-[Download 4.1.0](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [Verification](#v4-platform-status) · [Changelog](CHANGELOG.md)
+[Download 4.1.0](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [Verification](#v4-platform-status) · [Changelog](CHANGELOG.md) · [Share kit](docs/SHOWCASE.md)
 
 <a id="download-for-android"></a>
 
