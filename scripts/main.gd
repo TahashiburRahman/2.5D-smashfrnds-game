@@ -92,6 +92,7 @@ var mobile_button_styles: Dictionary = {}
 var mobile_edit_hint: Label
 var desktop_shortcuts: Control
 var taught_finisher := false
+var finisher_lesson: Tween
 var fighter_hud_cards: Array[Control] = []
 var mobile_edit_size_button: Button
 var mobile_edit_opacity_button: Button
@@ -684,17 +685,21 @@ func option_at(parent: Control, rect: Rect2, entries: Array, selected: int) -> O
 
 # Cycle options in place instead of opening a native popup over Start Match.
 func picker_option_cycle(parent: Control,selector: OptionButton,node_name: StringName) -> Button:
-	var action := button_at(parent,selector.get_item_text(selector.selected)+"  ›",selector.get_rect(),func():
+	var action := button_at(parent,selector.get_item_text(selector.selected).replace(": ","\n")+"  ›",selector.get_rect(),func():
 		var index := (selector.selected+1)%selector.item_count
 		selector.select(index)
 		selector.item_selected.emit(index))
 	action.name = node_name
 	action.disabled = selector.disabled
 	action.tooltip_text = selector.tooltip_text
-	action.add_theme_font_size_override("font_size",17)
+	action.add_theme_font_override("font",Marquee.DISPLAY)
+	action.add_theme_font_size_override("font_size",28)
+	action.add_theme_color_override("font_disabled_color",Color("a5b0bb"))
+	action.add_theme_stylebox_override("normal",ui_style(Color("132a37"),Color("49717a")))
+	rule(action,Rect2(0,12,4,66),Ringside.AQUA if not selector.disabled else Color("526575"))
 	selector.hide()
 	selector.item_selected.connect(func(index: int):
-		action.text = selector.get_item_text(index)+"  ›")
+		action.text = selector.get_item_text(index).replace(": ","\n")+"  ›")
 	return action
 
 func texture_at(parent: Control, rect: Rect2, texture: Texture2D = null) -> TextureRect:
@@ -1020,8 +1025,11 @@ func show_menu() -> void:
 	var p2_trim := rule(right_card,Rect2(11,0,301,3),p2_color)
 	var left_tag := muted_at(left_card,"P1",Vector2(14,12),18)
 	var right_tag := muted_at(right_card,"P2",Vector2(14,12),18)
-	left_tag.add_theme_color_override("font_color",p1_color)
-	right_tag.add_theme_color_override("font_color",p2_color)
+	for tag in [left_tag,right_tag]:
+		tag.add_theme_color_override("font_color",Color("fff9dc"))
+		tag.add_theme_color_override("font_outline_color",Color("07131e"))
+		tag.add_theme_constant_override("outline_size",4)
+		Marquee.title(tag,22)
 	portrait1 = texture_at(poster,Rect2(57,-10,324,259))
 	portrait2 = texture_at(poster,Rect2(484,-10,324,259))
 	portrait2.flip_h = true
@@ -1070,9 +1078,9 @@ func show_menu() -> void:
 		story.visibility_changed.connect(func():
 			about.text = "−  STORY" if story.visible else "+  STORY")
 		for role in [fighter_role1,fighter_role2]:
-			role.position.y = 257
-			Marquee.title(role,23)
-			role.add_theme_color_override("font_color",PAPER)
+			role.position.y = 256
+			Marquee.title(role,25)
+			role.add_theme_color_override("font_color",Color("fff7d6"))
 	var update_story := func(fighter: Dictionary, side: int):
 		for card_index in range(2):
 			var card: Panel = left_card if card_index==0 else right_card
@@ -1100,15 +1108,16 @@ func show_menu() -> void:
 	var setup := panel(shell,Rect2(908,105,288,438),Color("202423"))
 	Marquee.title(text_at(setup,"Match setup",Vector2(18,8),24),30)
 	rule(setup,Rect2(18,50,252,1),Color("535852"))
-	muted_at(setup,"Mode",Vector2(18,65),16)
+	var touch_summary := uses_touch_ui() and guided_setup
+	muted_at(setup,"Mode",Vector2(18,52 if touch_summary else 65),16)
 	if uses_touch_ui():
 		selection[0] = 0
 		mode = option_at(setup,Rect2(18,86,252,52),["Player vs CPU"],0)
 		mode.hide()
-		text_at(setup,"Same Wi-Fi (1 vs 1)" if guided_wi_fi else "Player vs CPU",Vector2(18,88),22)
+		text_at(setup,"Same Wi-Fi (1 vs 1)" if guided_wi_fi else "Player vs CPU",Vector2(18,71 if touch_summary else 88),22)
 	else:
 		mode = option_at(setup,Rect2(18,86,252,52),["Player vs CPU","Local 1 vs 1"],selection[0])
-	muted_at(setup,"Arena",Vector2(18,155),16)
+	muted_at(setup,"Arena",Vector2(18,102 if touch_summary else 155),16)
 	var map_names: Array = []
 	for stage in arena_pool:
 		map_names.append(stage["name"])
@@ -1118,34 +1127,49 @@ func show_menu() -> void:
 		pickmap.hide()
 		if not uses_touch_ui():
 			text_at(setup,"Same Wi-Fi (1 vs 1)" if guided_wi_fi else mode.get_item_text(mode.selected),Vector2(18,88),22)
-		text_at(setup,pickmap.get_item_text(pickmap.selected),Vector2(18,181),18)
+		text_at(setup,pickmap.get_item_text(pickmap.selected),Vector2(18,122 if touch_summary else 181),21 if touch_summary else 18)
 		var change := button_at(setup,"CHANGE MODE / ARENA",Rect2(18,214,252,42),func():
 			battle_audio.play_ui(&"cancel")
 			selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
 			show_match_setup())
 		change.name = &"ChangeMatchSetup"
 		change.add_theme_font_size_override("font_size",15)
+		if touch_summary:
+			change.text = "MODE / ARENA"
+			change.position = Vector2(8,158)
+			change.size = Vector2(272,67)
+			change.add_theme_font_size_override("font_size",22)
+			Marquee.glyph(change,Marquee.BACK)
 
+	# The drawer borrows the summary rail rather than squeezing controls
+	# against Start. Remember only visible children, never the hidden selectors.
+	var summary: Array[Control] = []
+	for item in setup.get_children():
+		if item is Control and item.visible:
+			summary.append(item)
 	var details := Control.new()
 	details.name = &"MatchOptionsDetails"
-	details.position = Vector2(18,307)
-	details.size = Vector2(252,135)
+	details.position = Vector2(8,0)
+	details.size = Vector2(272,350)
 	details.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	setup.add_child(details)
+	var drawer_title := text_at(details,"MATCH OPTIONS",Vector2(8,6),26)
+	Marquee.title(drawer_title,29)
+	drawer_title.add_theme_color_override("font_color",Color("ffdfa9"))
 	var cpu_labels: Array = []
 	for level in CpuDifficulty.NAMES:
 		cpu_labels.append("CPU: " + level)
-	cpu_difficulty_option = option_at(details,Rect2(0,0,252,43),cpu_labels,cpu_difficulty)
+	cpu_difficulty_option = option_at(details,Rect2(0,49,272,90),cpu_labels,cpu_difficulty)
 	cpu_difficulty_option.disabled = guided_wi_fi or mode.selected != 0
 	cpu_difficulty_option.item_selected.connect(func(index: int): cpu_difficulty = index)
 	mode.item_selected.connect(func(index: int): cpu_difficulty_option.disabled = guided_wi_fi or index != 0)
 	var graphics_labels: Array = []
 	for preset in Graphics.NAMES:
 		graphics_labels.append("Graphics: " + preset)
-	quality_option = option_at(details,Rect2(0,46,252,43),graphics_labels,Graphics.preset)
+	quality_option = option_at(details,Rect2(0,148,272,90),graphics_labels,Graphics.preset)
 	quality_option.item_selected.connect(set_graphics_quality)
 	quality_option.tooltip_text = "Performance: lighter effects. Balanced: default. High: full effects. F4 shows FPS."
-	var recovery_option := option_at(details,Rect2(0,92,252,43),["Heal: Off","Heal: Heavy hits"],int(recovery_enabled))
+	var recovery_option := option_at(details,Rect2(0,247,272,90),["Heal: Off","Heal: Heavy hits"],int(recovery_enabled))
 	recovery_option.name = &"OfflineRecoveryOption"
 	recovery_option.tooltip_text = "A clean heavy hit restores up to 8 HP, then recharges for 18 seconds. In Wi-Fi, the host sets this rule for both players."
 	recovery_option.item_selected.connect(func(index: int): recovery_enabled = index == 1)
@@ -1156,10 +1180,18 @@ func show_menu() -> void:
 	details.hide()
 	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,259,252,44),func(): details.visible = not details.visible)
 	settings_toggle.name = &"MatchOptionsToggle"
+	if touch_summary:
+		settings_toggle.position = Vector2(8,232)
+		settings_toggle.size = Vector2(272,67)
 	settings_toggle.add_theme_color_override("font_color",Ringside.AQUA)
 	settings_toggle.add_theme_font_size_override("font_size",22)
-	details.visibility_changed.connect(func():
-		settings_toggle.text = "−  Match options" if details.visible else "+  Match options")
+	var summary_rect := settings_toggle.get_rect()
+	settings_toggle.pressed.connect(func():
+		for item in summary:
+			item.visible = not details.visible
+		settings_toggle.text = "DONE" if details.visible else "+  Match options"
+		settings_toggle.position = Vector2(8,351) if details.visible else summary_rect.position
+		settings_toggle.size = Vector2(272,70) if details.visible else summary_rect.size)
 	pick1.item_selected.connect(refresh_previews)
 	pick2.item_selected.connect(refresh_previews)
 	pickmap.item_selected.connect(refresh_previews)
@@ -1181,6 +1213,10 @@ func show_menu() -> void:
 	var footer_line := rule(shell,Rect2(24,footer_y,840 if compact_roster else 1172,1),Color("494e4c"))
 	var rules := muted_at(shell,"100 HP   /   3 minutes   /   Falls cost 25 HP",Vector2(24,652),14 if not compact_roster else 17)
 	rules.name = &"HeroMatchRules"
+	if not uses_touch_ui():
+		rules.position.y = 649
+		Marquee.title(rules,20)
+		rules.add_theme_color_override("font_color",Color("ffe5b8"))
 	if uses_touch_ui():
 		rules.position = Vector2(238,421)
 		rules.add_theme_font_size_override("font_size",25)
@@ -1301,7 +1337,7 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 			tile.focus_neighbor_left = tile.get_path_to(left if left.visible else bench.get_node("PreviousFighter"))
 			tile.focus_neighbor_right = tile.get_path_to(right if right.visible else bench.get_node("NextFighter"))
 			owners[i].text = ("P1+P2" if i==pick2.selected else "P1") if i==pick1.selected else ("P2" if i==pick2.selected else "")
-			owners[i].add_theme_color_override("font_color",Color("efab91") if owners[i].text=="P2" else Color("9ad7da"))
+			owners[i].add_theme_color_override("font_color",Color("ffddbe") if owners[i].text=="P2" else Color("c6ffff"))
 	var choose := func(index: int):
 		var active := pick1 if editing[0]==0 else pick2
 		var next_index := posmod(index,bench.cards.size())
@@ -1388,7 +1424,11 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 		var caption := text_at(tile,fighter_name.to_upper(),Vector2(2,72),17)
 		caption.name = &"CardName"
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		owners.append(text_at(tile,"",Vector2(9,6),15))
+		var owner_tag := text_at(tile,"",Vector2(8,1),15)
+		Marquee.title(owner_tag,20)
+		owner_tag.add_theme_constant_override("outline_size",5)
+		owner_tag.add_theme_color_override("font_outline_color",Color("050d1a"))
+		owners.append(owner_tag)
 		tile.focus_neighbor_bottom = tile.get_path_to(fight)
 		bench.cards.append(tile)
 	synchronized.call(false)
@@ -1783,9 +1823,9 @@ func create_hud(stage_name: String) -> void:
 		name_label.position.y = 35 if touch_hud else 42
 		Marquee.title(name_label,19 if touch_hud else 20)
 		name_label.add_theme_color_override("font_color",Color("ffda87"))
-		var lesson := name_label.create_tween()
-		lesson.tween_interval(7.0)
-		lesson.tween_callback(func():
+		finisher_lesson = name_label.create_tween()
+		finisher_lesson.tween_interval(7.0)
+		finisher_lesson.tween_callback(func():
 			name_label.position.y = 38 if touch_hud else 43
 			name_label.text = stage_name
 			name_label.remove_theme_font_override("font")
@@ -2459,6 +2499,9 @@ func finish_match(authority_winner: int = -2) -> void:
 		return
 	ended = true
 	running = false
+	# A fast K.O. must restore the arena caption in the same frame.
+	if finisher_lesson != null and finisher_lesson.is_valid():
+		finisher_lesson.custom_step(8.0)
 	for meter in finisher_labels:
 		meter.hide()
 	if is_instance_valid(fighter_dialogue):
