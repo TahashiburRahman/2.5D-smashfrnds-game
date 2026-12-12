@@ -29,6 +29,15 @@ func _draw() -> void:
 	var bright := Color(tint,0.72 if priming else 1.0)
 	var reach := float(move.reach)
 	var d := float(facing)
+	if move.get("finisher",false) and priming:
+		# The broken gold circle closes on contact, even on the guest projection.
+		var progress := clampf(elapsed/float(move.windup),0.0,1.0)
+		var center := Vector2(0,-63)
+		draw_arc(center,77,-PI/2,TAU-PI/2,48,Color("321329"),7,true)
+		draw_arc(center,77,-PI/2,TAU*progress-PI/2,48,Color("ffe074"),4,true)
+		for side in [-1,1]:
+			var x := float(side)*(100.0-22.0*progress)
+			draw_polyline(PackedVector2Array([center+Vector2(x+side*12,-12),center+Vector2(x,0),center+Vector2(x+side*12,12)]),Color("fff2bd"),4,true)
 	match move.kind:
 		"lunge":
 			for i in range(4):

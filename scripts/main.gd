@@ -117,6 +117,7 @@ var recovery_enabled := false
 var recovery_active := false
 var recovery_ready_at: Array[float] = [180.0,180.0]
 var recovery_labels: Array[Label] = []
+var finisher_labels: Array[Label] = []
 var pick1: OptionButton
 var pick2: OptionButton
 var pickmap: OptionButton
@@ -547,8 +548,8 @@ func bind_key(action: String, key: Key) -> void:
 		InputMap.action_add_event(action,event)
 
 func install_inputs() -> void:
-	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_G,"block":KEY_H,"dodge":KEY_R}
-	var p2 := {"left":KEY_LEFT,"right":KEY_RIGHT,"jump":KEY_UP,"down":KEY_DOWN,"light":KEY_J,"heavy":KEY_K,"block":KEY_L,"dodge":KEY_U}
+	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_G,"block":KEY_H,"dodge":KEY_R,"finisher":KEY_T}
+	var p2 := {"left":KEY_LEFT,"right":KEY_RIGHT,"jump":KEY_UP,"down":KEY_DOWN,"light":KEY_J,"heavy":KEY_K,"block":KEY_L,"dodge":KEY_U,"finisher":KEY_O}
 	for action in p1:
 		bind_key("p1_"+action,p1[action])
 	for action in p2:
@@ -767,6 +768,7 @@ func clear_match() -> void:
 	health_values.clear()
 	health_bars.clear()
 	recovery_labels.clear()
+	finisher_labels.clear()
 	recovery_active = false
 	finish_banner = null
 	guide_open = false
@@ -1671,8 +1673,13 @@ func create_hud(stage_name: String) -> void:
 		Ringside.mount(health_bars[i],Ringside.Cut.TICKS)
 		Marquee.title(stats[i],24)
 		Marquee.title(hp_label,24)
+		if not touch_hud:
+			var meter := text_at(card,"",Vector2(94,35 if recovery_active else 41),18)
+			meter.name = &"FinisherStatus"
+			Marquee.title(meter,17 if recovery_active else 21)
+			finisher_labels.append(meter)
 		if recovery_active:
-			var recovery_status := text_at(card,"",Vector2(94,48),15)
+			var recovery_status := text_at(card,"",Vector2(94,48 if touch_hud else 55),15)
 			recovery_status.name = &"RecoveryStatus"
 			recovery_status.add_theme_color_override("font_color",Color("a7ead0"))
 			recovery_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1869,7 +1876,8 @@ func resolve_command_contact(attacker,target_box: Rect2,source: Vector2) -> void
 		impact(point,true,tint,true,direction)
 		return
 	var before: float = target.damage
-	if target.receive_hit(40.0,direction,true,0.85,true):
+	var amount := 60.0 if attacker.finisher_active else 40.0
+	if target.receive_hit(amount,direction,true,0.85,true):
 		impact(point,true,tint,false,direction,target.health()<=0.0)
 		damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,true)
 
@@ -2094,6 +2102,10 @@ func projectile_flash(point: Vector2,tint: Color,clash: bool) -> void:
 func update_arena_control_visibility(delta: float) -> void:
 	if not is_instance_valid(mobile_controls) or mobile_controls.editing or not mobile_controls.active:
 		return
+	if running and fighters.size()==2:
+		# Guests still send p1 input locally but play the second fighter.
+		var local_fighter = fighters[1 if lan and lan.is_guest_match() else 0]
+		mobile_controls.set_finisher(local_fighter.finisher_charge,local_fighter.finisher_ready(),local_fighter.finisher_spent)
 	var rects: Array[Rect2] = []
 	if running and not paused and active_art_stage.has("world_frame"):
 		var local := mobile_controls.get_global_transform_with_canvas().affine_inverse()
@@ -2138,7 +2150,34 @@ func avoid_fighter_tag_overlap() -> void:
 			marker.position += offset
 			status.position += offset
 
+func update_finisher_labels() -> void:
+	if not running or finisher_labels.size()!=2 or fighters.size()!=2:
+		return
+	var online: bool = lan != null and lan.is_lan_match()
+	var local_slot := 1 if online and lan.is_guest_match() else 0
+	for i in range(2):
+		var label := finisher_labels[i]
+		var fighter = fighters[i]
+		var value: int = fighter.finisher_state()
+		if label.get_meta(&"meter",-1) == value:
+			continue
+		label.set_meta(&"meter",value)
+		var key := ""
+		if online:
+			key = "[T]  " if i==local_slot else ""
+		elif not fighter.cpu:
+			key = "[T]  " if i==0 else "[O]  "
+		var status := "%d / 60" % value
+		if fighter.finisher_spent:
+			status = "USED"
+			key = ""
+		elif fighter.finisher_ready():
+			status = "READY"
+		label.text = key+"FINISH  •  "+status
+		label.add_theme_color_override("font_color",Color("ffcf58") if fighter.finisher_ready() else Color("bfccda"))
+
 func _process(delta: float) -> void:
+	update_finisher_labels()
 	update_arena_control_visibility(delta)
 	avoid_fighter_tag_overlap()
 	if is_instance_valid(mobile_ui):

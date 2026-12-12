@@ -176,8 +176,8 @@ func tick() -> void:
 			var held: int = Session.local_input()
 			# Mirror Fighter.fresh_action: a touch hold may be sampled before
 			# its event edge, but it must produce only one reliable packet.
-			var pressed := held & 0xfc
-			for i in [2,3,4,5,6,7]:
+			var pressed := held & 0x1fc
+			for i in range(2,Session.ACTIONS.size()):
 				if Input.is_action_just_pressed("p1_" + Session.ACTIONS[i]):
 					pressed |= 1 << i
 			var edges := pressed & ~guest_pressed_previous
@@ -246,7 +246,7 @@ func publish_snapshot(reliable: bool) -> void:
 		if game.recovery_active:
 			state[i] = clampi(roundi((game.time_left-game.recovery_ready_at[i])*1000.0),0,Session.RECOVERY_MAX_MS)
 		state[i+2] = game.network_taal_hud_state(i)
-	session.send_snapshot(snapshot_tick,a.position,b.position,a.health(),b.health(),game.time_left,poses,shots,reliable,state)
+	session.send_snapshot(snapshot_tick,a.position,b.position,a.health(),b.health(),game.time_left,poses,shots,reliable,state,PackedByteArray([a.finisher_state(),b.finisher_state()]))
 
 func apply_snapshot() -> void:
 	var frame: Dictionary = session.latest_snapshot
@@ -269,6 +269,7 @@ func apply_snapshot() -> void:
 		fighter.art.flip_h = (flags & 1) != 0
 		fighter.shield.visible = (flags & 2) != 0
 		fighter.visible = (flags & 4) == 0
+		fighter.project_finisher_state(frame.finishers[i])
 		fighter.project_command_flags(flags >> 3)
 		if game.recovery_active:
 			game.recovery_ready_at[i] = game.time_left-float(frame.hud_state[i])*0.001

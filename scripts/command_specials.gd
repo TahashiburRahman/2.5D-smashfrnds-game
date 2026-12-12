@@ -2,6 +2,8 @@ extends RefCounted
 ## Ground-only, fully committed command attacks: same hit damage, different geometry.
 const Geometry = preload("res://scripts/combat_geometry.gd")
 const DAMAGE := 40.0
+const FINISHER_HP := 60.0
+const FINISHER_WINDUP := 0.56
 const COOLDOWN := 8.0
 const MOVES := {
 	"blaze":  {"name":"Cinder Brake","kind":"lunge","windup":0.30,"active":0.10,"recovery":0.40,"reach":105.0,"tint":"ff784c","swing":"heavy_attack","tone":184.0},
@@ -17,10 +19,26 @@ const MOVES := {
 	"taal":   {"name":"Closing Beat","kind":"pulse","windup":0.34,"active":0.13,"recovery":0.41,"reach":95.0,"tint":"ffd584","swing":"heavy_attack","tone":220.0}
 }
 
+# Share each fighter's collision geometry, poses and traversal. The longer
+# warning must not turn a short dash into an arena-wide rush.
+static func finisher_for(id: String) -> Dictionary:
+	var move: Dictionary = MOVES[id].duplicate()
+	move["finisher"] = true
+	move["base"] = MOVES[id]
+	move["windup"] = FINISHER_WINDUP
+	move["tint"] = "ffcc44"
+	return move
+
 static func total(move: Dictionary) -> float:
 	return float(move.windup)+float(move.active)+float(move.recovery)
 
 static func movement(move: Dictionary, elapsed: float) -> float:
+	if move.get("finisher",false):
+		var extra := FINISHER_WINDUP - float(move.base.windup)
+		if elapsed < extra:
+			return 0.0
+		elapsed -= extra
+		return movement(move["base"],elapsed)
 	match move.kind:
 		"lunge": return 195.0 if elapsed < move.windup+0.04 else 0.0
 		"slice": return 355.0 if elapsed > 0.08 and elapsed < move.windup+0.03 else 0.0

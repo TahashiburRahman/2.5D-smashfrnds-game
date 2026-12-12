@@ -24,6 +24,9 @@ var command_sequence := CommandInput.new()
 var command_tick := 0
 var command_move: Dictionary = {}
 var command_cooldown := 0.0
+var finisher_charge := 0.0
+var finisher_spent := false
+var finisher_active := false
 var command_surfaces: Array = []
 var command_fx: Node2D
 var external_command := Callable()
@@ -203,6 +206,24 @@ func action(name: String, held: bool = false) -> bool:
 	var key := "p%d_%s" % [player,name]
 	return Input.is_action_pressed(key) if held else Input.is_action_just_pressed(key)
 
+func finisher_ready() -> bool:
+	return not finisher_spent and finisher_charge >= Specials.FINISHER_HP
+
+# Opponent hits and damage-over-time use this path; falls and recovery do not.
+func record_enemy_loss(previous: float) -> void:
+	if not finisher_spent:
+		finisher_charge = minf(Specials.FINISHER_HP,finisher_charge + maxf(0.0,damage-previous))
+
+func finisher_state() -> int:
+	if finisher_active:
+		return 62
+	return 61 if finisher_spent else floori(finisher_charge)
+
+func project_finisher_state(value: int) -> void:
+	finisher_active = value == 62
+	finisher_spent = value >= 61
+	finisher_charge = 0.0 if finisher_spent else float(value)
+
 func clear_attack_link() -> void:
 	queued_attack = &""
 	queued_until = -1
@@ -341,7 +362,9 @@ func _physics_process(delta: float) -> void:
 	command_cooldown = maxf(0.0,command_cooldown-delta)
 	if is_instance_valid(shadow_echo):
 		shadow_echo.tick(delta)
+	var before_dot := damage
 	damage = clampf(damage+statuses.tick(delta),0.0,MAX_HP)
+	record_enemy_loss(before_dot)
 	if health() <= 0.0:
 		clear_attack_link()
 		clear_command()
@@ -395,10 +418,13 @@ func _physics_process(delta: float) -> void:
 		guard_now = action("block",true)
 		down_now = action("down",true)
 	var command_now := false
+	var finisher_now := false
 	if not cpu:
 		var down_pressed := fresh_action("down",16)
 		# Movement edges retain their normal meaning, including Down + Jump on a ledge.
-		var available := is_on_floor() and stun<=0 and not statuses.locked() and not statuses.has("root") and invuln<=0 and dodge_left<=0 and attack_left<=0 and attack_cd<=0 and command_cooldown<=0 and not (jump_now or jump_buffer>0 or heavy_now or dodge_now or guard_now)
+		var free_to_commit := is_on_floor() and stun<=0 and not statuses.locked() and not statuses.has("root") and invuln<=0 and dodge_left<=0 and attack_left<=0 and attack_cd<=0 and not (jump_now or jump_buffer>0 or heavy_now or dodge_now or guard_now)
+		finisher_now = fresh_action("finisher",32) and free_to_commit and finisher_ready() and not light_now and Specials.MOVES.has(fighter_id)
+		var available := free_to_commit and command_cooldown<=0 and not finisher_now
 		if external_command.is_valid():
 			command_now = bool(external_command.call(available))
 		else:
@@ -406,7 +432,7 @@ func _physics_process(delta: float) -> void:
 		# Buffer ordinary attacks only after command recognition so a queued jab
 		# cannot finish a special. A fresh button supersedes an older intention.
 		var interrupt := jump_now or jump_buffer>0 or down_now or down_pressed or dodge_now or guard_now
-		if interrupt or not is_on_floor() or stun>0 or dodge_left>0 or statuses.locked() or statuses.has("root") or not command_move.is_empty() or command_now:
+		if interrupt or not is_on_floor() or stun>0 or dodge_left>0 or statuses.locked() or statuses.has("root") or not command_move.is_empty() or command_now or finisher_now:
 			clear_attack_link()
 		elif light_now or heavy_now:
 			clear_attack_link()
@@ -481,6 +507,8 @@ func _physics_process(delta: float) -> void:
 		elif guard:
 			velocity.x = move_toward(velocity.x,0,2200*delta)
 			clip(&"block")
+		elif finisher_now:
+			start_command(true)
 		elif command_now and light_now and Specials.MOVES.has(fighter_id):
 			start_command()
 		elif (light_now or heavy_now) and attack_cd <= 0:
@@ -552,9 +580,15 @@ func _physics_process(delta: float) -> void:
 # Physics is the authoritative attack clock. Frame index 1 is the strike pose
 # in the existing three-pose clips (prep, strike, recovery); one-frame clips
 # safely fire on their only pose. Weighted frame durations are honored.
-func start_command() -> void:
-	command_move = Specials.MOVES[fighter_id]
-	command_cooldown = Specials.COOLDOWN
+func start_command(finisher := false) -> void:
+	finisher_active = finisher
+	if finisher:
+		finisher_spent = true
+		finisher_charge = 0.0
+		command_move = Specials.finisher_for(fighter_id)
+	else:
+		command_move = Specials.MOVES[fighter_id]
+		command_cooldown = Specials.COOLDOWN
 	command_sequence.reset()
 	attack_heavy = false # no standard heavy armor, drain or healing
 	attack_elapsed = 0.0
@@ -614,6 +648,7 @@ func show_command_pose() -> void:
 	command_fx.present(command_move,maxf(0.004,elapsed/Specials.total(command_move)),facing)
 
 func clear_command() -> void:
+	finisher_active = false
 	command_move = {}
 	command_sequence.reset()
 	if is_instance_valid(command_fx):
@@ -629,7 +664,8 @@ func project_command_flags(value: int) -> void:
 		command_cue.emit(self)
 	network_command_visual = value
 	if is_instance_valid(command_fx):
-		command_fx.present(Specials.MOVES.get(fighter_id,{}),maxf(0.004,float(value-1)/30.0) if value>0 else 0.0,-1 if art.flip_h else 1)
+		var move := Specials.finisher_for(fighter_id) if finisher_active else Specials.MOVES.get(fighter_id,{}) as Dictionary
+		command_fx.present(move,maxf(0.004,float(value-1)/30.0) if value>0 else 0.0,-1 if art.flip_h else 1)
 
 func attack_clip(heavy: bool) -> StringName:
 	return &"heavy_attack" if heavy else &"light_attack"
@@ -756,7 +792,9 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	var blocked := guard and facing == -direction
 	if fixed_damage and blocked:
 		return false
+	var before_hit := damage
 	damage = clampf(damage+amount*(1.0 if fixed_damage else float(profile["damage_taken"]))*(float(profile["guard"]) if blocked else 1.0),0.0,MAX_HP)
+	record_enemy_loss(before_hit)
 	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
 	power *= multiplier
 	if is_on_floor():

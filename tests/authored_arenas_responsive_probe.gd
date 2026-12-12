@@ -97,7 +97,7 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	check(game.arena_pool.size()==5 and game.arena_pool[0].id=="neon","Keep all five IDs in order")
-	check(Transport.VERSION == 9,"New geometry is protected by the mixed-version guard")
+	check(Transport.VERSION==10,"New geometry is protected by the mixed-version guard")
 	var count := 0
 	for i in range(game.arena_pool.size()):
 		var stage: Dictionary = game.arena_pool[i]

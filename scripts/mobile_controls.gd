@@ -1,6 +1,10 @@
 extends Node2D
 ## Shared handheld action overlay. No combat logic lives here.
 signal edit_selection_changed
+const FINISH := "p1_finisher"
+var finisher_charge := 0
+var finisher_ready := false
+var finisher_spent := false
 const BUTTONS := [
 	{"action":"p1_left","label":"<","center":Vector2(86,512),"radius":64.0},
 	{"action":"p1_right","label":">","center":Vector2(250,512),"radius":64.0},
@@ -11,6 +15,7 @@ const BUTTONS := [
 	{"action":"p1_jump","label":"JUMP","center":Vector2(168,380),"radius":64.0},
 	{"action":"p1_block","label":"BLOCK","center":Vector2(1112,380),"radius":60.0},
 	{"action":"p1_dodge","label":"DODGE","center":Vector2(1112,644),"radius":60.0},
+	{"action":FINISH,"label":"FINISH","center":Vector2(944,380),"radius":60.0},
 ]
 const ARCADE_SKIN := preload("res://assets/ui/touch_arcade.svg")
 const ARCADE_CELL := 128.0
@@ -165,15 +170,16 @@ func button_center(button: Dictionary) -> Vector2:
 func reflow_custom_collisions() -> void:
 	projected_custom_centers.clear()
 	if custom_positions.is_empty():
+		_place_finisher()
 		return
 	var occupied: Array[Vector2] = []
 	# Don't move authored controls to make room for a saved placement.
 	for button in BUTTONS:
-		if not custom_positions.has(button["action"]):
+		if button.action != FINISH and not custom_positions.has(button["action"]):
 			occupied.append(projected_center(button))
 	for button in BUTTONS:
 		var action: String = button["action"]
-		if not custom_positions.has(action):
+		if action == FINISH or not custom_positions.has(action):
 			continue
 		var center := projected_center(button)
 		var collapsed := false
@@ -202,6 +208,77 @@ func reflow_custom_collisions() -> void:
 				if found:
 					break
 		occupied.append(center)
+
+	_place_finisher()
+
+# Old eight-button layouts have priority. If a saved target occupies the new
+# slot, find the nearest free space without rewriting anyone's preferences.
+func _place_finisher() -> void:
+	var button: Dictionary = BUTTONS.back()
+	var preferred := projected_center(button)
+	var radius := button_radius(button)
+	for step in range(13):
+		for ray in range(1 if step == 0 else 16):
+			var point := keep_inside(preferred+Vector2.LEFT.rotated(ray*TAU/16.0)*radius*0.55*step,radius)
+			var clear := true
+			for other in BUTTONS:
+				if other.action != FINISH and point.distance_to(button_center(other)) < radius+button_radius(other):
+					clear = false
+					break
+			if clear:
+				projected_custom_centers[FINISH] = point
+				return
+
+func set_finisher(charge: float, ready: bool, spent: bool) -> void:
+	var units := clampi(floori(charge),0,60)
+	var enabled := ready and not spent and units == 60
+	if units == finisher_charge and enabled == finisher_ready and spent == finisher_spent:
+		return
+	finisher_charge = units
+	finisher_ready = enabled
+	finisher_spent = spent
+	if not enabled and held.has(FINISH):
+		for finger in fingers.keys():
+			if fingers[finger] == FINISH:
+				fingers.erase(finger)
+		sync_actions()
+	queue_redraw()
+
+func _draw_finisher(center: Vector2, radius: float, alpha: float, overlap: float, pressed: bool, font: Font) -> void:
+	var ready := finisher_ready or editing
+	var hot := Color("ffbf42")
+	var ink := Color("091424")
+	var letters := ink if ready and overlap<0.4 else Color("fff3de")
+	var trim := hot if ready else Color("9aaebe")
+	var face := (Color("fff6d0") if pressed else hot) if ready else ink
+	face.a = lerpf(alpha,0.21,overlap)
+	trim.a = lerpf(alpha,0.55,overlap)
+	letters.a = lerpf(minf(1.0,alpha+0.24),0.80,overlap)
+	# Same octagonal cut as the eight printed controls, with a live meter.
+	draw_set_transform(center,0,Vector2.ONE*radius/64.0)
+	var plate := PackedVector2Array([Vector2(-21,-56),Vector2(31,-56),Vector2(56,-28),Vector2(56,15),Vector2(23,55),Vector2(-30,55),Vector2(-56,28),Vector2(-56,-15),Vector2(-21,-56)])
+	draw_colored_polygon(plate.slice(0,8),face)
+	draw_polyline(plate,trim,4,true)
+	if editing and edit_action == FINISH:
+		draw_arc(Vector2.ZERO,62,0,TAU,56,Color("fff1cc"),2,true)
+	if ready:
+		draw_colored_polygon(PackedVector2Array([Vector2(-29,-31),Vector2(-10,-21),Vector2(2,-43),Vector2(11,-21),Vector2(31,-31),Vector2(19,-4),Vector2(-19,-4)]),letters)
+		draw_line(Vector2(-17,1),Vector2(17,1),letters,3,true)
+	elif finisher_spent:
+		draw_line(Vector2(-13,-34),Vector2(13,-8),letters,6,true)
+		draw_line(Vector2(13,-34),Vector2(-13,-8),letters,6,true)
+	else:
+		draw_arc(Vector2(0,-29),9,PI,TAU,16,letters,4,true)
+		draw_rect(Rect2(-13,-29,26,17),letters)
+		draw_rect(Rect2(-32,31,64,5),trim)
+		draw_rect(Rect2(-32,31,64.0*finisher_charge/60.0,5),hot)
+	var caption := "FINISH" if ready else ("USED" if finisher_spent else "%d / 60" % finisher_charge)
+	var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x
+	var base := Vector2(-width*0.5,27 if ready else 19)
+	if not ready or overlap>=0.4:
+		draw_string_outline(font,base,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,25,4,ink)
+	draw_string(font,base,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,25,letters)
+	draw_set_transform(Vector2.ZERO)
 
 func move_button(action: String, point: Vector2) -> void:
 	for button in BUTTONS:
@@ -292,7 +369,7 @@ func action_at(point: Vector2) -> String:
 func sync_actions() -> void:
 	var next: Dictionary = {}
 	for action in fingers.values():
-		if action != "":
+		if action != "" and (action != FINISH or finisher_ready):
 			next[action] = true
 	for action in held:
 		if not next.has(action):
@@ -354,7 +431,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
 			var action := action_at(get_global_transform_with_canvas().affine_inverse() * event.position)
-			if action == "":
+			if action == "" or (action == FINISH and not finisher_ready):
 				return
 			fingers[event.index] = action
 		elif fingers.has(event.index):
@@ -364,7 +441,9 @@ func _input(event: InputEvent) -> void:
 		sync_actions()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and fingers.has(event.index):
-		fingers[event.index] = action_at(get_global_transform_with_canvas().affine_inverse() * event.position)
+		var action := action_at(get_global_transform_with_canvas().affine_inverse() * event.position)
+		# Require a deliberate first tap, never a slide from another attack.
+		fingers[event.index] = "" if action == FINISH and fingers[event.index] != FINISH else action
 		sync_actions()
 		get_viewport().set_input_as_handled()
 
@@ -390,6 +469,9 @@ func _draw() -> void:
 		# The sprite atlas has padded cells and does not participate in input.
 		var alpha := 1.0 if pressed else float(OPACITIES[style_index(action,"opacity")])
 		var visibility := 0.0 if editing else float(fighter_overlap.get(action,0.0))
+		if action == FINISH:
+			_draw_finisher(center,radius,alpha,visibility,pressed,font)
+			continue
 		draw_texture_rect_region(ARCADE_SKIN,target,frame,Color(1,1,1,lerpf(alpha,0.24 if pressed else 0.16,visibility)))
 		if visibility > 0.0:
 			# A thin perimeter still shows the target and pressed feedback.

@@ -68,9 +68,9 @@ func combo() -> void:
 	await tap(KEY_F)
 
 func send_edge(session, tick: int, buttons: int) -> void:
-	var packet := LanSession._new_packet(LanSession.PLAYER_EDGE,11,session.epoch)
+	var packet := LanSession._new_packet(LanSession.PLAYER_EDGE,12,session.epoch)
 	packet.encode_u32(6,tick)
-	packet[10] = buttons
+	packet.encode_u16(10,buttons)
 	session._on_message(packet)
 
 func run() -> void:
@@ -99,7 +99,7 @@ func run() -> void:
 	session._apply_start(2,0,1,0,false)
 	send_edge(session,130,LanSession.COMMAND_LIGHT)
 	check(not session.take_remote_command(true),"no partial command survives a LAN rematch")
-	check(Transport.VERSION>=9,"wire protocol changed; mixed-version behavior covered by LAN transport probe")
+	check(Transport.VERSION>=10,"wire protocol changed; mixed-version behavior covered by LAN transport probe")
 	check(LanSession._valid_poses(PackedByteArray([5,1,255,4,1,8])),"all five command phase bits are valid snapshot state")
 
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()

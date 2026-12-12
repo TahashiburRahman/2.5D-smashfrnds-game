@@ -18,8 +18,8 @@ def run(engine: str, scene: str, touch_match: bool = False, extra: str = "") -> 
         probe.bind(("127.0.0.1", 0))
         port = str(probe.getsockname()[1])
     command = [engine, "--headless", "--path", str(ROOT), "--script", f"tests/lan_{scene}_peer.gd", "--"]
-    optional = ["--smashfrnds-lan-preview"] if scene == "match" else []
-    if touch_match and scene == "match":
+    optional = ["--smashfrnds-lan-preview"] if scene in ("match","finisher") else []
+    if touch_match and scene in ("match","finisher"):
         optional.append("--touch-match")
     if extra:
         optional.append(extra)
@@ -63,7 +63,7 @@ def run(engine: str, scene: str, touch_match: bool = False, extra: str = "") -> 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default=os.getenv("GODOT", "godot"))
-    parser.add_argument("--probe", choices=("session", "match", "both"), default="both")
+    parser.add_argument("--probe", choices=("session", "match", "both", "finisher"), default="both")
     parser.add_argument("--touch-match", action="store_true", help="Simulate the Android HUD on the match client")
     parser.add_argument("--expanded", action="store_true", help="Run Ferry Ghat with heal off and Storm Observatory with heal on")
     args = parser.parse_args()

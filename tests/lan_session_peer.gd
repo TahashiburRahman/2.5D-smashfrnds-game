@@ -93,7 +93,7 @@ func run_client(port: int) -> void:
 	if not check(await wait_until(func(): return session.phase == Session.Phase.MATCH and session.epoch == 2), "guest begins next host epoch"):
 		return
 	check(session.latest_snapshot.is_empty() and session.result == -1, "new epoch clears earlier result and snapshot")
-	var old := Session._new_packet(Session.PLAYER_INPUT, 11, 1)
+	var old := Session._new_packet(Session.PLAYER_INPUT, 12, 1)
 	old.encode_u32(6, 1000)
 	old[10] = 255
 	check(session.transport.send_message(old, false) == OK, "stale epoch input sent to verify rejection")

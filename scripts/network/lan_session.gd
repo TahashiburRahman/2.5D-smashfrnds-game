@@ -14,7 +14,8 @@ const PLAYER_EDGE := 21
 const CLIPS := [&"idle",&"run",&"jump",&"fall",&"light_attack",&"heavy_attack",&"block",&"dodge",&"hit",&"knockout"]
 const MAX_PROJECTILES := 16
 const MAX_U32 := 0xffffffff
-const ACTIONS := ["left", "right", "jump", "down", "light", "heavy", "block", "dodge"]
+const ACTIONS := ["left", "right", "jump", "down", "light", "heavy", "block", "dodge", "finisher"]
+const SESSION_MASK := 0x1ff
 const MAX_HP := 100.0
 const MAX_SECONDS := 180.0
 const COORD_LIMIT := 16384.0
@@ -26,7 +27,7 @@ const TAAL_PHASE_MS := 1200
 const TAAL_PHASE_MASK := 2047
 const TAAL_OPEN_FLAG := 1 << 11
 const TAAL_HEAVY_SHIFT := 12
-const SNAPSHOT_HEADER_BYTES := 53
+const SNAPSHOT_HEADER_BYTES := 55
 const PROJECTILE_BYTES := 12
 
 enum Phase { LOBBY, MATCH, RESULTS, DISCONNECTED }
@@ -95,17 +96,17 @@ static func local_input(prefix: String = "p1_") -> int:
 func submit_input(mask: int, edges: int = 0) -> Error:
 	if transport.hosting or not transport.ready or phase != Phase.MATCH:
 		return ERR_UNAUTHORIZED
-	if mask < 0 or mask > Transport.ACTION_MASK or edges < 0 or edges > Transport.ACTION_MASK or sent_input_tick >= MAX_U32:
+	if mask < 0 or mask > SESSION_MASK or edges < 0 or edges > SESSION_MASK or sent_input_tick >= MAX_U32:
 		return ERR_INVALID_PARAMETER
-	var packet := _new_packet(PLAYER_INPUT, 11, epoch)
+	var packet := _new_packet(PLAYER_INPUT, 12, epoch)
 	packet.encode_u32(6, sent_input_tick + 1)
-	packet[10] = mask
+	packet.encode_u16(10,mask)
 	var error: Error = transport.send_message(packet, false)
 	if error == OK:
 		sent_input_tick += 1
 		if edges != 0:
 			packet[0] = PLAYER_EDGE
-			packet[10] = edges
+			packet.encode_u16(10,edges)
 			return transport.send_message(packet, true)
 	return error
 
@@ -158,10 +159,12 @@ func start_match(fighter_one: int, fighter_two: int, arena: int, allow_recovery:
 		_apply_start(next_epoch, fighter_one, fighter_two, arena, allow_recovery)
 	return error
 
-func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_one: float, hp_two: float, seconds: float, poses: PackedByteArray = PackedByteArray([0,0,0,0,0,1]), shots: Array = [], reliable: bool = false, hud_state: PackedInt32Array = PackedInt32Array([0,0,0,0])) -> Error:
+func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_one: float, hp_two: float, seconds: float, poses: PackedByteArray = PackedByteArray([0,0,0,0,0,1]), shots: Array = [], reliable: bool = false, hud_state: PackedInt32Array = PackedInt32Array([0,0,0,0]), finishers: PackedByteArray = PackedByteArray([0,0])) -> Error:
 	if not transport.hosting or not transport.ready or phase != Phase.MATCH:
 		return ERR_UNAUTHORIZED
 	if tick <= last_snapshot_tick or tick < 0 or tick > MAX_U32 or not _valid_snapshot(position_one, position_two, hp_one, hp_two, seconds):
+		return ERR_INVALID_PARAMETER
+	if finishers.size()!=2 or not _valid_finishers(finishers,poses):
 		return ERR_INVALID_PARAMETER
 	if not _valid_poses(poses) or shots.size() > MAX_PROJECTILES or not valid_hud_state(hud_state,recovery_enabled):
 		return ERR_INVALID_PARAMETER
@@ -174,6 +177,8 @@ func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_o
 	for i in range(6):
 		packet[38 + i] = poses[i]
 	packet[44] = shots.size()
+	packet[53] = finishers[0]
+	packet[54] = finishers[1]
 	for i in range(4):
 		packet.encode_u16(45 + i * 2,hud_state[i])
 	for i in range(shots.size()):
@@ -221,18 +226,18 @@ func _on_message(data: PackedByteArray) -> void:
 		return
 	if packet_epoch != epoch or epoch <= 0:
 		return
-	if transport.hosting and data[0] == PLAYER_INPUT and data.size() == 11 and phase == Phase.MATCH:
+	if transport.hosting and data[0] == PLAYER_INPUT and data.size() == 12 and data.decode_u16(10)<=SESSION_MASK and phase == Phase.MATCH:
 		var tick := int(data.decode_u32(6))
 		if tick > last_remote_input_tick:
 			last_remote_input_tick = tick
-			last_remote_mask = int(data[10])
+			last_remote_mask = int(data.decode_u16(10))
 			last_input_at_ms = Time.get_ticks_msec()
-	elif transport.hosting and data[0] == PLAYER_EDGE and data.size() == 11 and phase == Phase.MATCH:
+	elif transport.hosting and data[0] == PLAYER_EDGE and data.size() == 12 and data.decode_u16(10)<=SESSION_MASK and phase == Phase.MATCH:
 		var tick := int(data.decode_u32(6))
 		if tick > last_edge_tick:
 			last_edge_tick = tick
-			remote_edges |= data[10]
-			var buttons := int(data[10])
+			remote_edges |= data.decode_u16(10)
+			var buttons := int(data.decode_u16(10))
 			if (buttons & (COMMAND_DOWN | COMMAND_LIGHT | COMMAND_INTERRUPTS)) != 0:
 				if command_edges.size()>=24:
 					command_edges.clear()
@@ -251,6 +256,9 @@ func _on_message(data: PackedByteArray) -> void:
 		var seconds := data.decode_float(34)
 		var poses := data.slice(38,44)
 		var shot_count := int(data[44])
+		var finishers := data.slice(53,55)
+		if not _valid_finishers(finishers,poses):
+			return
 		var hud_state := PackedInt32Array([data.decode_u16(45),data.decode_u16(47),data.decode_u16(49),data.decode_u16(51)])
 		if tick <= last_snapshot_tick or not _valid_snapshot(one, two, hp_one, hp_two, seconds) or not _valid_poses(poses) or shot_count > MAX_PROJECTILES or data.size() != SNAPSHOT_HEADER_BYTES + shot_count * PROJECTILE_BYTES or not valid_hud_state(hud_state,recovery_enabled):
 			return
@@ -262,7 +270,7 @@ func _on_message(data: PackedByteArray) -> void:
 				return
 			shots.append([point, Color.hex(data.decode_u32(offset + 8))])
 		last_snapshot_tick = tick
-		latest_snapshot = {"tick": tick, "positions": [one, two], "hp": [hp_one, hp_two], "seconds": seconds, "poses": poses, "shots": shots, "hud_state": hud_state}
+		latest_snapshot = {"tick": tick, "positions": [one, two], "hp": [hp_one, hp_two], "seconds": seconds, "poses": poses, "shots": shots, "hud_state": hud_state, "finishers":finishers}
 
 func _apply_start(match_epoch: int, fighter_one: int, fighter_two: int, arena: int, allow_recovery: bool) -> void:
 	_reset_match_fields()
@@ -299,6 +307,15 @@ static func valid_hud_state(state: PackedInt32Array, allow_recovery: bool) -> bo
 
 static func _valid_point(value: Vector2) -> bool:
 	return value.is_finite() and absf(value.x) <= COORD_LIMIT and absf(value.y) <= COORD_LIMIT
+
+# 0..60 = whole HP charged, 61 = spent, 62 = spent and currently striking.
+static func _valid_finishers(states: PackedByteArray, poses: PackedByteArray) -> bool:
+	if states.size()!=2 or poses.size()!=6:
+		return false
+	for i in range(2):
+		if states[i]>62 or (states[i]==62 and (poses[i*3+2]>>3)==0):
+			return false
+	return true
 
 static func _valid_poses(poses: PackedByteArray) -> bool:
 	return poses.size() == 6 and poses[0] < CLIPS.size() and poses[3] < CLIPS.size() and poses[1] < 32 and poses[4] < 32
