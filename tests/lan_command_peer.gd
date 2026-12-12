@@ -97,8 +97,8 @@ func run_guest(port: int) -> void:
 		return
 	await create_timer(0.13).timeout
 	expect(game.mobile_controls.active and not game.fighters[1].is_physics_processing(),"guest can touch controls but can't simulate its own combat")
-	await tap("p1_down")
-	await tap("p1_down")
+	await tap("p1_block")
+	await tap("p1_dodge")
 	await tap("p1_light")
 	expect(await wait_for(func(): return game.fighters[1].network_command_visual>0),"guest renders host's special phase")
 	expect(await wait_for(func(): return is_equal_approx(game.fighters[0].health(),60.0)),"guest projects authoritative 40 HP loss")

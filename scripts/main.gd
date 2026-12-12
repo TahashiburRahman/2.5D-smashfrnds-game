@@ -475,7 +475,8 @@ func show_menu_touch_settings() -> void:
 	overlay = screen()
 	var p := panel(overlay,Rect2(337,125,606,470),Color("0c1722"))
 	text_at(p,"TOUCH CONTROLS",Vector2(34,27),33)
-	muted_at(p,"FINISH unlocks after taking 60 damage from hits.",Vector2(36,77),20)
+	muted_at(p,"SPECIAL: tap Block → Dodge → Light",Vector2(36,68),19)
+	muted_at(p,"FINISH unlocks after taking 60 damage from hits.",Vector2(36,91),16)
 	mobile_size_button = button_at(p,"",Rect2(34,120,538,52),change_mobile_setting.bind("size"))
 	mobile_opacity_button = button_at(p,"",Rect2(34,180,538,52),change_mobile_setting.bind("opacity"))
 	mobile_hand_button = button_at(p,"",Rect2(34,240,538,52),change_mobile_setting.bind("hand"))
@@ -1931,13 +1932,13 @@ func create_guide(center: Panel) -> void:
 		["A/D Move","W Jump"],
 		["S+W Drop","F Light"],
 		["G Heavy","H Block"],
-		["R Dodge",""]])
+		["R Dodge","H→R→F"]])
 	var right_title := "P2 CONTROLS" if selection[0]==1 else "P2 / CPU"
 	guide_right = make_guide_panel(Rect2(792,20,130,96),right_title,Color("ffab84"),[
 		["←/→ Move","↑ Jump"],
 		["↓+↑ Drop","J Light"],
 		["K Heavy","L Block"],
-		["U Dodge",""]])
+		["U Dodge","L→U→J"]])
 	set_guide(false)
 
 func make_guide_panel(rect: Rect2, heading: String, tint: Color, rows: Array) -> Panel:

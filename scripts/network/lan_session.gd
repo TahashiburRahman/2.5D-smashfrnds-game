@@ -2,9 +2,10 @@ extends RefCounted
 ## Protocol only. Combat still runs once, on the future host game adapter.
 const Transport = preload("res://scripts/network/lan_transport.gd")
 const CommandInput = preload("res://scripts/command_input.gd")
-const COMMAND_DOWN := 1 << 3
+const COMMAND_BLOCK := 1 << 6
+const COMMAND_DODGE := 1 << 7
 const COMMAND_LIGHT := 1 << 4
-const COMMAND_INTERRUPTS := (1 << 2) | (1 << 5) | (1 << 6) | (1 << 7)
+const COMMAND_INTERRUPTS := (1 << 2) | (1 << 3) | (1 << 5) | (1 << 8) | (1 << 9)
 const START := 16
 const SNAPSHOT := 17
 const FINISH := 18
@@ -49,6 +50,7 @@ var last_remote_input_tick := -1
 var last_remote_mask := 0
 var remote_edges := 0
 var last_edge_tick := -1
+var command_clock := 0
 var remote_command := CommandInput.new()
 var command_edges: Array[Vector3i] = []
 
@@ -116,23 +118,28 @@ func take_remote_edges() -> int:
 	remote_edges = 0
 	return value
 
-func take_remote_command(available: bool) -> bool:
+func take_remote_command(available: bool) -> int:
+	command_clock += 1
 	if not available or phase != Phase.MATCH or not transport.ready:
 		command_edges.clear()
 		remote_command.reset()
-		return false
-	var ready := false
+		return CommandInput.PASS
+	# Validate both client edge spacing and elapsed host simulation ticks.
+	var result := remote_command.expire(command_clock)
 	var now := Time.get_ticks_msec()
+	var held := remote_input()
 	for event in command_edges:
-		if now-event.z>250:
-			remote_command.reset()
-			continue
+		if result==CommandInput.EVADE:
+			break
 		var buttons := event.y
-		var interrupted := (buttons & COMMAND_INTERRUPTS) != 0
-		var command := remote_command.feed(event.x,(buttons & COMMAND_DOWN)!=0,(buttons & COMMAND_LIGHT)!=0,interrupted)
-		ready = false if interrupted else ready or command
+		if now-event.z>250 or (buttons & COMMAND_INTERRUPTS)!=0:
+			remote_command.reset()
+			result = CommandInput.PASS
+			break
+		result = remote_command.feed(event.x,(buttons & COMMAND_BLOCK)!=0,(buttons & COMMAND_DODGE)!=0,
+			(buttons & COMMAND_LIGHT)!=0,(held & COMMAND_BLOCK)!=0,(held & COMMAND_DODGE)!=0,command_clock)
 	command_edges.clear()
-	return ready
+	return result
 
 func remote_input() -> int:
 	if not transport.hosting or phase != Phase.MATCH:
@@ -243,7 +250,7 @@ func _on_message(data: PackedByteArray) -> void:
 			last_edge_tick = tick
 			remote_edges |= data.decode_u16(10)
 			var buttons := int(data.decode_u16(10))
-			if (buttons & (COMMAND_DOWN | COMMAND_LIGHT | COMMAND_INTERRUPTS)) != 0:
+			if (buttons & (COMMAND_BLOCK | COMMAND_DODGE | COMMAND_LIGHT | COMMAND_INTERRUPTS)) != 0:
 				if command_edges.size()>=24:
 					command_edges.clear()
 					remote_command.reset()

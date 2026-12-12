@@ -51,10 +51,10 @@ func run() -> void:
 		f.position.x=540.0
 		target.position.x=632.0
 		await ticks(10)
-		await tap(KEY_S)
-		await tap(KEY_S)
+		await tap(KEY_H)
+		await tap(KEY_R)
 		await tap(KEY_F)
-		check(f.command_move.get("name","")==move.name,id+" activates through actual Down Down Light input")
+		check(f.command_move.get("name","")==move.name,id+" activates through actual Block Dodge Light input")
 		var observed: Dictionary = {}
 		var elapsed_previous := -1.0
 		for step in range(120):

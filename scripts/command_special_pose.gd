@@ -1,5 +1,5 @@
 extends RefCounted
-## Authored silhouette beats for Down, Down, Light. Sampled from the combat
+## Authored silhouette beats for Block, Dodge, Light. Sampled from the combat
 ## clock, not an independent tween. Uses existing atlas poses/clip IDs, so the
 ## selected poses are already representable by the Wi-Fi snapshot format.
 const TRACKS := {

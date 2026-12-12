@@ -1,4 +1,5 @@
 extends CharacterBody2D
+const Defence = preload("res://scripts/defence.gd")
 ## Physics and animation state machine. Origin is at the fighter's feet.
 signal strike(attacker, heavy: bool)
 signal command_cue(attacker)
@@ -102,7 +103,10 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	floor_y = ground
 	facing = 1 if player == 1 else -1
 	fighter_id = str(data["id"])
-	profile = data["combat"]
+	# Keep the fighter's effective stats local to its slot, not the catalog.
+	profile = data["combat"].duplicate()
+	profile["defence"] = Defence.rating(fighter_id)
+	profile["damage_taken"] = Defence.multiplier(profile["defence"])
 	weight = float(profile["weight"])
 	move_speed = float(profile["speed"])
 	collision_layer = 2
@@ -285,7 +289,10 @@ func bot_controls() -> float:
 	var light: Dictionary = profile["light"]
 	var heavy: Dictionary = profile["heavy"]
 	var idle_cpu := attack_left<=0 and dodge_left<=0 and stun<=0 and not statuses.locked() and not statuses.has("root")
-	var use_close_counter: bool = fighter_id=="meilin" and opponent.profile.has("reflect_window") and (opponent.reflect_cd<=0.20 or opponent.reflect_left>0.0) and bot_difficulty!=CpuDifficulty.Level.EASY
+	# A hybrid can close with a non-projectile heavy instead of feeding
+	# a bolt into a ready reflect. Dedicated ranged fighters still kite.
+	var hybrid: bool = light["kind"]=="projectile" and heavy["kind"]!="projectile"
+	var use_close_counter: bool = hybrid and opponent.profile.has("reflect_window") and (opponent.reflect_cd<=0.20 or opponent.reflect_left>0.0) and bot_difficulty!=CpuDifficulty.Level.EASY
 	if use_close_counter:
 		preferred = 0.0
 	var decide_now := bot_tick <= 0.0
@@ -300,7 +307,11 @@ func bot_controls() -> float:
 		if absf(dy)<65:
 			var can_light := not use_close_counter and absf(dx)<float(light["reach"])*0.88*(Geometry.MELEE_REACH_SCALE if light["kind"]=="melee" else 1.0)
 			var can_heavy := absf(dx)<float(heavy["reach"])*0.85*(Geometry.MELEE_REACH_SCALE if heavy["kind"]=="melee" else 1.0)
-			bot_heavy = can_heavy and cpu_heavy_ready() and (not can_light or randf()<0.35)
+			# Volt can cash in an opening rather than fire at point-blank range.
+			var heavy_chance := 0.35
+			if fighter_id=="volt" and not easy and (absf(dx)<90 or opponent.dodge_left>0.0):
+				heavy_chance = 0.48
+			bot_heavy = can_heavy and cpu_heavy_ready() and (not can_light or randf()<heavy_chance)
 			bot_light = can_light and not bot_heavy
 		elif dy < -70 and jumps > 0:
 			bot_jump = true
@@ -309,13 +320,23 @@ func bot_controls() -> float:
 		bot_heavy = true
 		bot_light = false
 	var guard_threat: bool = opponent.attack_left > 0 and absf(dx) < 100
+	# Taal reads committed swings, not inputs. Allow at least four 60 Hz
+	# ticks of windup before interrupting his choice, and only anticipate
+	# a Tap Cut near the next decision. Timed Downbeat still takes priority.
+	if fighter_id=="taal" and not easy and idle_cpu and is_on_floor() and absf(dy)<58 and opponent.attack_left>0:
+		if guard_threat and not opponent.attack_fired and opponent.attack_elapsed>=4.0/60.0:
+			bot_light = false
+			bot_heavy = false
+		elif (opponent.attack_fired and bot_tick<0.05 and attack_cd<=0
+				and absf(dx)<float(light["reach"])*0.88*Geometry.MELEE_REACH_SCALE):
+			bot_light = not bot_heavy
 	if easy and decide_now and guard_threat and not (bot_light or bot_heavy):
 		bot_guard_left = 0.16
 	bot_guard = guard_threat and not (bot_light or bot_heavy) and (not easy or bot_guard_left > 0)
 	var try_reaction := not easy or decide_now
 	# Blaze's committed rush makes contact before the ordinary melee-windup
 	# guard rule would see it. Read only the existing visible rush state.
-	if fighter_id=="meilin" and not easy and idle_cpu and is_on_floor() and opponent.rush_ready and opponent.dodge_left>0.0 and absf(dx)<150 and absf(dy)<45 and opponent.facing==-signf(dx):
+	if hybrid and not bool(profile.get("approach_dash",false)) and not easy and idle_cpu and is_on_floor() and opponent.rush_ready and opponent.dodge_left>0.0 and absf(dx)<150 and absf(dy)<45 and opponent.facing==-signf(dx):
 		bot_guard=true
 		bot_light=false
 		bot_heavy=false
@@ -346,9 +367,23 @@ func bot_controls() -> float:
 			var gap: float = (position.x-shot.position.x)*shot.direction
 			if gap<0 or absf(shot.position.y-(position.y+Geometry.BODY_CENTER.y))>Geometry.BODY_SIZE.y*0.5+shot.radius:
 				continue
+			# Taal can slip through a nearby shot instead of hanging in the air.
+			# Keep the jump fallback during cooldown, at long range and near edges.
+			if (fighter_id=="taal" and not easy and is_on_floor() and dodge_cd<=0 and 75<absf(dx) and absf(dx)<300
+					and gap<=float(shot.speed)*0.22+25
+					and position.x>stage_floor.x+110 and position.x<stage_floor.y-110):
+				facing = -shot.direction
+				bot_dodge = true
+				bot_light = false
+				bot_heavy = false
+				bot_guard = false
+				return 0.0
 			# Grounded melee CPU closes behind a single jump over an imminent
 			# projectile instead of walking straight into repeated hitstun.
-			if (fighter_id=="taal" or (fighter_id=="thorn" and decide_now and bot_projectile_jump_cd<=0.0)) and is_on_floor() and jumps>0 and absf(dx)>135 and gap>38 and gap<=float(shot.speed)*0.22+25:
+			# Against a dual-projectile keepaway fighter, matching the jump
+			# to the shot avoids repeated no-contact rounds; retain cooldown.
+			var kite: bool = opponent.profile["light"]["kind"]=="projectile" and opponent.profile["heavy"]["kind"]=="projectile"
+			if (fighter_id=="taal" or (fighter_id=="thorn" and (decide_now or (kite and bot_tick<0.06)) and bot_projectile_jump_cd<=0.0)) and is_on_floor() and jumps>0 and absf(dx)>135 and gap>38 and gap<=float(shot.speed)*0.22+25:
 				bot_jump = true
 				if fighter_id=="thorn":
 					bot_projectile_jump_cd = 2.0
@@ -451,14 +486,27 @@ func _physics_process(delta: float) -> void:
 	var finisher_now := false
 	if not cpu:
 		var down_pressed := fresh_action("down",16)
-		# Movement edges retain their normal meaning, including Down + Jump on a ledge.
-		var free_to_commit := is_on_floor() and stun<=0 and not statuses.locked() and not statuses.has("root") and invuln<=0 and dodge_left<=0 and attack_left<=0 and attack_cd<=0 and not (jump_now or jump_buffer>0 or heavy_now or dodge_now or guard_now)
-		finisher_now = fresh_action("finisher",32) and free_to_commit and finisher_ready() and not light_now and Specials.MOVES.has(fighter_id)
-		var available := free_to_commit and command_cooldown<=0 and not finisher_now
+		var block_pressed := fresh_action("block",128)
+		var finish_pressed := fresh_action("finisher",32)
+		var grounded := is_on_floor() and stun<=0 and not statuses.locked() and not statuses.has("root") and invuln<=0 and dodge_left<=0 and attack_left<=0 and attack_cd<=0
+		var ready := grounded and not (jump_now or jump_buffer>0 or heavy_now)
+		finisher_now = finish_pressed and ready and finisher_ready() and not (light_now or dodge_now or guard_now) and Specials.MOVES.has(fighter_id)
+		var available := ready and command_cooldown<=0 and not (finish_pressed or down_pressed or down_now or action("regen"))
+		var result := CommandInput.PASS
 		if external_command.is_valid():
-			command_now = bool(external_command.call(available))
+			result = int(external_command.call(available))
+		elif not available:
+			command_sequence.reset()
 		else:
-			command_now = command_sequence.feed(command_tick,down_pressed,light_now,not available)
+			result = command_sequence.feed(command_tick,block_pressed,dodge_now,light_now,guard_now,action("dodge",true))
+		if result==CommandInput.RESERVE:
+			dodge_now = false
+		elif result==CommandInput.EVADE:
+			dodge_now = true
+		elif result==CommandInput.CAST:
+			command_now = true
+			dodge_now = false
+			guard_now = false
 		# Buffer ordinary attacks only after command recognition so a queued jab
 		# cannot finish a special. A fresh button supersedes an older intention.
 		var interrupt := jump_now or jump_buffer>0 or down_now or down_pressed or dodge_now or guard_now
@@ -823,7 +871,7 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	if fixed_damage and blocked:
 		return false
 	var before_hit := damage
-	damage = clampf(damage+amount*(1.0 if fixed_damage else float(profile["damage_taken"]))*(float(profile["guard"]) if blocked else 1.0),0.0,MAX_HP)
+	damage = clampf(damage+amount*(1.0 if fixed_damage or blocked else float(profile["damage_taken"]))*(float(profile["guard"]) if blocked else 1.0),0.0,MAX_HP)
 	record_enemy_loss(before_hit)
 	var power := ((370.0 if heavy else 220.0)+damage*(4.0 if heavy else 2.7))/weight
 	power *= multiplier

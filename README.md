@@ -48,9 +48,9 @@ Captured in Godot from the 4.0.9 release source. The mobile image shows the touc
 
 ## Command specials
 
-Tap **Down → Down → Light** while grounded. Each of the 11 fighters has a different animated special. A clean hit removes up to **40 HP**; a front guard or a well-timed dodge can stop it. An attempt starts an eight-second cooldown. **Down + Jump** still drops through one-way platforms.
+**4.1.0 development:** tap and release **Block → Dodge → Light** in quick succession while grounded. The downloadable 4.0.9 build still uses **Down → Down → Light**. Each of the 11 fighters has a different animated special. A clean hit removes up to **40 HP**; a front guard or a well-timed dodge can stop it. An attempt starts an eight-second cooldown. **Down + Jump** still drops through one-way platforms.
 
-[All eleven moves and keyboard/touch inputs](docs/V4_COMMAND_SPECIALS.md). Both players need **4.0.9** for Same Wi-Fi 1v1.
+[All eleven moves and keyboard/touch inputs](docs/V4_COMMAND_SPECIALS.md). Use matching builds for Same Wi-Fi 1v1.
 
 ## Playtest fixes
 
@@ -111,7 +111,8 @@ Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the normal **Arena** s
 | Move | A / D | Left / Right |
 | Jump | W | Up |
 | Drop through platform | S + W | Down + Up |
-| Command special | S → S → F | Down → Down → J |
+| Command special (4.1.0 development) | H → R → F | L → U → J |
+| Command special (4.0.9 download) | S → S → F | Down → Down → J |
 | Light attack | F | J |
 | Heavy attack | G | K |
 | Block | H | L |

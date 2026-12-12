@@ -222,8 +222,8 @@ func read_remote_action(action: String, held: bool) -> bool:
 	var index := Session.ACTIONS.find(action)
 	return index >= 0 and (((remote_held if held else remote_edges) & (1 << index)) != 0)
 
-func read_remote_command(available: bool) -> bool:
-	return session != null and is_lan_match() and session.take_remote_command(available)
+func read_remote_command(available: bool) -> int:
+	return session.take_remote_command(available) if session != null and is_lan_match() else 0
 
 func publish_snapshot(reliable: bool) -> void:
 	if game.fighters.size() != 2:
