@@ -39,9 +39,10 @@ func setup(attacker, victim, data: Dictionary, is_heavy: bool, callback: Callabl
 	move = data.duplicate()
 	if move.get("shape","")=="lifeline":
 		ring_seat = attacker.player
-		ring_ink = attacker.art.material
-		ring_ink.set_shader_parameter("buoy_away",true)
-		tree_exiting.connect(_stow_buoy)
+		ring_ink = attacker.art.material as ShaderMaterial
+		if ring_ink:
+			ring_ink.set_shader_parameter("buoy_away",true)
+			tree_exiting.connect(_stow_buoy)
 	wind_visual = str(move.get("shape","orb"))=="wind"
 	if wind_visual:
 		build_wind_curve()

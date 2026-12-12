@@ -42,6 +42,7 @@ const CELL_FIT := {
 var cell_fit := Vector3.ONE
 var art: AnimatedSprite2D
 var style: Vector4
+var base_scale := Vector2.ONE
 var ink: ShaderMaterial
 var beat := 0.0
 var age := 0.0
@@ -55,8 +56,15 @@ func _init(sprite: AnimatedSprite2D, id: String) -> void:
 	name = "FighterMotion"
 	art = sprite
 	style = STYLES.get(id, Vector4.ONE)
-	ink = sprite.material.duplicate()
-	art.material = ink
+	base_scale = sprite.scale
+	# Android GLES fallback: use the same atlas and animation clock without
+	# the pose shader. Keep optical corrections relative to the foot anchor.
+	if OS.get_name() == "Android" or "--smashfrnds-plain-sprites" in OS.get_cmdline_user_args():
+		art.material = null
+		set_process(false)
+	else:
+		ink = sprite.material.duplicate()
+		art.material = ink
 	if CELL_FIT.has(id):
 		cell_fit = CELL_FIT[id]
 		art.animation_changed.connect(_fit_cell)
@@ -70,9 +78,14 @@ func _fit_cell() -> void:
 		fit = cell_fit.z
 	elif art.animation == &"heavy_attack":
 		fit = cell_fit.y if art.frame == 1 else cell_fit.x
-	ink.set_shader_parameter("cell_fit",fit)
+	if ink:
+		ink.set_shader_parameter("cell_fit",fit)
+	else:
+		art.scale = base_scale * fit
 
 func _process(delta: float) -> void:
+	if not ink:
+		return
 	if reduce_motion or Graphics.preset == Graphics.PERFORMANCE or art.animation == &"knockout":
 		previous = &""
 		landing = 0.0

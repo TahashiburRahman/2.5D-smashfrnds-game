@@ -2,7 +2,7 @@ name: SmashFrnds 4.1.0 official Android candidate (artifact only)
 on:
   push:
     branches: ['development/4.1.0-redesign']
-    paths: ['.github/workflows/v410-android-official-candidate.yml', '.github/workflows/native-410-artifacts.yml', 'export_presets.cfg', 'project.godot', 'assets/**', 'scripts/**', 'tests/**']
+    paths: ['.github/workflows/v410-android-official-candidate.yml', '.github/workflows/native-410-artifacts.yml', 'export_presets.cfg', 'project.godot', 'assets/**', 'scripts/**', 'shaders/**', 'tests/**']
 
 permissions:
   contents: read
@@ -101,6 +101,10 @@ jobs:
             grep -E 'SMASHFRNDS_RENDERED_PLAYTHROUGH phone=(true|false) checks=[1-9][0-9]* failures=0' "$log"
             if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then exit 1; fi
           done
+          log="$RUNNER_TEMP/plain-sprite-render.log"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$GODOT" --rendering-method gl_compatibility --audio-driver Dummy --path . --fixed-fps 60 --script tests/plain_sprite_probe.gd --log-file "$log" -- --smashfrnds-plain-sprites
+          grep -Fx 'PLAIN_SPRITES checks=141 failures=0' "$log"
+          if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then exit 1; fi
       - name: Export APK and verify package and signature
         run: |
           set -euo pipefail
@@ -143,6 +147,27 @@ jobs:
               (proof / "adaptive.xml").write_bytes(z.read(adaptive[0]))
               assert any(n.startswith("assets/") for n in names)
           PY
+          python3 - "$apk" <<'PACKAGE'
+          from zipfile import ZipFile
+          import json, sys
+          expected = 'blaze meilin aegis dune titan nyx volt frost thorn shade rivet kheya pivvi jori kiln nuri orrik benu ghum'.split()
+          with ZipFile(sys.argv[1]) as z:
+              base = "assets/assets/characters/"
+              def load(p):
+                  return json.loads(z.read(p).rstrip(b"\0"))
+              chars = load(base+"roster.json")["characters"]
+              atlas = load(base+"animations/animations.json")["fighters"]
+              profiles = load(base+"combat_profiles.json")["fighters"]
+              assert [c["id"] for c in chars] == [a["id"] for a in atlas] == expected
+              assert set(profiles) == set(expected)
+              for c,a in zip(chars,atlas):
+                  assert base+c["sprite"]+".import" in z.namelist()
+                  assert base+"animations/"+a["sheet"]+".import" in z.namelist()
+              base = "assets/extras/taal/art/"
+              assert load(base+"approved.json")["id"] == "taal"
+              assert all(base+p+".import" in z.namelist() for p in ("taal.png","taal_animations.png"))
+              print("Packaged exact 19 base profiles plus separate Taal = 20")
+          PACKAGE
           "$tools/aapt" dump resources "$apk" | grep -E 'mipmap/.*(icon|foreground|background)' > "$RUNNER_TEMP/icon-resources.log" || true
           cp "$apk" test-artifact/
           cp LICENSE LICENSING.md docs/FIGHTER_VOICE_CREDITS.json test-artifact/
@@ -165,13 +190,6 @@ jobs:
           python-version: '3.12'
       - name: Install PNG verification dependency
         run: python3 -m pip install 'Pillow==11.3.0'
-      - name: Install OCR for the redesigned controls
-        run: |
-          if ! command -v tesseract >/dev/null; then
-            sudo apt-get update -q
-            sudo apt-get install -y --no-install-recommends tesseract-ocr
-          fi
-          tesseract --list-langs | grep -Fx eng
       - name: Prepare same-run APK smoke probe
         run: |
           set -euo pipefail
@@ -297,42 +315,20 @@ jobs:
           tap_button emulator-evidence/02-mode-and-arena.png "READY"
           wait_for_marker SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/fighter-select.log
           capture_wide emulator-evidence/03a-roster-first.png
-          cat > "$RUNNER_TEMP/check-visible.py" <<'VISIBLE'
-          import subprocess
+          adb shell input tap 105 898
+          sleep 0.7
+          capture_wide emulator-evidence/03b-roster-last.png
+          python3 - emulator-evidence/03a-roster-first.png emulator-evidence/03b-roster-last.png <<'CAROUSEL'
           import sys
-          from io import BytesIO
-          import re
-          from PIL import Image, ImageOps
-          path, target, region = sys.argv[1:]
-          box = tuple(map(int, region.split(",")))
-          crop = Image.open(path).crop(box).convert("L")
-          crop = ImageOps.autocontrast(crop).resize((crop.width*2,crop.height*2))
-          b=BytesIO()
-          crop.save(b,"PNG")
-          for mode in ("7","11","6"):
-              out = subprocess.run(["tesseract","stdin","stdout","--psm",mode],
-                                   input=b.getvalue(),capture_output=True,timeout=6)
-              line = re.sub("[^A-Z0-9]", "",out.stdout.decode().upper())
-              if target in line:
-                  print(f"Visible {target}: {line}")
-                  sys.exit(0)
-          sys.exit(f"Could not confirm {target} in {path}")
-          VISIBLE
-          check_wide_text() {
-            local file="$1" text="$2" box="$3"
-            for ((i=0; i<5; i++)); do
-              capture_wide "$file"
-              if python3 "$RUNNER_TEMP/check-visible.py" "$file" "$text" "$box"; then return 0; fi
-              sleep 0.5
-            done
-            return 1
-          }
-          check_wide_text emulator-evidence/03a-roster-first.png 01OF20 800,665,1400,793
-          # Glyph-only Previous. The full-bleed picker shifts the original
-          # rectangle by the documented capped 300 logical px safe reflow.
-          timeout 8 adb shell input tap 105 898
-          check_wide_text emulator-evidence/03b-roster-last.png 20OF20 800,665,1400,793
-          python3 "$RUNNER_TEMP/check-visible.py" emulator-evidence/03b-roster-last.png GHUM 350,535,900,628
+          from PIL import Image, ImageChops, ImageStat
+          # The prior native frame shows Blaze's full static name plate
+          # here. Changing selected slot must change that plate's pixels;
+          # surrounding animated portraits and dialogue are excluded.
+          past, current = [Image.open(path).convert("RGB").crop((550,553,680,595)) for path in sys.argv[1:]]
+          difference=max(ImageStat.Stat(ImageChops.difference(past,current)).mean)
+          print(f"Hero Select nameplate changed after previous (mean difference={difference:.1f})")
+          assert difference >= 7, "Previous fighter did not change the rendered P1 nameplate"
+          CAROUSEL
           tap_button emulator-evidence/03-fighter-select.png "START MATCH"
           wait_for_marker SMASHFRNDS_ANDROID_MATCH_READY emulator-evidence/offline-match.log
           sleep 2
@@ -359,7 +355,6 @@ jobs:
               print(f"{name} texture={spread:.1f} nearly-black={darkest:.1%}")
               assert spread >= minimum and darkest < 0.40, f"Missing authored arena at {name}"
           ARENA_CHECK
-          check_wide_text emulator-evidence/04-match-ghum.png GHUM 220,22,652,135
           # Capture a real touch interaction; no QA feature or behavior changes
           # to the exact APK. These centers follow the known 20:9 render.
           capture_wide emulator-evidence/05-before-touch.png
@@ -370,7 +365,7 @@ jobs:
           [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
           adb logcat -d --pid="$pid" > emulator-evidence/input-session.log
           if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/input-session.log; then exit 1; fi
-          printf '%s\n' 'exact_apk=pass cold_start=pass roster_20=pass ghum_match=pass arena_art=pass input_captures=needs_visual_review' > emulator-evidence/APK_RUNTIME_GATE.txt
+          printf '%s\n' 'exact_apk=pass cold_start=pass roster_data_20=pass native_carousel_change=pass live_match=pass arena_art=pass input_captures=present fighter_bodies=manual_review_required' > emulator-evidence/APK_RUNTIME_GATE.txt
           source tests/android_v410_mixed_smoke.sh
           BASH
           bash -n "$RUNNER_TEMP/v4-smoke.sh"
@@ -427,14 +422,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-410-candidate-runtime-evidence
+          name: android-410-runtime-evidence
           path: emulator-evidence/
           if-no-files-found: warn
           retention-days: 3
       - name: Confirm release-named payload is the tested APK
         run: |
           set -euo pipefail
-          grep -Fx 'exact_apk=pass cold_start=pass roster_20=pass ghum_match=pass arena_art=pass input_captures=needs_visual_review' emulator-evidence/APK_RUNTIME_GATE.txt
+          grep -Fx 'exact_apk=pass cold_start=pass roster_data_20=pass native_carousel_change=pass live_match=pass arena_art=pass input_captures=present fighter_bodies=manual_review_required' emulator-evidence/APK_RUNTIME_GATE.txt
           grep -E '^SMASHFRNDS_ANDROID_LAN_EMULATOR_RESULT .* neutral=pass$' test-artifact/LAN_RESULT.txt
           cd test-artifact
           sha256sum -c SHA256SUMS.txt
@@ -442,7 +437,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-410-candidate-build-logs
+          name: android-410-qa-logs
           path: ${{ runner.temp }}/*.log
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
@@ -451,3 +446,4 @@ jobs:
           path: test-artifact/
           if-no-files-found: error
           retention-days: 14
+

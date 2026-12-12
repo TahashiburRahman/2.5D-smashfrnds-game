@@ -272,7 +272,7 @@ func apply_snapshot() -> void:
 		var total: int = fighter.art.sprite_frames.get_frame_count(fighter.art.animation)
 		fighter.art.set_frame_and_progress(clampi(frame.poses[i*3+1],0,maxi(0,total-1)),0.0)
 		fighter.art.flip_h = (flags & 1) != 0
-		if fighter.fighter_id=="kheya":
+		if fighter.fighter_id=="kheya" and fighter.art.material is ShaderMaterial:
 			var away := false
 			for shot in frame.shots:
 				if Buoy.seat(shot[1].to_rgba32())==i+1:
