@@ -38,6 +38,8 @@ func _init(sprite: AnimatedSprite2D, id: String) -> void:
 
 func _process(delta: float) -> void:
 	if reduce_motion or Graphics.preset == Graphics.PERFORMANCE or art.animation == &"knockout":
+		previous = &""
+		landing = 0.0
 		if pose != Vector4.ZERO:
 			pose = Vector4.ZERO
 			ink.set_shader_parameter("pose", pose)
@@ -68,15 +70,30 @@ func _process(delta: float) -> void:
 		&"dodge":
 			target = Vector4(0.042, -0.062, 0.0, -0.018)
 		&"hit":
-			target = Vector4(-0.090, -0.035, -0.010, 0.018) * impulse
+			# Hold the read for two frames, then settle past neutral, once.
+			var kick := 1.0 - smoothstep(0.040,0.175,age)
+			var settle := smoothstep(0.090,0.175,age) * (1.0 - smoothstep(0.175,0.29,age))
+			target = Vector4(-0.118,-0.034,-0.015,0.022)*kick + Vector4(0.025,-0.032,0.0,-0.009)*settle
 		&"light_attack", &"heavy_attack":
-			var power := style.z * (1.0 if clip == &"heavy_attack" else 0.68)
+			# Sample only the displayed atlas index: works equally on the LAN
+			# guest and never anticipates a strike from a local gameplay timer.
+			var heavy := clip == &"heavy_attack"
+			var power := style.z * (1.0 if heavy else 0.72)
+			var phase := age / (0.15 if heavy else 0.10)
 			if step == 0:
-				target = Vector4(-0.048, -0.046, -0.012, 0.010) * power
+				var load_up := smoothstep(0.0,0.8,phase)
+				target = Vector4(-0.084,-0.075,-0.014,0.016)*power*(0.25+0.75*load_up)
 			elif step == 1:
-				target = Vector4(0.055, 0.016, 0.024, -0.015) * power * (0.65 + impulse * 0.35)
+				# Immediate extension rather than lerping from the windup
+				# through the only frame at which a hit can be confirmed.
+				var drive := 1.0 - smoothstep(0.28,1.05,phase)
+				target = Vector4(0.064,0.025,0.018,-0.013)*power*(0.37+0.63*drive)
 			else:
-				target = Vector4(0.020, -0.030, -0.009, 0.010) * power * impulse
+				var brake := smoothstep(0.0,0.35,phase)*(1.0-smoothstep(0.35,1.0,phase))
+				target = Vector4(-0.026,-0.041,-0.010,0.012)*power*brake
 	target.y -= landing * 0.060
-	pose = pose.lerp(target, 1.0 - exp(-delta * (65.0 if step == 1 else 32.0)))
+	if (step == 1 and clip in [&"light_attack",&"heavy_attack"]) or clip == &"hit":
+		pose = target
+	else:
+		pose = pose.lerp(target, 1.0 - exp(-delta * (65.0 if step == 1 else 32.0)))
 	ink.set_shader_parameter("pose", pose)

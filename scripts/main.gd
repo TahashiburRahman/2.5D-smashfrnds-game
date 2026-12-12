@@ -1776,53 +1776,83 @@ func create_platform(line: Vector3, ledge: bool) -> void:
 	marker.default_color = Color("00ffb7")
 	debug_lines.add_child(marker)
 
+# The in-fight portraits favor faces, not the carousel's wide prop crops.
+const HUD_FACE_X := {"blaze":324,"meilin":306,"aegis":289,"dune":289,"titan":282,
+	"nyx":340,"volt":281,"frost":277,"thorn":280,"shade":296,"taal":305}
+
+func hud_face(data: Dictionary) -> Texture2D:
+	var portrait := roster_portrait(data)
+	var id := str(data.id)
+	if not portrait or not HUD_FACE_X.has(id):
+		return portrait
+	var face := AtlasTexture.new()
+	face.atlas = portrait
+	var crop: Rect2 = ROSTER_WINDOWS[id]
+	var scale_factor := portrait.get_size()/512.0
+	face.region = Rect2(Vector2(HUD_FACE_X[id]-81,crop.position.y-12)*scale_factor,Vector2(162,184)*scale_factor)
+	face.filter_clip = true
+	return face
+
+# Fit actual type metrics; some font backends reserve much taller line boxes.
+func _rail_title(label: Label, preferred: int, height: int) -> void:
+	Marquee.title(label,preferred)
+	var font := label.get_theme_font("font")
+	while preferred > 8 and font.get_height(preferred) > height:
+		preferred -= 1
+	label.add_theme_font_size_override("font_size",preferred)
+	label.reset_size()
+
 func create_hud(stage_name: String) -> void:
 	desktop_shortcuts = null
 	fighter_hud_cards.clear()
 	var touch_hud := uses_touch_ui()
 	hud = screen()
+	# Wider touch rails use the gaps reserved for desktop guide panels.
+	var rail := 432 if touch_hud else 328
 	for i in range(2):
-		var x := 22 if i==0 else 930
-		var card := panel(hud,Rect2(x,16,328,104),Color(0.025,0.045,0.075,0.90))
+		var x := 22 if i==0 else 1258-rail
+		var card := panel(hud,Rect2(x,12,rail,108),Color(0.025,0.045,0.075,0.90))
 		fighter_hud_cards.append(card)
-		rule(card,Rect2(0,0,328,3),Color("79bfc1") if i==0 else Color("d58f77"))
+		var tint := Color("4cfbf1") if i==0 else Color("ff9475")
+		rule(card,Rect2(0,0,rail,3),tint)
 		var data: Dictionary = catalog.roster[selection[i+1]]
-		texture_at(card,Rect2(8,6,78,90),roster_portrait(data))
-		stats.append(text_at(card,"",Vector2(94,9),21))
-		var hp_label := text_at(card,"",Vector2(224,9),20)
-		hp_label.size.x = 84
+		var face := texture_at(card,Rect2(1,5,87,99),hud_face(data))
+		face.flip_h = i==1
+		var identity := text_at(card,"",Vector2(94,4),21)
+		identity.add_theme_color_override("font_color",tint)
+		stats.append(identity)
+		var hp_label := text_at(card,"",Vector2(rail-110,4),20)
 		hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		health_values.append(hp_label)
-		health_bars.append(make_health_bar(card,Rect2(94,76,214,16)))
+		health_bars.append(make_health_bar(card,Rect2(94,45 if touch_hud else 36,rail-112,20 if touch_hud else 15)))
 		Ringside.mount(card,Ringside.Cut.CORNER,i)
 		Ringside.mount(health_bars[i],Ringside.Cut.TICKS)
-		Marquee.title(stats[i],24)
-		Marquee.title(hp_label,24)
+		_rail_title(identity,30 if touch_hud else 24,40 if touch_hud else 32)
+		_rail_title(hp_label,30 if touch_hud else 24,40 if touch_hud else 32)
+		hp_label.size.x = 94
 		if not touch_hud:
-			var meter := text_at(card,"",Vector2(94,35),18)
+			var meter := text_at(card,"",Vector2(94,52),18)
 			meter.name = &"FinisherStatus"
-			Marquee.title(meter,17)
+			_rail_title(meter,18,23)
 			finisher_labels.append(meter)
-		var regen := text_at(card,"",Vector2(94,33 if touch_hud else 55),14)
+		var regen := text_at(card,"",Vector2(94,68 if touch_hud else 76),14)
 		regen.name = &"RegenStatus"
-		Marquee.title(regen,16)
-		regen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_rail_title(regen,23 if touch_hud else 17,36 if touch_hud else 25)
 		regen_labels.append(regen)
 		if recovery_active:
-			var recovery_status := text_at(card,"",Vector2(94,52 if touch_hud else 55),15)
-			if not touch_hud:
-				recovery_status.position.x = 199
-				Marquee.title(recovery_status,15)
+			var recovery_status := text_at(card,"",Vector2(246 if touch_hud else 199,68 if touch_hud else 76),15)
+			_rail_title(recovery_status,22 if touch_hud else 15,36 if touch_hud else 25)
 			recovery_status.name = &"RecoveryStatus"
-			recovery_status.add_theme_color_override("font_color",Color("a7ead0"))
-			recovery_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			recovery_status.add_theme_color_override("font_color",Color("ffdc96"))
 			recovery_labels.append(recovery_status)
 	var center := panel(hud,Rect2(500,16,280,112 if touch_hud else 104),Color(0.025,0.045,0.075,0.90))
 	fighter_hud_cards.append(center)
-	clock_label = text_at(center,"03:00",Vector2(0,3),30 if touch_hud else 34)
+	clock_label = text_at(center,"03:00",Vector2.ZERO,30 if touch_hud else 34)
+	_rail_title(clock_label,30 if touch_hud else 37,37 if touch_hud else 46)
 	clock_label.size.x = 280
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var name_label := text_at(center,stage_name,Vector2(0,38 if touch_hud else 43),16 if touch_hud else 18)
+	var name_label := text_at(center,stage_name,Vector2(0,37 if touch_hud else 46),18)
+	_rail_title(name_label,18 if touch_hud else 20,22 if touch_hud else 26)
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Ringside.mount(center,Ringside.Cut.CLOCK)
@@ -1831,18 +1861,12 @@ func create_hud(stage_name: String) -> void:
 		taught_finisher = true
 		name_label.name = &"FinisherTip"
 		name_label.text = "TAKE 60 DMG TO UNLOCK FINISH"
-		name_label.position.y = 35 if touch_hud else 42
-		Marquee.title(name_label,19 if touch_hud else 20)
 		name_label.add_theme_color_override("font_color",Color("ffda87"))
 		finisher_lesson = name_label.create_tween()
 		finisher_lesson.tween_interval(7.0)
 		finisher_lesson.tween_callback(func():
-			name_label.position.y = 38 if touch_hud else 43
 			name_label.text = stage_name
-			name_label.remove_theme_font_override("font")
-			name_label.add_theme_font_size_override("font_size",16 if touch_hud else 18)
 			name_label.remove_theme_color_override("font_color"))
-	Marquee.title(clock_label,32 if touch_hud else 37)
 	if touch_hud:
 		mobile_controls = MobileControls.new()
 		if is_instance_valid(mobile_ui):
@@ -1861,6 +1885,7 @@ func create_hud(stage_name: String) -> void:
 		mobile_pause.add_theme_stylebox_override("normal",ui_style(Color("263c4c"),Color("85bac1")))
 		mobile_pause.focus_mode = Control.FOCUS_NONE
 		var pause_caption := text_at(mobile_pause,"LEAVE" if online else "PAUSE",Vector2.ZERO,20)
+		Marquee.title(pause_caption,26)
 		pause_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pause_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		pause_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1968,6 +1993,7 @@ func update_hud() -> void:
 			var remaining := ceili(maxf(0.0,time_left-recovery_ready_at[i]))
 			var recovery_text := "HEAL: %ds" % remaining if remaining>0 else "HEAL: LAND HEAVY"
 			if recovery_labels[i].text!=recovery_text:
+				recovery_labels[i].add_theme_color_override("font_color",Color("bfccda") if remaining else Color("ffdc96"))
 				recovery_labels[i].text = recovery_text
 		if regen_labels.size() == 2:
 			var regen := regen_labels[i]
@@ -2434,16 +2460,18 @@ func show_ko_pose(fighter, reduced_motion: bool) -> void:
 	var floor: Vector3 = stage["floor"]
 	var floor_y := floor.z
 	fighter.position = Vector2(clampf(fighter.position.x,floor.x+25.0,floor.y-25.0),clampf(fighter.position.y,190.0,floor_y))
+	fighter.art.play(&"hit")
+	var direction := -1.0 if fighter.position.x>floor.y-105.0 else (1.0 if fighter.position.x<floor.x+105.0 else -float(fighter.facing))
+	var landing := Vector2(clampf(fighter.position.x+(0.0 if reduced_motion else direction*42.0),floor.x+25.0,floor.y-25.0),floor_y)
+	# Use the last displayed moving surface, not the authored rest height.
+	for ledge: Vector3 in projectile_platforms:
+		if landing.x>=ledge.x and landing.x<=ledge.y and fighter.position.y<=ledge.z+2.0:
+			landing.y = minf(landing.y,ledge.z)
 	if reduced_motion:
+		fighter.position = landing
 		fighter.art.play(&"knockout")
 		fighter.art.pause()
 		return
-	fighter.art.play(&"hit")
-	var direction := -1.0 if fighter.position.x>floor.y-105.0 else (1.0 if fighter.position.x<floor.x+105.0 else -float(fighter.facing))
-	var landing := Vector2(clampf(fighter.position.x+direction*42.0,floor.x+25.0,floor.y-25.0),floor_y)
-	for ledge: Vector3 in stage["ledges"]:
-		if landing.x>=ledge.x and landing.x<=ledge.y and fighter.position.y<=ledge.z+2.0:
-			landing.y = minf(landing.y,ledge.z)
 	var collapse: Tween = fighter.create_tween()
 	collapse.tween_property(fighter.art,"rotation",direction*0.14,0.10).set_trans(Tween.TRANS_QUAD)
 	collapse.tween_callback(func(): fighter.art.play(&"knockout"))
@@ -2576,6 +2604,18 @@ func finish_match(authority_winner: int = -2) -> void:
 		f.art.modulate.a = 1.0
 		if f.health()<=0.0:
 			show_ko_pose(f,reduced_motion)
+		elif knockout and not reduced_motion and f.art.animation in [&"light_attack",&"heavy_attack"] and f.art.frame == 1:
+			# Combat is over. Let the actual last contact register before
+			# releasing to stance, even when that hit was the lethal frame.
+			var sprite: AnimatedSprite2D = f.art
+			sprite.pause()
+			var settle := sprite.create_tween()
+			settle.tween_interval(0.11)
+			settle.tween_callback(func(): sprite.set_frame_and_progress(2,0.0))
+			settle.tween_interval(0.10)
+			settle.tween_callback(func():
+				sprite.play(&"idle")
+				sprite.pause())
 		else:
 			f.art.play(&"idle")
 			f.art.pause()

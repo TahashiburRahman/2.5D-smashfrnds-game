@@ -56,13 +56,18 @@ func create_hud(stage_name: String) -> void:
 	for i in range(fighters.size()):
 		if not fighters[i] is Taal:
 			continue
-		var card := panel(hud,Rect2(22 if i==0 else 930,131,328,49),Color("182636"))
+		var rail := fighter_hud_cards[i]
+		var card := panel(hud,Rect2(rail.position.x,123,rail.size.x,42),Color("091322ed"))
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var note := text_at(card,"",Vector2(8,2),16)
-		var meter := make_health_bar(card,Rect2(8,29,312,12))
-		var band := 312.0*Taal.BEAT_WINDOW/Taal.BEAT_PERIOD
-		rule(card,Rect2(8,29,band,12),Color(1.0,0.76,0.21,0.62))
-		rule(card,Rect2(320-band,29,band,12),Color(1.0,0.76,0.21,0.62))
+		fighter_hud_cards.append(card)
+		var note := text_at(card,"",Vector2(10,0),16)
+		_rail_title(note,21,26)
+		note.add_theme_color_override("font_color",Color("ffdc96"))
+		var width := rail.size.x-20.0
+		var meter := make_health_bar(card,Rect2(10,27,width,10))
+		var band := width*Taal.BEAT_WINDOW/Taal.BEAT_PERIOD
+		rule(card,Rect2(10,27,band,10),Color(1.0,0.76,0.21,0.82))
+		rule(card,Rect2(10+width-band,27,band,10),Color(1.0,0.76,0.21,0.82))
 		taal_hud[i] = [note,meter]
 
 func _process(delta: float) -> void:

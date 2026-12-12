@@ -601,7 +601,7 @@ func _physics_process(delta: float) -> void:
 		status_label.text = status_text
 	art.flip_h = facing < 0
 	shield.visible = guard
-	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 else 1.0
+	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 and art.animation != &"hit" else 1.0
 	move_and_slide()
 	if rush_ready and dodge_left>0:
 		rush_contact.emit(self)
