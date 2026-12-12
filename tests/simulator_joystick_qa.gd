@@ -1,7 +1,7 @@
 extends Node
 ## Simulator-only QA autoload injected into an archived copy. No synthetic
 ## platform override: the app must create its own default mobile HUD and stick.
-const Pad = preload("res://scripts/mobile_controls.gd")
+# Obtain constants from the live HUD: autoloads parse before first SVG/font import.
 var checks := 0
 var failures := 0
 var receipt: String = ""
@@ -61,9 +61,9 @@ func run() -> void:
 	var pad = game.mobile_controls
 	record(pad.active and pad.joystick and pad.stick_id==-1,"fresh joystick active")
 	var xf: Transform2D = pad.get_global_transform_with_canvas()
-	var center: Vector2 = xf*pad.button_center(Pad.JOYSTICK)
-	var east: Vector2 = xf*(pad.button_center(Pad.JOYSTICK)+Vector2.RIGHT*pad.button_radius(Pad.JOYSTICK)*0.7)
-	var fire: Vector2 = xf*pad.button_center(Pad.BUTTONS[3])
+	var center: Vector2 = xf*pad.button_center(pad.JOYSTICK)
+	var east: Vector2 = xf*(pad.button_center(pad.JOYSTICK)+Vector2.RIGHT*pad.button_radius(pad.JOYSTICK)*0.7)
+	var fire: Vector2 = xf*pad.button_center(pad.BUTTONS[3])
 	record(game.mobile_safe_area(game.get_viewport().get_visible_rect().size).has_point(center),"joystick center inside safe area")
 	touch(0,center,true)
 	record(pad.stick_id==0 and not Input.is_action_pressed("p1_right"),"center contact in dead zone")
