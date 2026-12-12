@@ -10,13 +10,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 128,
-    "sha256": "97f4916fd1571bc5207458d57bc1dca4a85605e3dcb834137afdb768e1deab3a",
-    "source_sha256": "6390f80d29308994910f1296182154cadf93b72643ece140db6a6b61764ab397",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "9aaabfd28c0fe50731f671e66901b982abcbedf20d3e135b8d13db63a4dfd5e4",
+    "source_sha256": "ae5194ea198ad7f0d0394416ef064135d80ae7b4bf2c5b873bcb3aa67f37e23c",
     "source_size": [
-      1024,
-      1024
+      1263,
+      1246
     ]
   },
   "blaze": {
@@ -30,12 +29,13 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "4.1.0 development: 16 new generated poses from the project fighter portrait. Trimmed, registered and packed on a transparent 4\u00d74 grid in Godot.",
-    "sha256": "3d1034abf17500f13326fc254b3f40f1ba60a9adc146ae040fb22e41226ba863",
-    "source_sha256": "30e5e022118761daf9716d45d781231a1d262cccdc2069f0156d8c633c9c92ca",
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 172,
+    "sha256": "a178bac1a44bd7f282a7d6eb4b98b054fa75a910facf54afba8b2a2a9c7486f3",
+    "source_sha256": "62fcce5fd8bc7b4c711e59d77abee5b867c0940ab263d084d6785c0eb63817b7",
     "source_size": [
-      1254,
-      1254
+      1024,
+      1024
     ]
   },
   "dune": {
@@ -53,13 +53,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 1210,
-    "sha256": "1de06d3dbb115f91fe6ac9c98fe2dab91f2fa4b1d26e8277478b6b4a15269250",
-    "source_sha256": "c084951bae9ebe6957d6017374bce5e509b94953bef143b8694211fcd4b5bba6",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "e2b128696188400d467c6b3dcd7e4f5785ba209851868989209ac1625ae5fe2c",
+    "source_sha256": "b4fe6d6ec75a00e94b7ff5a9997158ce9282668dfb46131ad98c547c43c8f99d",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "frost": {
@@ -77,13 +76,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 861,
-    "sha256": "56bc7bf33c83d28d7fd67f798d246a2ec35f11ad2e05404a90cff7611159e0b1",
-    "source_sha256": "6e91d646882bdb2c5f0f91ae9b62258c66186775c8836050aa4f884bfab739a9",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "799cd1293039f179e08ec18d59a480af2bc6d771d6a624bfbee4d162a33c6e46",
+    "source_sha256": "5ea0e3521106a9b4be88f50b7441b34818e8f72f91e74f1db811496311810e55",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "meilin": {
@@ -100,12 +98,13 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "4.1.0 development: 16 new generated poses from the project fighter portrait. Trimmed, registered and packed on a transparent 4\u00d74 grid in Godot.",
-    "sha256": "bae4ddd58ec78df54f9382f79fa0ca442ceb9e8384e3ec90a882c85a98208d1f",
-    "source_sha256": "40f406474a259f381840fe0c9aebc0cb41d0928d226c3cd36fb9125e6dde8e6b",
+    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
+    "removed_isolated_alpha_pixels": 573,
+    "sha256": "7d314e1ca57e530513ce0ca14b0871498f0a3a606ab675902a2aca3376a5c888",
+    "source_sha256": "a452d029cd440ac1abbe3196be5e2b050b4ea2b985034e102e14ce1d6b5e87a9",
     "source_size": [
-      1254,
-      1254
+      1024,
+      1024
     ]
   },
   "nyx": {
@@ -121,13 +120,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 289,
-    "sha256": "edcf7a07eba7e7b11370f2b0fa81af019f66349ebba2161e7a484869d5de2588",
-    "source_sha256": "fe49897e81a6bca395fc7d33303da61c6954839b80f0cc487e4ccdc53af741df",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "dbd5d06403e600a74b876a49de9b501b505852cb3ce00e3f279f11522dc4032d",
+    "source_sha256": "111304b16a8183a005f02160770e577966e40c5b8a5581a10cc75b486e80226b",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "shade": {
@@ -141,13 +139,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Detached alpha fragments removed, one-pixel borders cleared; 6px upward ground alignment.",
-    "removed_isolated_alpha_pixels": 394,
-    "sha256": "09c8097000b5b1344d93239a8948af08e86cc8750f86a05bbd3177daf3b2cfdd",
-    "source_sha256": "bec0cc7cda27175353037b53abacafbf907f3dea980a24a2fcd826c4a3845b4c",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "fa520ee7c75c346e7c6b673ba418234202695fbc9b37417b2bb9eb5d2f3f8ccc",
+    "source_sha256": "8bad08aff9a47fcf66156dbc5e1f1de2029ccf8b08da480861ea715451268167",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "thorn": {
@@ -161,13 +158,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Detached alpha fragments removed, one-pixel borders cleared; 6px upward ground alignment.",
-    "removed_isolated_alpha_pixels": 744,
-    "sha256": "8871cb7af69d47f024ddf5bf61f7df7c730673daeba47b6af8fc20a1ea38d92d",
-    "source_sha256": "35b0c67ab8803c39312feb432c26be9e60a89a48ae462690eeb10a48fb6a39a9",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "6afcfbbd21cac5dd2e71e8c2e3796c9ed0a654e6f841c4ed62b8e2822787db68",
+    "source_sha256": "b919a4fdcc28ad09c70a9d23c5cc5a5d2e97333724ab5601c55450aa7b704728",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "titan": {
@@ -190,13 +186,12 @@
       256
     ],
     "display_cell_height": 150.0,
-    "processing": "Uniform 87.5% per-pose padding, foot baseline aligned; slightly reduced logical height to retain heavyweight proportions without oversized sprite.",
-    "removed_isolated_alpha_pixels": 1066,
-    "sha256": "6f0378eae0b8ad5084f48a56f0eab1ad3438be1fc26f9ece1a21f7c5ead7c1ae",
-    "source_sha256": "27b257c4bb0c969dbe7b08a42c41deeb9d0803bd604199df6bc995f4d228cf26",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "bc6734ba475b570d06b969e7e87f9c4f4d4a5235a68d49590e76636bbda7a431",
+    "source_sha256": "57def3dfa58a95b1bef59578733270703d6196398ae2d2f003a537c6d832f297",
     "source_size": [
-      1024,
-      1024
+      1247,
+      1261
     ]
   },
   "volt": {
@@ -213,13 +208,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Detached alpha fragments removed and one-pixel borders cleared. Existing source effects near cell edges may remain truncated.",
-    "removed_isolated_alpha_pixels": 536,
-    "sha256": "774f226ea7429a2bd15a4e88343fc219cf9ecb6b4cc43ee2752921c6b8ef71aa",
-    "source_sha256": "933027269962dcd3efcb2137837aa91a783a43db1234fa35b6a3ae1dd971de68",
+    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
+    "sha256": "5eaa0f0a171a00969bab4466f53ad1df25a7cd347b1884d14465d4c00754a4fa",
+    "source_sha256": "e84179d4960097774f245c5d638f7ccb0b3a3d3321213e41fab3af3e5085f3fb",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   }
 }
