@@ -206,9 +206,9 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "4.1.0 development: 16 original poses from a newly designed fighter. Packed from generated art on a transparent 4\u00d74 grid with a fixed foot anchor in Godot.",
-    "sha256": "5eaa0f0a171a00969bab4466f53ad1df25a7cd347b1884d14465d4c00754a4fa",
-    "source_sha256": "e84179d4960097774f245c5d638f7ccb0b3a3d3321213e41fab3af3e5085f3fb",
+    "processing": "4.1.0 development: 16 original upright capacitor Volt poses generated from the redesigned single-arm portrait, packed in Godot to the standard 4\u00d74 grid and fixed foot baseline.",
+    "sha256": "1de19cc2cd1ced2b721991b50a21b72ec291262b33e5df4db1e0ecec009f090a",
+    "source_sha256": "59edb9d01f4b2dd1606855e5ad08f76d88c145045e5c15f8d6cb7f22d87302b3",
     "source_size": [
       1254,
       1254

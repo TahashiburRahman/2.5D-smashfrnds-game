@@ -268,13 +268,14 @@ func _draw_finisher(center: Vector2, radius: float, alpha: float, overlap: float
 		draw_line(Vector2(-13,-34),Vector2(13,-8),letters,6,true)
 		draw_line(Vector2(13,-34),Vector2(-13,-8),letters,6,true)
 	else:
-		draw_arc(Vector2(0,-29),9,PI,TAU,16,letters,4,true)
-		draw_rect(Rect2(-13,-29,26,17),letters)
+		draw_arc(Vector2(0,-38),6,PI,TAU,16,letters,3,true)
+		draw_rect(Rect2(-8,-38,16,10),letters)
+		draw_string(font,Vector2(-49,-5),"FINISH",HORIZONTAL_ALIGNMENT_CENTER,98,21,letters)
 		draw_rect(Rect2(-32,31,64,5),trim)
 		draw_rect(Rect2(-32,31,64.0*finisher_charge/60.0,5),hot)
 	var caption := "FINISH" if ready else ("USED" if finisher_spent else "%d / 60" % finisher_charge)
 	var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x
-	var base := Vector2(-width*0.5,27 if ready else 19)
+	var base := Vector2(-width*0.5,27 if ready else 22)
 	if not ready or overlap>=0.4:
 		draw_string_outline(font,base,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,25,4,ink)
 	draw_string(font,base,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,25,letters)

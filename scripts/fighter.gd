@@ -147,7 +147,13 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	var marker := fighter_marker
 	marker.text = "CPU" if cpu else "P%d" % player
 	marker.position = Vector2(-30,-128*Geometry.FIGHTER_SCALE)
-	marker.size = Vector2(60,24)
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = Color("071220e8")
+	backing.set_corner_radius_all(5)
+	marker.add_theme_stylebox_override("normal",backing)
+	marker.add_theme_font_size_override("font_size",21)
+	marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	marker.size = Vector2(60,30)
 	marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	marker.add_theme_color_override("font_color",Color("82dfff") if player == 1 else Color("ffab84"))
 	marker.add_theme_color_override("font_outline_color",Color("101624"))
@@ -155,9 +161,12 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	add_child(marker)
 	status_label = Label.new()
 	status_label.position = Vector2(-100,-151*Geometry.FIGHTER_SCALE)
-	status_label.size = Vector2(200,20)
+	status_label.add_theme_stylebox_override("normal",backing)
+	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_label.size = Vector2(174,29)
+	status_label.hide()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.add_theme_font_size_override("font_size",12)
+	status_label.add_theme_font_size_override("font_size",19)
 	status_label.add_theme_color_override("font_color",Color("fff5b8"))
 	status_label.add_theme_color_override("font_outline_color",Color("101624"))
 	status_label.add_theme_constant_override("outline_size",5)

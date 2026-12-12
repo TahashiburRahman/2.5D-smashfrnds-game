@@ -472,7 +472,7 @@ func show_menu_touch_settings() -> void:
 	overlay = screen()
 	var p := panel(overlay,Rect2(337,125,606,470),Color("0c1722"))
 	text_at(p,"TOUCH CONTROLS",Vector2(34,27),33)
-	muted_at(p,"Set your defaults or tune every button.",Vector2(36,77),20)
+	muted_at(p,"FINISH unlocks after taking 60 damage from hits.",Vector2(36,77),20)
 	mobile_size_button = button_at(p,"",Rect2(34,120,538,52),change_mobile_setting.bind("size"))
 	mobile_opacity_button = button_at(p,"",Rect2(34,180,538,52),change_mobile_setting.bind("opacity"))
 	mobile_hand_button = button_at(p,"",Rect2(34,240,538,52),change_mobile_setting.bind("hand"))
@@ -792,17 +792,24 @@ func show_match_setup() -> void:
 		setup_decor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var card := panel(menu,Rect2(84,74,1112,572),Color(0.041,0.056,0.077,0.94))
+	# Phone UI already lives in a fitted 1280x720 safe-area layer.
+	if uses_touch_ui():
+		card.pivot_offset = card.size*0.5
+		card.scale = Vector2.ONE*1.125
 	var trim := rule(card,Rect2(1,1,1110,3),Color("a1754f"))
 	rule(card,Rect2(36,36,5,39),Color("b68956"))
-	var audio := button_at(card,"AUDIO",Rect2(590,26,146,64),open_audio_settings.bind(menu))
+	var audio := button_at(card,"AUDIO",Rect2(520,26,152,78),open_audio_settings.bind(menu))
 	audio.name = &"SetupAudioSettings"
 	audio.tooltip_text = "Audio settings"
 	Marquee.glyph(audio,Marquee.GEAR)
 	if uses_touch_ui():
-		var setup_controls := button_at(card,"CONTROLS",Rect2(762,26,152,64),show_menu_touch_settings)
+		var setup_controls := button_at(card,"CONTROLS",Rect2(688,26,222,78),show_menu_touch_settings)
 		setup_controls.name = &"MenuTouchSettings"
+		setup_controls.add_theme_font_size_override("font_size",22)
+		setup_controls.add_theme_color_override("font_color",Ringside.AQUA)
+		audio.add_theme_font_size_override("font_size",22)
 	if runtime_platform() != "iOS":
-		var setup_exit := button_at(card,"Exit",Rect2(938,26,138,64),func(): get_tree().quit())
+		var setup_exit := button_at(card,"Exit",Rect2(926,26,150,78),func(): get_tree().quit())
 		setup_exit.name = &"ExitApp"
 		setup_exit.tooltip_text = "Close SmashFrnds"
 		Marquee.glyph(setup_exit,Marquee.CLOSE)
@@ -814,7 +821,7 @@ func show_match_setup() -> void:
 	title.add_theme_color_override("font_color",Color("f4daab"))
 	muted_at(card,"01  /  MODE & ARENA",Vector2(56,86),19)
 	rule(card,Rect2(36,126,1040,1),Color("4b605f"))
-	var preview_plate := panel(card,Rect2(490,139,598,408),Color("182831"))
+	var preview_plate := panel(card,Rect2(490,139,598,424),Color("182831"))
 	var swipe := ArenaSwipe.new()
 	swipe.name = &"SetupArenaSwipe"
 	swipe.position = Vector2(1,1)
@@ -826,12 +833,12 @@ func show_match_setup() -> void:
 	var thumb := texture_at(swipe,Rect2(Vector2.ZERO,swipe.size))
 	thumb.name = &"SetupArenaPreview"
 	var horizon := rule(preview_plate,Rect2(1,336,596,2),Color("a1754f"))
-	var selected_stage := text_at(preview_plate,"",Vector2(78,340),33)
+	var selected_stage := text_at(preview_plate,"",Vector2(109,342),33)
 	Marquee.title(selected_stage,33)
 	selected_stage.add_theme_color_override("font_color",Color("f5ddb6"))
-	var counter := muted_at(preview_plate,"",Vector2(80,381),16)
+	var counter := muted_at(preview_plate,"",Vector2(111,382),21)
 	counter.name = &"SetupArenaCounter"
-	var hint := muted_at(preview_plate,"SWIPE OR TAP" if uses_touch_ui() else "DRAG OR USE ARROWS",Vector2(319,378),17)
+	var hint := muted_at(preview_plate,"SWIPE OR TAP" if uses_touch_ui() else "DRAG OR TAP",Vector2(287,382),20)
 	hint.size.x = 198
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.add_theme_color_override("font_color",Color("d2dde2"))
@@ -865,7 +872,7 @@ func show_match_setup() -> void:
 	mode_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(mode_holder)
 	for index in range(modes.size()):
-		var choose := button_at(mode_holder,modes[index],Rect2(0,66*index,432,58),func():
+		var choose := button_at(mode_holder,modes[index],Rect2(0,92*index,432,80) if uses_touch_ui() else Rect2(0,66*index,432,58),func():
 			if setup_mode.selected != index:
 				battle_audio.play_ui(&"focus")
 			setup_mode.select(index)
@@ -873,7 +880,7 @@ func show_match_setup() -> void:
 		choose.name = StringName("SetupModeChoice%d" % index)
 		choose.toggle_mode = true
 		choose.button_group = mode_group
-		choose.add_theme_font_size_override("font_size",22)
+		choose.add_theme_font_size_override("font_size",26 if uses_touch_ui() else 22)
 		choose.add_theme_stylebox_override("pressed",mode_selected)
 		choose.add_theme_stylebox_override("hover_pressed",mode_selected)
 		mode_choices.append(choose)
@@ -915,18 +922,23 @@ func show_match_setup() -> void:
 		setup_map.select(index)
 		setup_map.item_selected.emit(index)
 	swipe.swiped.connect(advance)
-	var previous := button_at(preview_plate,"",Rect2(5,341,60,62),advance.bind(-1))
+	var previous := button_at(preview_plate,"",Rect2(5,342,91,76),advance.bind(-1))
 	previous.name = &"SetupPreviousArena"
 	previous.tooltip_text = "Previous arena"
 	Marquee.glyph(previous,Marquee.BACK,true)
-	var next := button_at(preview_plate,"",Rect2(532,341,60,62),advance.bind(1))
+	var next := button_at(preview_plate,"",Rect2(502,342,91,76),advance.bind(1))
 	next.name = &"SetupNextArena"
 	next.tooltip_text = "Next arena"
 	Marquee.glyph(next,Marquee.NEXT,true)
+	for arrow in [previous,next]:
+		arrow.add_theme_constant_override("icon_max_width",42)
+		arrow.add_theme_stylebox_override("normal",ui_style(Color("123740"),Ringside.AQUA))
 	preview.call(setup_map.selected)
 
-	muted_at(card,"NEXT  /  CHOOSE YOUR FIGHTERS",Vector2(38,403),18)
-	var ready := button_at(card,"READY  ›",Rect2(36,458,432,76),func():
+	if uses_touch_ui():
+		muted_at(card,"Tap CONTROLS to move or resize buttons.",Vector2(37,369),19)
+	muted_at(card,"NEXT  /  CHOOSE YOUR FIGHTERS",Vector2(38,412),21)
+	var ready := button_at(card,"READY  ›",Rect2(36,454,432,98),func():
 		battle_audio.play_ui(&"confirm")
 		guided_wi_fi = wifi_index >= 0 and setup_mode.selected == wifi_index
 		selection[0] = 0 if guided_wi_fi else setup_mode.selected
@@ -1122,6 +1134,8 @@ func show_menu() -> void:
 	details.hide()
 	var settings_toggle := button_at(setup,"+  Match options",Rect2(18,259,252,44),func(): details.visible = not details.visible)
 	settings_toggle.name = &"MatchOptionsToggle"
+	settings_toggle.add_theme_color_override("font_color",Ringside.AQUA)
+	settings_toggle.add_theme_font_size_override("font_size",22)
 	details.visibility_changed.connect(func():
 		settings_toggle.text = "−  Match options" if details.visible else "+  Match options")
 	pick1.item_selected.connect(refresh_previews)
@@ -1136,8 +1150,6 @@ func show_menu() -> void:
 		start_selected())
 	fight.name = &"FightAction"
 	Marquee.action(fight,35 if compact_roster else 31)
-	if guided_wi_fi:
-		style_button(fight,true)
 	_add_shared_roster(shell,fight,update_story,compact_roster)
 	if lan and not guided_setup:
 		lan.add_menu_button(shell)
@@ -1283,6 +1295,9 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 	next.tooltip_text = "Next fighter"
 	Marquee.glyph(previous,Marquee.BACK,true)
 	Marquee.glyph(next,Marquee.NEXT,true)
+	for arrow in [previous,next]:
+		arrow.add_theme_constant_override("icon_max_width",42)
+		arrow.add_theme_stylebox_override("normal",ui_style(Color("123740"),Ringside.AQUA))
 	for arrow in [previous,next]:
 		arrow.add_theme_font_size_override("font_size",38)
 		arrow.focus_neighbor_top = arrow.get_path_to(tabs[0])
@@ -2015,7 +2030,11 @@ func impact(point: Vector2, heavy: bool,tint: Color = Color.WHITE,blocked: bool 
 
 func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
 	var popup := make_label("-%d HP" % roundi(amount),26 if heavy else 19)
-	popup.position = point-Vector2(25,0)
+	# Float damage beside the impact, leaving the strike and tags visible.
+	var side := 46.0 if point.x<640.0 else -140.0
+	popup.position = Vector2(point.x+side,maxf(160.0,point.y-24.0))
+	popup.add_theme_color_override("font_outline_color",Color("081325"))
+	popup.add_theme_constant_override("outline_size",5)
 	popup.z_index = 21
 	popup.add_theme_color_override("font_color",Color("ffcf6b") if heavy else Color("f4f7fc"))
 	stage_root.add_child(popup)
@@ -2132,8 +2151,18 @@ func avoid_fighter_tag_overlap() -> void:
 		var status: Label = fighter.status_label
 		if not is_instance_valid(marker) or not is_instance_valid(status):
 			continue
-		marker.position = Vector2(-30,-128*Geometry.FIGHTER_SCALE)
-		status.position = Vector2(-100,-151*Geometry.FIGHTER_SCALE)
+		status.visible = not status.text.is_empty()
+		marker.position = Vector2(-marker.size.x*0.5,-135*Geometry.FIGHTER_SCALE)
+		status.position = Vector2(-status.size.x*0.5,marker.position.y-status.size.y-3)
+		# Ledges are drawn in the same world space as the fighter. Clear their trim.
+		if status.visible:
+			for j in range(1,projectile_platforms.size()):
+				var line: Vector3 = projectile_platforms[j]
+				var y := line.z-float(fighter.position.y)
+				if fighter.position.x+status.position.x>line.y or fighter.position.x-status.position.x<line.x:
+					continue
+				if status.position.y<y+18.0 and status.position.y+status.size.y>y-6.0:
+					status.position.y = y-status.size.y-6.0
 		var marker_bounds := marker.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,marker.size)
 		var status_bounds := status.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,status.size)
 		var pack: Rect2 = marker_bounds if status.text.is_empty() else marker_bounds.merge(status_bounds)
@@ -2158,6 +2187,7 @@ func update_finisher_labels() -> void:
 	for i in range(2):
 		var label := finisher_labels[i]
 		var fighter = fighters[i]
+		label.visible = fighter.health() > 0.0
 		var value: int = fighter.finisher_state()
 		if label.get_meta(&"meter",-1) == value:
 			continue
@@ -2329,6 +2359,8 @@ func finish_match(authority_winner: int = -2) -> void:
 		return
 	ended = true
 	running = false
+	for meter in finisher_labels:
+		meter.hide()
 	if is_instance_valid(fighter_dialogue):
 		fighter_dialogue.clear_caption()
 	if is_instance_valid(mobile_controls):
@@ -2410,11 +2442,14 @@ func finish_match(authority_winner: int = -2) -> void:
 	var title := text_at(p,"%s  /  %s" % [result,cause],Vector2(43,19),28)
 	title.add_theme_color_override("font_color",ACCENT)
 	text_at(p,"%s  %d HP     •     %s  %d HP" % [a.fighter_name,ceili(a.health()),b.fighter_name,ceili(b.health())],Vector2(43,76),22)
+	var rematch: Button
 	if lan and lan.is_lan_match():
-		var rematch := button_at(p,"REMATCH",Rect2(532,54,302,67),func(): pass)
+		rematch = button_at(p,"REMATCH",Rect2(532,31,302,84),func(): pass)
 		rematch.pressed.connect(lan.request_rematch.bind(rematch))
 	else:
-		button_at(p,"REMATCH",Rect2(532,54,302,67),request_match)
-	button_at(p,"MAIN MENU",Rect2(850,54,210,67),show_menu)
+		rematch = button_at(p,"REMATCH",Rect2(532,31,302,84),request_match)
+	Marquee.action(rematch,34)
+	var home := button_at(p,"MAIN MENU",Rect2(850,31,210,84),show_menu)
+	home.add_theme_font_size_override("font_size",22)
 	Ringside.mount(p,Ringside.Cut.RESULT)
 	Marquee.title(title,35)

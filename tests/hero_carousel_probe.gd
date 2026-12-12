@@ -143,7 +143,7 @@ func run() -> void:
 			break
 		await process_frame
 	check(game.running and game.fighters[0].fighter_id=="taal" and game.fighters[1].fighter_id=="aegis" and game.recovery_active,"Start Match opens the chosen fighters and heal rule")
-	check(game.arena_pool[game.selection[3]]["id"]=="storm_observatory" and game.stage_root.get_child(0).texture.resource_path==game.STORM_RAIL_BACKGROUND and is_instance_valid(game.storm_rail),"Start Match opens the selected Storm arena with packaged moving artwork")
+	check(game.arena_pool[game.selection[3]]["id"]=="storm_observatory" and game.stage_root.get_child(0).texture.resource_path=="res://assets/maps/v410/storm_observatory.webp" and is_instance_valid(game.storm_rail),"Start Match opens the selected Storm arena with packaged moving artwork")
 	game.queue_free()
 	await process_frame
 	print("HERO_CAROUSEL_RESULT phone=%s checks=%d failures=%d" % [phone,checks,failed])
