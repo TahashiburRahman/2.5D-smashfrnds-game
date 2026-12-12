@@ -4,7 +4,7 @@ Start with the [README](README.md), [changelog](CHANGELOG.md), and [skill index]
 
 ## Project status
 
-Active development has ended. **[4.1.0 · Ringside](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.1.0)** is the final official release. The source and downloads remain public. Community development can continue in forks; no further official releases or maintainer support are planned. For new implementation work, use a community fork. Preserve the upstream 4.1.0 tag and release artifacts.
+Active development is paused. **[4.1.0 · Ringside](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.1.0)** is the final official release. The source and downloads remain public. Issues and pull requests are welcome; there is no schedule for maintainer support or future releases. For community changes, work in a fork and submit a pull request for review. Preserve the upstream 4.1.0 tag and release artifacts.
 
 ## Portfolio and directory references
 

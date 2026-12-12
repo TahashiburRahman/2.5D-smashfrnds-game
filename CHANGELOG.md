@@ -2,7 +2,7 @@
 
 ## 4.1.0: Ringside
 
-**Final official release.** The original project is no longer actively maintained. Development can continue in community forks under the existing [licensing terms](LICENSING.md).
+**Final official release.** Active maintenance is paused. Issues, pull requests, and community forks are welcome under the existing [licensing terms](LICENSING.md).
 
 ### Added
 

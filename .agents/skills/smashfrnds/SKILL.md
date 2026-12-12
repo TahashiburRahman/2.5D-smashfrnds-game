@@ -9,7 +9,7 @@ Read the [4.1 development review](../../../docs/V4_1_DEV_REVIEW.md) first. The [
 
 ## Project status
 
-4.1.0 is the final official release. Use a community fork for new work and consult the [licensing scope](../../../LICENSING.md) before reusing assets or distributing builds. Do not treat the workflow below as authorization to publish changes upstream.
+4.1.0 is the final official release. Develop changes in a fork and submit pull requests for review. Consult the [licensing scope](../../../LICENSING.md) before reusing assets or distributing builds. Do not treat the workflow below as authorization to publish changes upstream.
 
 ## Portfolio discovery
 

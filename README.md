@@ -1,6 +1,6 @@
 # SmashFrnds
 
-> Active development has ended. **[4.1.0 · Ringside](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.1.0)** is the final official release. The source and downloads remain public. Community development can continue in forks; no further official releases or maintainer support are planned.
+> Active development is paused. **[4.1.0 · Ringside](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.1.0)** is the final official release. The source and downloads remain public. Issues and pull requests are welcome; there is no schedule for maintainer support or future releases.
 
 **An original 2.5D platform fighter with 20 fighters and five arenas.** Win by knocking your rival down to zero HP. Play against the CPU, a local opponent, or a friend on the same Wi-Fi.
 
