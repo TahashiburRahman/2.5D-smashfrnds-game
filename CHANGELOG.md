@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.1.0: Ringside
+
+### Added
+
+- Expanded to 20 playable fighters and five arenas. Rivet, Kheya, Pivvi, Jori, Kiln, Nuri, Orrik, Benu and Ghum join the original roster. Each has their own moves, story and voiced lines.
+- Added a customizable mobile joystick with separate Jump; the directional-button layout remains available. Desktop uses the keyboard and in-game key guide.
+- Changed the command special to tap and release **Block → Dodge → Light**. A clean hit deals 40 HP. Added a separate 60 HP Finisher that unlocks after taking 60 HP from the opponent, and a separate Regen action that restores up to 15 HP on a 30-second cooldown.
+
+### Changed and fixed
+
+- Rebuilt the launch art, tightened Hero Select, and improved roster labels on phones. Mobile launcher art uses separate adaptive layers on Android.
+- Fighters now land after an airborne K.O. or timeout; blocked hits keep a braced pose rather than a clean-hit flinch.
+- Fixed invisible fighters on the Android Compatibility renderer by drawing the authored animations without the optional pose shader.
+- Interrupted swipes no longer switch or lock the arena picker. Desktop keyboard focus goes to Match Options and the round results instead of getting lost.
+- Same-Wi-Fi play requires matching builds. It is local network play, not internet matchmaking.
+- Kept obsolete source art out of the current exports and refreshed the README with real game captures.
+
 ## V4.0.9: command specials
 
 - Added one original command special for all 11 fighters. Tap Down twice, then Light. A clean hit removes up to 40 HP.

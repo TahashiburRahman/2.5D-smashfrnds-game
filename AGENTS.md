@@ -1,6 +1,6 @@
 # SmashFrnds — developer and AI handoff
 
-Start with the [4.1 development review](docs/V4_1_DEV_REVIEW.md) and [skill index](SKILLS.md); open only the skill and source relevant to the task. Git commits, test receipts, and artifact contents supersede prior chat summaries. V2 and v1.5.0 evidence is historical, not coverage for V4.
+Start with the [README](README.md), [changelog](CHANGELOG.md), and [skill index](SKILLS.md); open only the skill and source relevant to the task. Git commits, test receipts, and artifact contents supersede prior chat summaries. V2 and v1.5.0 evidence is historical, not coverage for V4.
 
 ## Contract
 - Godot 4, GDScript, 1280×720 logical coordinates, Compatibility rendering. The 4.1 source has 20 playable fighters, including Taal, and five arenas. A separate Taal Lab is a manual development fixture. Preserve the accepted 1.25× scale, foot anchors, 100 HP, zero-HP KO, 25 HP arena-fall penalty with opposite-side nonlethal respawn, and health-based timeout, player controls and distinct signature abilities.
@@ -28,3 +28,5 @@ Start with the [4.1 development review](docs/V4_1_DEV_REVIEW.md) and [skill inde
 - Freeze and record the candidate SHA before exporting. Keep README, changelog and checkpoint claims tied to the exact artifact tested; a docs-only commit does not create a new runtime.
 - Keep development candidates out of GitHub Releases until the owner authorizes promotion and the applicable validation gates pass. Do not alter main, overwrite a published binary, or substitute an iOS project/archive from another version.
 - Use the [4.1 development review](docs/V4_1_DEV_REVIEW.md) for current source, [historical release gates](docs/FINAL_RELEASE.md) for v1.5.0, and [LAN preview](docs/V2_LAN_PREVIEW.md) for shared networking behavior. No public matchmaking or infrastructure is required for LAN.
+- Verify exact APK bytes after emulator install and capture; require the Windows and macOS exported smoke gates and the separate iPhone simulator/device lanes. Record mixed-runtime LAN and physical-device results separately. Never present an unsigned IPA as installable.
+- Keep one current download version in README; retain old releases in GitHub’s release history. Update the changelog and real captures together with the public download links.

@@ -1,164 +1,75 @@
 # SmashFrnds
 
-**An original 2.5D platform fighter built in Godot.** Pick a fighter, knock your rival off the arena, and win by taking their HP to zero.
+**An original 2.5D platform fighter with 20 fighters and five arenas.** Win by knocking your rival down to zero HP. Play against the CPU, a local opponent, or a friend on the same Wi-Fi.
 
-![Blaze lands Cinder Brake for 40 HP, Titan blocks a follow-up, then falls and respawns on Storm Observatory](docs/screenshots/v409-gameplay.webp)
+![Jori's ribbon hits Rivet, who closes the gap and counters with Overhaul](docs/screenshots/v410-gameplay.webp)
 
-*Nine seconds of 4.0.9 gameplay on Storm Observatory: Blaze’s command special, a guarded follow-up, and Titan’s 25 HP fall and respawn.*
-
-[Download SmashFrnds 4.0.9](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [What’s tested](#v4-platform-status)
-
-<p align="center">
-  <img src="icon.png" alt="SmashFrnds logo featuring Blaze and Meilin" width="160">
-</p>
+[Download 4.1.0](#download-v4-for-all-platforms) · [Play from source](#play-v4-from-source) · [Controls](#controls) · [Verification](#v4-platform-status) · [Changelog](CHANGELOG.md)
 
 <a id="download-for-android"></a>
 
 ## Download V4 for all platforms
 
-**Current release: 4.0.9 · Command Specials.** Choose your device below.
+**Current release: 4.1.0 · Ringside.**
 
 | Platform | Download | Install notes |
 | --- | --- | --- |
-| Android | [Download APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.9/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64; debug-signed. Uninstalling an older APK to resolve a signing conflict can clear local settings. |
-| Windows | [Download EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.9/SmashFrnds-V4.exe) | Standalone x64; unsigned. |
-| macOS | [Download app ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.9/SmashFrnds-V4-macOS.zip) | Intel and Apple Silicon; ad-hoc signed, not notarized. |
-| iPhone | **No installable download** | [Unsigned developer IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.0.9/SmashFrnds-V4-iPhone-UNSIGNED.ipa) requires signing and provisioning. |
+| Android | [APK](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.1.0/SmashFrnds-V4-Android-Touch.apk) | ARM64 and x86-64; debug-signed. If an older build used a different signing key, a clean install may be needed. Uninstalling clears local settings. |
+| Windows | [EXE](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.1.0/SmashFrnds-V4.exe) | Windows x64; unsigned. |
+| macOS | [App ZIP](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.1.0/SmashFrnds-V4-macOS.zip) | Universal app; ad-hoc signed, not notarized. |
+| iPhone | [Unsigned developer IPA](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.1.0/SmashFrnds-V4-iPhone-UNSIGNED.ipa) | **Not installable as-is.** Requires signing and provisioning. Not a TestFlight or App Store download. |
 
-[Release notes, checksums, and optional bundle](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.0.9)
+[Release notes and SHA-256 checksums](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.1.0)
 
 ## Screenshots
 
-Captured in Godot from the 4.0.9 release source. The mobile image shows the touch layout at phone dimensions, not a physical-device capture.
-
-| | | |
-| --- | --- | --- |
-| ![Hero Select shows Blaze and Meilin with separate P1 and P2 selection cards and a fighter carousel](docs/screenshots/v409-02-hero-select.webp)<br>**Hero Select** | ![Blaze and Meilin face off on a wide rooftop between water towers at dusk](docs/screenshots/v409-03-neon-rooftop.webp)<br>**Neon Rooftop** | ![Two fighters ride chained platforms above the forest sluice, with the loose chain between them](docs/screenshots/v409-04-forest-ruins.webp)<br>**Forest Ruins** |
-| ![Two fighters face off above a canal market with sandstone ledges and merchant stalls](docs/screenshots/v409-05-golden-bazaar.webp)<br>**Golden Bazaar** | ![Taal fights on the wide waterside pier beneath two raised platforms at dusk](docs/screenshots/v409-06-ferry-ghat-at-dusk.webp)<br>**Ferry Ghat at Dusk** | ![Titan stands on the sliding west platform while Shade waits on the fixed east ledge](docs/screenshots/v409-07-storm-observatory.webp)<br>**Storm Observatory** |
-
-| Mode & Arena | Match finish |
+| Start | Hero Select |
 | --- | --- |
-| ![Match Setup shows mode choices and the arena carousel with its Ready button](docs/screenshots/v409-01-mode-and-arena.webp)<br>**Match Setup** | ![Blaze wins as Titan drops to zero health and the K.O. banner appears above Storm Observatory](docs/screenshots/v409-08-knockout.webp)<br>**K.O.** · [Results screen](docs/screenshots/v409-09-results.webp) |
+| ![SmashFrnds start screen and the redesigned roster artwork](docs/screenshots/v410-start.webp) | ![Hero Select cycles through matchups covering all 20 fighters](docs/screenshots/v410-hero-select.webp) |
 
-![Blaze and Meilin fight on the rebuilt Neon Rooftop with all eight customizable Android touch controls visible](docs/screenshots/v409-12-mobile-neon-rooftop.webp)
+![Touch-layout Hero Select with the fighter carousel and larger name labels](docs/screenshots/v410-touch-selection.webp)
 
-*Mobile layout: eight customizable touch controls and the live match HUD.*
+![Ghum faces Meilin on Neon Rooftop in the Android emulator, with touch joystick and action buttons visible](docs/screenshots/v410-android-match.webp)
 
-[Live desktop match](docs/screenshots/v409-11-live-fight.webp) · [Blaze’s command special](docs/screenshots/v409-10-command-special.webp)
-
-## Command specials
-
-**4.1.0 development:** tap and release **Block → Dodge → Light** in quick succession while grounded. The downloadable 4.0.9 build still uses **Down → Down → Light**. Each of the 11 fighters has a different animated special. A clean hit removes up to **40 HP**; a front guard or a well-timed dodge can stop it. An attempt starts an eight-second cooldown. **Down + Jump** still drops through one-way platforms.
-
-[All eleven moves and keyboard/touch inputs](docs/V4_COMMAND_SPECIALS.md). Use matching builds for Same Wi-Fi 1v1.
-
-## Playtest fixes
-
-- Corrected Blaze’s opening line and voice recording.
-- Improved CPU approach, defensive decisions, and Taal’s Downbeat timing without changing player damage.
-- Made fighter tags, touch arrows, and the desktop results screen easier to read.
-
-## Hero Select and Taal dialogue
-
-- In Hero Select, one fighter advances as the other retreats. They swap every half second until you confirm the matchup.
-- Taal has voice lines for selection, match intro, Downbeat, and victory.
-
-## Responsive Arenas (4.0.6)
-
-- Five rebuilt arenas stay centered across screen sizes without stretching the stage.
-- Forest Ruins has two swinging upper ledges and a decorative chain between them. Storm Observatory has a sliding upper ledge. In same-Wi-Fi play both players need the same build.
-
-## Presentation redesign (4.0.5)
-
-This UI redesign shipped in 4.0.5 and carries forward in 4.0.6.
-
-- **Loading and widescreen:** Illustrated launch art, a Titan strip that disappears before Start, and stage-specific side art that leaves the original arena and platform collisions untouched.
-- **Mode & Arena:** Visible mode buttons and an arena preview you can swipe, drag or browse with arrows. **Ready** opens Hero Select.
-- **Hero Select:** One wrapping carousel instead of pages. Swipe, drag, tap cards or use arrows to browse all 11 fighters. P1 and P2 keep separate picks.
-- **Round finish:** K.O., Double K.O. or Time Up appears in the arena before the winner or Draw. A lower results bar then offers Rematch and Main Menu.
-
-## What’s in the published V4 build
-
-- **Guided launch:** An 11-fighter loading banner and Titan dash lead to Start, Mode & Arena, and then Hero Select.
-- **Widescreen and touch:** The arena stays proportional without a duplicate edge image; the picker opens Controls without requiring a fight.
-- **Optional heal:** Turn it on in Match Options. A clean heavy hit restores up to 8 HP, with an 18-second cooldown per fighter. Off by default. In Wi-Fi, the host chooses and both players use the same rule.
-- **Fighter select:** Animated face-offs, character stories and separate P1/P2 choices.
-- **Match setup:** Local versus and Easy, Normal, or Hard CPU. Choose Performance, Balanced, or High graphics to suit your device.
-- **Made for two thumbs:** Original touch-button sprites, with two aligned four-button clusters. Jump sits over the arrows, and Light stays at the outer edge of the attack cluster. Move, resize, and change opacity for each button, or mirror the layout.
-- **11 fighters and 5 offline arenas:** Play Taal and pick Ferry Ghat at Dusk or Storm Observatory without opening a separate lab.
+*Real Godot 4.3 captures. Hero Select uses a phone-sized viewport; the match is from an Android 14 emulator, not a physical phone.*
 
 ## Play V4 from source
 
-1. Clone or download this repository.
-2. Open `project.godot` in **Godot 4.3** and press **F5**.
-3. Press **Start**, choose a mode and arena, and press **Ready**. Pick a fighter for each slot, then press **Start Match**.
+Open `project.godot` in Godot 4.3 and press **F5**. Choose **Start → Mode & Arena → Ready → Hero Select → Start Match**. The arenas are Neon Rooftop, Forest Ruins, Golden Bazaar, Ferry Ghat at Dusk, and Storm Observatory.
 
-Reach **0 HP** and you’re knocked out. Falling out of the arena costs **25 HP** and respawns you on the opposite side if you survive. Dropping through an upper platform to the floor is safe. If time runs out, higher HP wins; a tie is a draw.
-
-## Play Taal and the new arenas
-
-Choose **Taal** in Hero Select. In the source redesign, move to the previous card from Blaze to wrap to Taal. He can be either player in a local match or the CPU opponent. His **Downbeat** heavy rewards timing on the rhythm. Taal is still a balance preview.
-
-Choose **Ferry Ghat at Dusk** or **Storm Observatory** in the normal **Arena** selector. All five arenas and all eleven fighters are available offline and in **Wi-Fi 1v1 Preview**. Both players need the same release.
+Each fighter starts with 100 HP. A fall costs 25 HP and respawns a surviving fighter on the opposite side. When time expires, the higher HP wins; equal HP is a draw. Same-Wi-Fi 1v1 needs matching builds on the same local network. There is no internet matchmaking.
 
 ## Controls
 
-**Audio:** Open **Audio** from Mode & Arena, Hero Select, or the offline Pause menu. Master, Music, and SFX (including fighter voices) can be changed independently. The original Round Current track plays during matches; the optional Coinlight menu loop starts off. Audio preferences apply immediately and are saved on this device.
-
-
 | Action | Player 1 | Player 2 |
 | --- | --- | --- |
-| Move | A / D | Left / Right |
-| Jump | W | Up |
+| Move / jump | A, D / W | Left, Right / Up |
 | Drop through platform | S + W | Down + Up |
-| Command special (4.1.0 development) | H → R → F | L → U → J |
-| Command special (4.0.9 download) | S → S → F | Down → Down → J |
-| Light attack | F | J |
-| Heavy attack | G | K |
-| Block | H | L |
-| Dodge / signature movement | R | U |
+| Light / heavy | F / G | J / K |
+| Block / dodge | H / R | L / U |
+| Command special | H → R → F | L → U → J |
+| Finisher | T | O |
+| Regen | Y | I |
 
-Press **Esc** to pause, **P** to toggle the controls guide, **F3** to show collision geometry, and **F4** to show FPS. On Android and iPhone, open **Pause → Edit Touch Layout** to move individual controls. Tap a control in the editor to set its size and opacity. Default size, default opacity, and handedness are in the pause menu.
+Tap and release **Block → Dodge → Light** for the 40 HP command special. The separate **Finisher** unlocks after taking 60 HP of damage from your opponent and deals 60 HP on a clean hit. **Regen** restores up to 15 HP with a 30-second cooldown.
 
-## Project structure
-
-- [Match and interface](scripts/main.gd): stage setup, combat resolution, match flow, and HUD.
-- [Fighter state](scripts/fighter.gd) and [catalog](scripts/catalog.gd): fighter movement and animation; asset and arena definitions.
-- [Shared touch controls](scripts/mobile_controls.gd) and [mobile viewport handling](scripts/mobile_platform.gd): one Android/iPhone input map, with separate safe-area handling.
+On phones, use the joystick and separate action buttons. Use **Pause → Edit Touch Layout** to resize or move controls, or switch to directional buttons. On desktop, **P** toggles the control guide and **Esc** pauses an offline match. Music, SFX and master volume are available under **Audio**.
 
 ## V4 platform status
 
-Verification for the current **v4.0.9** release:
-
-| Platform | Verification |
+| Platform | What passed |
 | --- | --- |
-| Android | Published APK installed on an Android 14 emulator and reached live matches in Neon Rooftop, Forest Ruins, and Storm Observatory. |
-| Windows | Exported EXE passed 643 smoke checks. |
-| macOS | Universal app passed exported smoke tests on Intel and Apple Silicon. |
-| iPhone | Xcode device build compiled; the published archive is unsigned. No physical-device launch verified. |
+| Android | Exact APK installed and reached a live match on Android 14 emulator. Both fighter bodies rendered after the Android sprite fix. The Linux host confirmed joystick movement and return to neutral across a mixed-runtime match. |
+| Windows | Exported EXE passed 1,144 smoke checks. A separate graphical launch captured the real title screen from the same game source. |
+| macOS | Universal artifact checked for Intel and Apple Silicon, and its exported smoke run passed 1,144 checks. A separate Mac graphical test checked animations; it was not a frame-rate benchmark. |
+| iPhone | iOS Simulator passed 13 joystick checks. Mac-to-iPhone Simulator loopback passed separately. The device IPA compiled but remains unsigned and untested on physical hardware. |
 
-[Current release verification workflow](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48804861414)
+[Android validation](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48958107752) · [Native platform validation](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48958107757) · [Mac-to-iPhone Simulator](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/actions/runs/48955142390)
 
-**Wi-Fi 1v1** is a [LAN preview](docs/V2_LAN_PREVIEW.md), tested between two Linux processes. Mixed-device play is not verified, and there is no internet matchmaking. Choose **Same Wi-Fi (1 vs 1)** in Mode & Arena and then **Wi-Fi Lobby** after selecting fighters. Wi-Fi supports all eleven fighters and five arenas. Healing is optional and follows the host’s choice.
+These are simulated or CI LAN tests, not verification of all physical-device combinations. In forced packet-loss testing, two dropped input samples could cause one command special to be missed; input recovered on the next neutral update. Bot balance tests do not establish human matchup balance.
 
-<!-- downloads:start -->
-<!-- downloads:end -->
+## Development and credits
 
-## Development
-
-Run `python3 tests/check_assets.py` and the Godot smoke probe below. `tests/check_release_ready.py` is the historical v1.5.0 gate, not a V4 check.
-
-```sh
-godot --headless --path . --editor --import
-godot --headless --path . --fixed-fps 60 --script tests/smoke_test.gd
-```
-
-[V4 checkpoint](docs/V4_CHECKPOINT.md) · [Export presets and validation](docs/V4_ARTIFACT_CI.md) · [iPhone build notes](docs/IOS_V4_VALIDATION.md) · [Contributor handoff](AGENTS.md) · [Skill index](SKILLS.md)
-
-## Licensing and signing
-
-| Item | What it covers |
-| --- | --- |
-| [Project license](LICENSE) | GPL-3.0-only for the owner’s code and qualifying original artwork. The [licensing scope](LICENSING.md) and [art notice](assets/LICENSE.md) explain what the same GPL terms cover; they do not add a second project license. |
-| [Godot and third-party notices](licenses/) | The engine and its dependencies retain their own terms. See the [asset rights audit](docs/ASSET_LICENSE_AUDIT.md) and [voice credits](docs/FIGHTER_VOICE_CREDITS.json). |
-| [Code signing](docs/CODE_SIGNING_POLICY.md) | Signing is separate from the license. There is no distribution-signed V4 iPhone build. |
+- [Repository handoff](AGENTS.md) · [Skill index](SKILLS.md) · [Development evidence](docs/V4_1_DEV_REVIEW.md)
+- Run `python3 tests/check_assets.py` and `godot --headless --path . --fixed-fps 60 --script tests/smoke_test.gd` after importing the project.
+- [Project license](LICENSE) · [Licensing scope](LICENSING.md) · [Third-party notices](licenses/) · [Fighter voice credits](docs/FIGHTER_VOICE_CREDITS.json)
