@@ -35,6 +35,8 @@ func wait_ticks(amount: int) -> void:
 		await get_tree().physics_frame
 
 func _ready() -> void:
+	if DisplayServer.get_name()=="headless":
+		return # host uses the same imported archive without driving Simulator UI
 	call_deferred("run")
 
 func run() -> void:
@@ -93,3 +95,56 @@ func run() -> void:
 	record(player.art.animation==&"idle","returns to idle")
 	receipt += "SIM_JOYSTICK platform=%s checks=%d failures=%d\n" % [OS.get_name(),checks,failures]
 	save_text("stick-result.txt",receipt)
+	if FileAccess.file_exists("user://cross-enable.txt"):
+		await cross_match(game)
+
+func until(criterion: Callable, seconds: float = 7.0) -> bool:
+	var end := Time.get_ticks_msec() + int(1000*seconds)
+	while Time.get_ticks_msec() < end:
+		if criterion.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+func cross_match(game) -> void:
+	# No physical LAN or discovery. The paired host runs on this same Mac.
+	checks = 0
+	failures = 0
+	receipt = ""
+	game.guided_setup = false
+	game.show_menu()
+	await get_tree().process_frame
+	var net = game.lan
+	if not is_instance_valid(net):
+		save_text("cross-result.txt","FAIL missing LAN adapter")
+		return
+	net.open_lobby()
+	save_text("cross-ready.txt",OS.get_name())
+	if not await until(func(): return FileAccess.file_exists("user://cross-port.txt"),40.0):
+		save_text("cross-result.txt","FAIL host never sent port")
+		return
+	var port := FileAccess.get_file_as_string("user://cross-port.txt").strip_edges().to_int()
+	if net.open_connection(false,"127.0.0.1",port)!=OK:
+		save_text("cross-result.txt","FAIL could not join loopback")
+		return
+	if not await until(func(): return game.running and net.is_guest_match() and net.applied_tick>0):
+		save_text("cross-result.txt","FAIL no authoritative frame")
+		return
+	var p2 = game.fighters[1]
+	var pad = game.mobile_controls
+	record(not p2.is_physics_processing() and pad.active and pad.joystick,"guest renders remote fighter; real guest stick active")
+	var x0: float = p2.position.x
+	var first_tick: int = net.applied_tick
+	var xf: Transform2D = pad.get_global_transform_with_canvas()
+	var origin: Vector2 = pad.button_center(pad.JOYSTICK)
+	var radius: float = pad.button_radius(pad.JOYSTICK)
+	touch(0,xf*(origin+Vector2.LEFT*radius*0.8),true)
+	record(await until(func(): return is_instance_valid(p2) and p2.position.x < x0-20 and net.applied_tick>first_tick),"guest sees host-confirmed left movement")
+	drag(xf*(origin+Vector2(0.62,0.68)*radius))
+	record(Input.is_action_pressed("p1_right") and Input.is_action_pressed("p1_down"),"guest held down-right")
+	await get_tree().create_timer(0.28).timeout
+	touch(0,xf*origin,false)
+	record(pad.held.is_empty() and not Input.is_action_pressed("p1_right") and not Input.is_action_pressed("p1_down"),"guest direction release")
+	await get_tree().create_timer(0.15).timeout
+	receipt += "CROSS_STICK platform=%s checks=%d failures=%d first_tick=%d last_tick=%d\n" % [OS.get_name(),checks,failures,first_tick,net.applied_tick]
+	save_text("cross-result.txt",receipt)

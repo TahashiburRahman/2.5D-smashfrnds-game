@@ -1,0 +1,69 @@
+name: 4.1.0 macOS to iPhone Simulator loopback QA
+on:
+  push:
+    branches: ['qa/4.1.0-macos-ios-cross']
+permissions:
+  contents: read
+jobs:
+  loopback:
+    if: github.ref == 'refs/heads/qa/4.1.0-macos-ios-cross'
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      BASE: 51d993c9954b6d0fc4275ba1819237ac83b9ff49
+      PRODUCTION: 51d993c9954b6d0fc4275ba1819237ac83b9ff49
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Require exact candidate plus only the QA overlay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          git diff --quiet "$PRODUCTION" HEAD -- . ':(exclude).github/workflows/qa-410-macos-ios-cross.yml' ':(exclude)tools/verify-ios-simulator.sh' ':(exclude)tests/simulator_joystick_qa.gd'
+          mkdir proof
+          printf 'production=%s\nbase=%s\nqa=%s\ntree=%s\nrun=%s/%s/actions/runs/%s\n' "$PRODUCTION" "$BASE" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > proof/source.txt
+          git diff --name-status "$BASE" HEAD >> proof/source.txt
+          shasum -a 256 tests/simulator_joystick_qa.gd tools/verify-ios-simulator.sh >> proof/source.txt
+          echo 'Synthetic touches; macOS Godot source host + QA Simulator guest. Not a shipped app, physical Wi-Fi or device test.' >> proof/source.txt
+      - name: Install Godot 4.3 and iOS export template
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          curl -fsSL --retry 3 "$base/Godot_v4.3-stable_macos.universal.zip" -o editor.zip
+          curl -fsSL --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.zip
+          echo 'f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922  templates.zip' | shasum -a 256 -c -
+          ditto -x -k editor.zip editor
+          godot="$PWD/editor/Godot.app/Contents/MacOS/Godot"
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$dest"
+          unzip -qj templates.zip templates/ios.zip -d "$dest"
+          "$godot" --version | tee -a "$GITHUB_WORKSPACE/proof/source.txt" | grep -F '4.3.stable.official.'
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Require both local and cross-runtime joystick evidence
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP/cross"
+          mkdir -p "$TMPDIR"
+          CHECK_SIM_STICK=1 CHECK_SIM_CROSS=1 bash tools/verify-ios-simulator.sh
+          cp "$TMPDIR"/smashfrnds-ios-v4.*/{RESULT.txt,v4-iphone-simulator.png,stick-result.txt,stick-active.png,cross-host.txt,cross-result.txt} proof/
+          cd proof
+          grep -Fx 'SIM_JOYSTICK platform=iOS checks=13 failures=0' stick-result.txt
+          grep -Fx 'SMASHFRNDS_LAN_SESSION_RESULT role=host checks=7 failures=0' cross-host.txt
+          grep -E '^CROSS_STICK platform=iOS checks=4 failures=0 first_tick=[1-9][0-9]* last_tick=[1-9][0-9]*$' cross-result.txt
+          test -s stick-active.png && test -s v4-iphone-simulator.png || exit 1
+          shasum -a 256 *.txt *.png > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qa-410-macos-ios-cross-${{ github.sha }}
+          path: proof/
+          if-no-files-found: error
+          retention-days: 3

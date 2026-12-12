@@ -145,6 +145,7 @@ if [[ "${CHECK_SIM_STICK:-0}" == 1 ]]; then
   done
   test -n "$ready" && grep -qx iOS "$ready" || { echo 'No native Simulator ready signal'; exit 1; }
   dir="$(dirname "$ready")"
+  if [[ "${CHECK_SIM_CROSS:-0}" == 1 ]]; then touch "$dir/cross-enable.txt"; fi
   touch "$dir/stick-go.txt"
   for attempt in {1..90}; do
     kill -0 "$pid"
@@ -157,4 +158,53 @@ if [[ "${CHECK_SIM_STICK:-0}" == 1 ]]; then
   cp "$dir/stick-active.png" "$out/stick-active.png"
   if grep -E 'SCRIPT ERROR|Parse Error' "$out/game.stdout.log" "$out/game.stderr.log"; then exit 1; fi
   echo 'Instrumented Simulator-only app, synthetic Godot touches. Not physical UIKit or hardware input.' | tee -a "$out/RESULT.txt"
+fi
+
+# Optional diagnostic, off by default. The macOS editor runs the existing
+# production LAN adapter on loopback and never binds a public interface.
+if [[ "${CHECK_SIM_CROSS:-0}" == 1 ]]; then
+  : "${dir:?CHECK_SIM_CROSS=1 also requires CHECK_SIM_STICK=1}"
+  for attempt in {1..30}; do
+    kill -0 "$pid"
+    if [[ -s "$dir/cross-ready.txt" ]]; then break; fi
+    sleep 1
+  done
+  grep -qx iOS "$dir/cross-ready.txt"
+  python3 - "$godot" "$out/source" "$dir" "$out/cross-host.txt" <<'PYHOST'
+import pathlib, socket, subprocess, sys, time
+godot, root, data, receipt = sys.argv[1:]
+data = pathlib.Path(data)
+log = pathlib.Path(receipt)
+with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
+    probe.bind(("127.0.0.1",0))
+    port = str(probe.getsockname()[1])
+args = [godot,"--headless","--path",root,"--script","tests/lan_joystick_peer.gd","--","host",port,"--smashfrnds-lan-preview"]
+with log.open("w") as capture, subprocess.Popen(args, stdout=capture, stderr=subprocess.STDOUT) as host:
+    try:
+        deadline = time.monotonic()+15
+        while "SMASHFRNDS_LAN_LISTENING" not in log.read_text(errors="replace"):
+            if host.poll() is not None or time.monotonic() > deadline:
+                raise RuntimeError("Host failed to listen")
+            time.sleep(.05)
+        tmp = data / "cross-port.tmp"
+        tmp.write_text(port)
+        tmp.replace(data / "cross-port.txt")
+        if host.wait(timeout=25) != 0:
+            raise RuntimeError("Host did not confirm guest input")
+    finally:
+        if host.poll() is None:
+            host.kill()
+            host.wait()
+        print(log.read_text(errors="replace"))
+PYHOST
+  grep -Fx 'SMASHFRNDS_LAN_SESSION_RESULT role=host checks=7 failures=0' "$out/cross-host.txt" >> "$out/RESULT.txt"
+  for attempt in {1..10}; do
+    kill -0 "$pid"
+    if [[ -s "$dir/cross-result.txt" ]]; then break; fi
+    sleep 1
+  done
+  cp "$dir/cross-result.txt" "$out/cross-result.txt"
+  grep -E '^CROSS_STICK platform=iOS checks=4 failures=0 first_tick=[1-9][0-9]* last_tick=[1-9][0-9]*$' "$out/cross-result.txt" | tee -a "$out/RESULT.txt"
+  if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' "$out/cross-host.txt" "$out/game.stdout.log" "$out/game.stderr.log"; then exit 1; fi
+  echo 'macOS source host + instrumented Simulator guest on loopback only, not physical Wi-Fi.' | tee -a "$out/RESULT.txt"
 fi
