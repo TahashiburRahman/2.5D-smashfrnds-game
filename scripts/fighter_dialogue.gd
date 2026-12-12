@@ -3,7 +3,7 @@ extends Node
 
 const VOICE_PREFIX := "res://assets/audio/fighter_dialogue/"
 const GAP_MS := {"select":650,"intro":0,"signature":2800,"victory":0}
-const SHOW_MS := {"select":1600,"intro":2200,"signature":1650,"victory":2300}
+const SHOW_MS := {"select":2500,"intro":2200,"signature":1650,"victory":2300}
 const PRIORITY := {"select":1,"intro":2,"signature":1,"victory":3}
 
 var lines: Dictionary = {}

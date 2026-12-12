@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game = preload("res://scripts/standard_game.gd")
 const Dialogue = preload("res://scripts/fighter_dialogue.gd")
-const EXPECTED_COUNTS := {"select": 10, "intro": 1, "signature": 1, "victory": 1}
+const EXPECTED_COUNTS := {"select": 3, "intro": 1, "signature": 1, "victory": 1}
 var failures := 0
 
 func _initialize() -> void:
@@ -36,7 +36,7 @@ func run() -> void:
 				check(stream is AudioStreamOggVorbis and stream.get_length()>0.1,"Voice asset missing, empty, or invalid: "+path)
 				if stream is AudioStreamOggVorbis:
 					longest = maxf(longest,stream.get_length())
-	check(visited.size()==143,"Expected exactly 143 voice assets")
+	check(visited.size()==66,"Expected exactly 66 voice assets")
 	var dialogue := Dialogue.new()
 	var layer := CanvasLayer.new()
 	root.add_child(layer)

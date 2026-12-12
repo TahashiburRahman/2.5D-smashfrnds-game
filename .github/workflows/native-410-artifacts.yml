@@ -42,7 +42,7 @@ jobs:
           grep -Fx 'config/version="4.1.0"' project.godot
           mkdir proof
           printf 'source=%s\ntree=%s\nplatform=%s\nrun=%s/%s/actions/runs/%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$TARGET" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > proof/source.txt
-          cp LICENSE LICENSING.md proof/
+          cp LICENSE LICENSING.md docs/FIGHTER_VOICE_CREDITS.json proof/
           cp -R licenses proof/
           base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
           cd "$RUNNER_TEMP"
@@ -50,11 +50,20 @@ jobs:
           curl -fsSL --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.zip
           if [[ "$TARGET" == windows-x64 ]]; then
             echo "$TEMPLATE_SHA  templates.zip" | sha256sum -c -
-            unzip -q editor.zip
+            python -m zipfile -e editor.zip .
             godot="$PWD/Godot_v4.3-stable_win64_console.exe"
             dest="$(cygpath -u "$APPDATA")/Godot"
             mkdir -p "$dest/export_templates/4.3.stable"
-            unzip -qj templates.zip 'templates/windows_*_x86_64.exe' -d "$dest/export_templates/4.3.stable"
+            python - "$dest/export_templates/4.3.stable" <<'PYZIP'
+          from pathlib import Path
+          import shutil, sys, zipfile
+          with zipfile.ZipFile("templates.zip") as archive:
+              for kind in ("debug", "release"):
+                  name = f"windows_{kind}_x86_64.exe"
+                  with archive.open("templates/" + name) as src, (Path(sys.argv[1]) / name).open("wb") as out:
+                      shutil.copyfileobj(src, out)
+          PYZIP
+            test -s "$godot"
             curl -fsSL --retry 3 https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -o rcedit.exe
             printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/windows/rcedit = "%s"\n' "$(cygpath -m "$PWD/rcedit.exe")" > "$dest/editor_settings-4.3.tres"
           else

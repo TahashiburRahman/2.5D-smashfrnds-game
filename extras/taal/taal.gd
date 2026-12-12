@@ -48,10 +48,10 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 # Uses the same aptly named cues and cadence as the standard fighter roster.
 static func character_dialogue() -> Dictionary:
 	var lines := {
-		"select":["Hear that? That's my count.", "Let the drum lead.", "I know this rhythm.", "One beat at a time.", "Ready on the downbeat.", "Keep your feet light.", "The festival can wait.", "I'll take the next beat.", "Listen before you strike.", "Let's find our tempo."],
-		"intro":["Follow the beat, if you can."],
-		"signature":["Downbeat!"],
-		"victory":["The drum comes home with me."],
+		"select":["Clap twice for me.","I made this drum.","Know that festival tune?"],
+		"intro":["Count me in!"],
+		"signature":["And one!"],
+		"victory":["Save my spot in the parade!"],
 	}
 	for kind in lines:
 		var cues: Array = lines[kind]

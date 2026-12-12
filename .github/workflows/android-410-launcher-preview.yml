@@ -2,7 +2,7 @@ name: 4.1.0 Android launcher preview
 on:
   push:
     branches: ['development/4.1.0-redesign']
-    paths: ['.github/workflows/android-410-launcher-preview.yml', 'assets/ui/android/**', 'export_presets.cfg', 'assets/characters/roster.json']
+    paths: ['.github/workflows/android-410-launcher-preview.yml', 'assets/ui/android/**', 'export_presets.cfg', 'assets/characters/roster.json', 'assets/audio/fighter_dialogue/**']
   workflow_dispatch:
 
 permissions:
@@ -123,7 +123,7 @@ jobs:
           PY
           "$tools/aapt" dump resources "$apk" | grep -E 'mipmap/.*(icon|foreground|background)' > "$RUNNER_TEMP/icon-resources.log" || true
           cp "$apk" test-artifact/
-          cp LICENSE LICENSING.md test-artifact/
+          cp LICENSE LICENSING.md docs/FIGHTER_VOICE_CREDITS.json test-artifact/
           cp -R licenses test-artifact/
           printf 'Source: https://github.com/%s/tree/%s\nDebug-signed test APK, This artifact is for development review; it is not a public release.\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" > test-artifact/TEST-README.txt
           (cd test-artifact && sha256sum SmashFrnds-4.1.0-Android-dev.apk > SHA256SUMS.txt)

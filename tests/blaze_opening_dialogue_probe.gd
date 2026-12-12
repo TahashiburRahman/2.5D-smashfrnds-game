@@ -40,7 +40,7 @@ func run() -> void:
 	await process_frame
 	var dialogue = game.fighter_dialogue
 	check(game.running and not game.ended and game.time_left>179.5 and game.fighters[0].health()==100 and game.fighters[1].health()==100,"Both fighters enter at full health with clock at 03:00")
-	check(dialogue.active_kind=="intro" and dialogue.label.text=="BLAZE  ·  Keep the sign lit. I'll be back after the bell.","Opening uses the new non-conceding Blaze line")
+	check(dialogue.active_kind=="intro" and dialogue.label.text=="BLAZE  ·  Meet me out back.","Opening uses the new non-conceding Blaze line")
 	check(dialogue.voice.playing and dialogue.voice.stream.resource_path.ends_with("/blaze/intro-01.ogg"),"Opening audio uses the corrected intro recording")
 	var concession := RegEx.create_from_string("(?i)\\b(you win|i concede|i surrender|i give up|you got me|i lost)\\b")
 	for id: String in dialogue.lines:
@@ -52,7 +52,7 @@ func run() -> void:
 	game.fighters[1].damage = 100.0
 	game.finish_match()
 	await create_timer(2.0).timeout
-	check(game.ended and dialogue.active_kind=="victory" and dialogue.label.text=="BLAZE  ·  Plug in the sign. We're opening.","Finished match retains Blaze's victory line")
+	check(game.ended and dialogue.active_kind=="victory" and dialogue.label.text=="BLAZE  ·  First round of sodas, on me!","Finished match retains Blaze's victory line")
 	check(dialogue.voice.stream.resource_path.ends_with("/blaze/victory-01.ogg"),"Result still uses the separate victory recording")
 	game.clear_match()
 	await create_timer(0.35).timeout

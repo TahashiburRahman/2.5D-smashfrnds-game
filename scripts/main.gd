@@ -191,10 +191,9 @@ func _ready() -> void:
 		mobile_ui = CanvasLayer.new()
 		mobile_ui.layer = ui.layer + 1
 		add_child(mobile_ui)
-	if dialogue_preview_enabled():
-		fighter_dialogue = FighterDialogue.new()
-		add_child(fighter_dialogue)
-		fighter_dialogue.setup(presentation_layer(),{})
+	fighter_dialogue = FighterDialogue.new()
+	add_child(fighter_dialogue)
+	fighter_dialogue.setup(presentation_layer(),{})
 	if uses_touch_ui():
 		get_tree().debug_collisions_hint = false
 		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
@@ -291,7 +290,7 @@ func dialogue_preview_enabled() -> bool:
 	return OS.has_feature("fighter_dialogue_preview") or "--smashfrnds-fighter-dialogue" in OS.get_cmdline_user_args()
 
 func present_fighter_dialogue(kind: String, fighter) -> void:
-	if is_instance_valid(fighter_dialogue) and not (lan and lan.is_lan_match()):
+	if is_instance_valid(fighter_dialogue) and dialogue_preview_enabled() and not (lan and lan.is_lan_match()):
 		fighter_dialogue.present(kind,fighter.fighter_id,fighter.fighter_name)
 
 func runtime_platform() -> String:
@@ -1182,7 +1181,11 @@ func show_menu() -> void:
 		start_selected())
 	fight.name = &"FightAction"
 	Marquee.action(fight,35 if compact_roster else 31)
-	_add_shared_roster(shell,fight,update_story,compact_roster)
+	var speech := preload("res://scripts/selection_bubble.gd").new()
+	speech.attach(vs,fighter_dialogue)
+	about.pressed.connect(speech.cancel)
+	settings_toggle.pressed.connect(speech.cancel)
+	_add_shared_roster(shell,fight,update_story,compact_roster,speech)
 	if lan and not guided_setup:
 		lan.add_menu_button(shell)
 	if arcade:
@@ -1276,7 +1279,7 @@ func roster_thumbnail(fighter: Dictionary) -> Texture2D:
 	framed.filter_clip = true
 	return framed
 
-func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_compact_roster: bool) -> void:
+func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_compact_roster: bool,speech: Panel) -> void:
 	var bench := HeroCarousel.new()
 	bench.name = &"SharedRoster"
 	bench.compact = _compact_roster
@@ -1315,9 +1318,12 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 			tile.focus_neighbor_right = tile.get_path_to(right if right.visible else bench.get_node("NextFighter"))
 			owners[i].text = (tabs[0].text+"+"+tabs[1].text if i==pick2.selected else tabs[0].text) if i==pick1.selected else (tabs[1].text if i==pick2.selected else "")
 			owners[i].add_theme_color_override("font_color",Color("ffddbe") if owners[i].text==tabs[1].text else Color("c6ffff"))
-	var choose := func(index: int):
+	var choose := func(index: int,settle := false):
 		var active := pick1 if editing[0]==0 else pick2
 		var next_index := posmod(index,bench.cards.size())
+		shell.find_child("FighterStory",true,false).hide()
+		shell.find_child("MatchOptionsDetails",true,false).hide()
+		speech.request(catalog.roster[next_index],editing[0],settle)
 		if active.selected==next_index:
 			bench.cards[next_index].set_pressed_no_signal(true)
 			return
@@ -1329,11 +1335,9 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 		synchronized.call(true)
 		if selected_by_key and not uses_touch_ui() and previous_card != bench.cards[next_index]:
 			bench.cards[next_index].grab_focus()
-		if is_instance_valid(fighter_dialogue):
-			var data: Dictionary = catalog.roster[active.selected]
-			fighter_dialogue.arm_audio()
-			fighter_dialogue.present("select",str(data["id"]),str(data["name"]))
+
 	var change_slot := func(slot: int):
+		speech.cancel()
 		editing[0] = slot
 		synchronized.call(true)
 	tabs.assign([
@@ -1362,7 +1366,9 @@ func _add_shared_roster(shell: Control,fight: Button,update_story: Callable,_com
 	var step := func(direction: int):
 		var active := pick1 if editing[0]==0 else pick2
 		choose.call(active.selected+direction)
-	bench.step_requested.connect(step)
+	bench.step_requested.connect(func(direction: int):
+		var active := pick1 if editing[0]==0 else pick2
+		choose.call(active.selected+direction,true))
 	bench.fighter_selected.connect(choose)
 	var previous := button_at(bench,"‹",Rect2(0,59,72,98),step.bind(-1))
 	var next := button_at(bench,"›",Rect2(832,59,72,98),step.bind(1))
@@ -1597,6 +1603,9 @@ func start_selected() -> void:
 		return
 	selection = [mode.selected,pick1.selected,pick2.selected,pickmap.selected]
 	stop_hero_previews()
+	var speech := menu.find_child("SelectionSpeech",true,false)
+	if speech:
+		speech.cancel()
 	if guided_wi_fi and lan:
 		lan.open_lobby()
 		return
