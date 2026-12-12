@@ -49,6 +49,12 @@ else:
     text = text.replace("[display]\n", "[display]\nwindow/handheld/orientation=4\n")
 p.write_text(text, encoding="utf-8")
 PYCFG
+# Only this disposable QA Simulator copy gets the autoload. Never put it
+# in the unsigned device archive, regular exports or checked-out game.
+if ! "$project_only" && [[ "${CHECK_SIM_STICK:-0}" == 1 ]]; then
+  cp "$out/source/tests/simulator_joystick_qa.gd" "$out/source/scripts/simulator_joystick_qa.gd"
+  printf '\n[autoload]\nSimulatorInputQA="*res://scripts/simulator_joystick_qa.gd"\n' >> "$out/source/project.godot"
+fi
 git -C "$repo" show HEAD:project.godot >"$out/project.godot.before"
 (diff -u --label source/project.godot --label iOS/project.godot "$out/project.godot.before" "$out/source/project.godot" \
   >"$out/IOS-PACKAGING-CONFIGURATION.diff") || [[ "$?" == 1 ]]
@@ -127,3 +133,28 @@ test -s "$out/v4-iphone-simulator.png"
 if grep -E 'SCRIPT ERROR|Parse Error' "$out/game.stdout.log" "$out/game.stderr.log"; then exit 1; fi
 echo 'SMASHFRNDS_V4_IOS_SIMULATOR unsigned=pass install=pass launch=pass process_alive=pass capture=pass' | tee "$out/RESULT.txt"
 echo 'Inspect the screenshot; this is not gameplay, local network permission, or physical-device verification.'
+
+if [[ "${CHECK_SIM_STICK:-0}" == 1 ]]; then
+  data="$(xcrun simctl get_app_container "$sim" "$bundle" data)"
+  test -d "$data"
+  for attempt in {1..60}; do
+    kill -0 "$pid"
+    ready="$(find "$data" -name stick-ready.txt -type f -print)"
+    if [[ -n "$ready" ]]; then break; fi
+    sleep 1
+  done
+  test -n "$ready" && grep -qx iOS "$ready" || { echo 'No native Simulator ready signal'; exit 1; }
+  dir="$(dirname "$ready")"
+  touch "$dir/stick-go.txt"
+  for attempt in {1..90}; do
+    kill -0 "$pid"
+    if [[ -s "$dir/stick-result.txt" ]]; then break; fi
+    sleep 1
+  done
+  cat "$dir/stick-result.txt" | tee "$out/stick-result.txt"
+  grep -Fx 'SIM_JOYSTICK platform=iOS checks=13 failures=0' "$out/stick-result.txt" >> "$out/RESULT.txt"
+  test -s "$dir/stick-active.png"
+  cp "$dir/stick-active.png" "$out/stick-active.png"
+  if grep -E 'SCRIPT ERROR|Parse Error' "$out/game.stdout.log" "$out/game.stderr.log"; then exit 1; fi
+  echo 'Instrumented Simulator-only app, synthetic Godot touches. Not physical UIKit or hardware input.' | tee -a "$out/RESULT.txt"
+fi

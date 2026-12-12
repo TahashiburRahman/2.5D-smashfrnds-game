@@ -2488,6 +2488,37 @@ func _process(delta: float) -> void:
 func finish_motion_reduced() -> bool:
 	return Graphics.preset == Graphics.PERFORMANCE or "--smashfrnds-reduced-motion" in OS.get_cmdline_user_args()
 
+func finish_landing(fighter, drift: float = 0.0) -> Vector2:
+	var floor: Vector3 = arena_pool[selection[3]]["floor"]
+	var landing := Vector2(clampf(fighter.position.x+drift,floor.x+25.0,floor.y-25.0),floor.z)
+	# Use the last displayed moving surface, not the authored rest height.
+	for ledge: Vector3 in projectile_platforms:
+		if landing.x>=ledge.x and landing.x<=ledge.y and fighter.position.y<=ledge.z+2.0:
+			landing.y = minf(landing.y,ledge.z)
+	return landing
+
+func settle_survivor(fighter, reduced_motion: bool) -> void:
+	# Physics is off after the result. A projectile can win during a jump;
+	# either survivor can also be airborne when the clock expires.
+	var landing := finish_landing(fighter)
+	if reduced_motion or fighter.position.distance_to(landing)<=2.0 or fighter.position.y>=landing.y:
+		fighter.position = landing
+		fighter.shadow.show()
+		return
+	fighter.shadow.hide()
+	# Keep a lethal attack's contact and recovery frames intact.
+	var body: AnimatedSprite2D = fighter.art
+	var falling := body.animation == &"idle"
+	if falling:
+		body.play(&"fall")
+	var descent: Tween = fighter.create_tween()
+	descent.tween_property(fighter,"position",landing,0.27).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	descent.tween_callback(fighter.shadow.show)
+	if falling:
+		descent.tween_callback(func():
+			body.play(&"idle")
+			body.pause())
+
 func show_ko_pose(fighter, reduced_motion: bool) -> void:
 	# A lethal fall can leave the fighter below the camera. Use the nearest
 	# visible stage edge for the presentation only; the match has already ended.
@@ -2499,21 +2530,20 @@ func show_ko_pose(fighter, reduced_motion: bool) -> void:
 	fighter.position = Vector2(clampf(fighter.position.x,floor.x+25.0,floor.y-25.0),clampf(fighter.position.y,190.0,floor_y))
 	fighter.art.play(&"hit")
 	var direction := -1.0 if fighter.position.x>floor.y-105.0 else (1.0 if fighter.position.x<floor.x+105.0 else -float(fighter.facing))
-	var landing := Vector2(clampf(fighter.position.x+(0.0 if reduced_motion else direction*42.0),floor.x+25.0,floor.y-25.0),floor_y)
-	# Use the last displayed moving surface, not the authored rest height.
-	for ledge: Vector3 in projectile_platforms:
-		if landing.x>=ledge.x and landing.x<=ledge.y and fighter.position.y<=ledge.z+2.0:
-			landing.y = minf(landing.y,ledge.z)
+	var landing := finish_landing(fighter,0.0 if reduced_motion else direction*42.0)
 	if reduced_motion:
 		fighter.position = landing
+		fighter.shadow.show()
 		fighter.art.play(&"knockout")
 		fighter.art.pause()
 		return
+	fighter.shadow.visible = absf(landing.y-fighter.position.y)<=2.0
 	var collapse: Tween = fighter.create_tween()
 	collapse.tween_property(fighter.art,"rotation",direction*0.14,0.10).set_trans(Tween.TRANS_QUAD)
 	collapse.tween_callback(func(): fighter.art.play(&"knockout"))
 	collapse.tween_property(fighter,"position",landing,0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	collapse.parallel().tween_property(fighter.art,"rotation",0.0,0.12)
+	collapse.tween_callback(fighter.shadow.show)
 	# The authored final pose stays visible through the results controls.
 
 func toggle_pause() -> void:
@@ -2657,6 +2687,8 @@ func finish_match(authority_winner: int = -2) -> void:
 		else:
 			f.art.play(&"idle")
 			f.art.pause()
+		if f.health()>0.0:
+			settle_survivor(f,reduced_motion)
 	update_hud()
 
 	var cause := ("DOUBLE K.O." if a.health()<=0.0 and b.health()<=0.0 else "K.O.") if knockout else "TIME UP"

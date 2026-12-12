@@ -44,6 +44,9 @@ var active := true
 var guard := false
 var invuln := 0.0
 var stun := 0.0
+# Visual only: keep the braced pose during nonlethal blockstun.
+# The shield still drops immediately and guard input is not extended.
+var block_recoil := false
 var dodge_left := 0.0
 var attack_left := 0.0
 var attack_elapsed := 0.0
@@ -496,6 +499,8 @@ func _physics_process(delta: float) -> void:
 	var status_text: String = statuses.label_text()
 	invuln = maxf(0,invuln-delta)
 	stun = maxf(0,stun-delta)
+	if stun<=0.0:
+		block_recoil = false
 	attack_cd = maxf(0,attack_cd-delta)
 	dodge_cd = maxf(0,dodge_cd-delta)
 	drop_left = maxf(0,drop_left-delta)
@@ -593,7 +598,7 @@ func _physics_process(delta: float) -> void:
 		charge_ready = false
 		rush_ready = false
 		velocity.x = move_toward(velocity.x,0,180*delta)
-		clip(&"hit")
+		clip(&"block" if block_recoil else &"hit")
 	elif dodge_left > 0:
 		dodge_left = maxf(0,dodge_left-delta)
 		if dodge_left<=0:
@@ -705,7 +710,7 @@ func _physics_process(delta: float) -> void:
 		status_label.text = status_text
 	art.flip_h = facing < 0
 	shield.visible = guard
-	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 and art.animation != &"hit" else 1.0
+	art.modulate.a = 0.5+0.5*absf(sin(invuln*35)) if invuln > 0 and not block_recoil and art.animation != &"hit" else 1.0
 	move_and_slide()
 	if rush_ready and dodge_left>0:
 		rush_contact.emit(self)
@@ -953,7 +958,8 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	shield.hide()
 	reflect_left = 0.0
 	invuln = 0.11
-	art.play(&"hit")
+	block_recoil = blocked and health()>0.0
+	art.play(&"block" if block_recoil else &"hit")
 	art.set_frame_and_progress(0,0.0)
 	return true
 
@@ -1014,6 +1020,7 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 	shield.hide()
 	jumps = 2
 	stun = 0
+	block_recoil = false
 	attack_left = 0
 	attack_cd = 0
 	dodge_left = 0

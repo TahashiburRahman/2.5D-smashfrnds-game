@@ -3,7 +3,7 @@ name: 4.1.0 native development checks
 on:
   push:
     branches: ['development/4.1.0-redesign']
-    paths: ['.github/workflows/native-410-artifacts.yml', 'export_presets.cfg', 'assets/characters/roster.json', 'scripts/roster_manifest.gd']
+    paths: ['.github/workflows/native-410-artifacts.yml', '.github/workflows/v410-android-official-candidate.yml', 'export_presets.cfg', 'project.godot', 'assets/**', 'scripts/**', 'tests/**', 'tools/verify-ios-simulator.sh']
   workflow_dispatch:
 permissions:
   contents: read
@@ -82,24 +82,30 @@ jobs:
           set -euo pipefail
           "$GODOT" --headless --editor --import --log-file "$RUNNER_TEMP/import.log"
           if [[ "$TARGET" == windows-x64 ]]; then
-            exe="$RUNNER_TEMP/SmashFrnds-Dev.exe"
+            exe="$RUNNER_TEMP/SmashFrnds.exe"
             "$GODOT" --headless --export-release 'Windows V4 Submission' "$exe" --log-file "$RUNNER_TEMP/export.log"
             cp "$exe" proof/
             echo 'Unsigned Windows x64 development build' >> proof/source.txt
-            sha256sum proof/*.exe > proof/SHA256SUMS.txt
+            (cd proof && sha256sum *.exe > SHA256SUMS.txt)
           else
-            app="$RUNNER_TEMP/SmashFrnds-Dev.app"
+            app="$RUNNER_TEMP/SmashFrnds.app"
             "$GODOT" --headless --export-release 'macOS V4 Submission' "$app" --log-file "$RUNNER_TEMP/export.log"
             exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
             lipo "$exe" -verify_arch x86_64 arm64
             codesign --verify --deep --strict "$app"
-            ditto -c -k --sequesterRsrc --keepParent "$app" proof/SmashFrnds-Dev.zip
+            ditto -c -k --sequesterRsrc --keepParent "$app" proof/SmashFrnds-macOS.zip
             echo "Ad-hoc signed, not notarized; smoke architecture $(uname -m)" >> proof/source.txt
-            shasum -a 256 proof/*.zip > proof/SHA256SUMS.txt
+            (cd proof && shasum -a 256 *.zip > SHA256SUMS.txt)
           fi
           "$exe" --headless --fixed-fps 60 --log-file "$RUNNER_TEMP/smoke.log" -- --smashfrnds-smoke
           grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[1-9][0-9]* failures=0' "$RUNNER_TEMP/smoke.log" >> proof/source.txt
+          grep -E 'NATIVE_KEYBOARD platform=(Windows|macOS) checks=7 failures=0 run_frames=[2-9]' "$RUNNER_TEMP/smoke.log" | tee -a proof/source.txt
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP"/{import,export,smoke}.log; then exit 1; fi
+          if [[ "$TARGET" == mac-universal ]]; then
+            "$GODOT" --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --script tests/animation_render_probe.gd --log-file "$RUNNER_TEMP/animation.log"
+            grep -E 'ANIMATION_RENDER_RESULT checks=[1-9][0-9]* failures=0' "$RUNNER_TEMP/animation.log" | tee -a proof/source.txt
+            if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/animation.log"; then exit 1; fi
+          fi
       - name: Separate simulator launch from unsigned device compile
         if: startsWith(matrix.target, 'iphone')
         run: |
@@ -107,14 +113,14 @@ jobs:
           export TMPDIR="$RUNNER_TEMP/ios"
           mkdir -p "$TMPDIR"
           if [[ "$TARGET" == iphone-simulator ]]; then
-            bash tools/verify-ios-simulator.sh
-            cp "$TMPDIR"/smashfrnds-ios-v4.*/{RESULT.txt,v4-iphone-simulator.png} proof/
+            CHECK_SIM_STICK=1 bash tools/verify-ios-simulator.sh
+            cp "$TMPDIR"/smashfrnds-ios-v4.*/{RESULT.txt,v4-iphone-simulator.png,stick-active.png,stick-result.txt} proof/
           else
             bash tools/verify-ios-simulator.sh --project-only
             EXPECTED_GAME_SHA="$GITHUB_SHA" EXPECTED_GAME_VERSION=4.1.0 bash tools/build-unsigned-iphoneos.sh "$TMPDIR"/smashfrnds-ios-v4.*/xcode
             cp "$TMPDIR"/smashfrnds-v4-iphoneos.*/*UNSIGNED-DO-NOT-INSTALL.ipa proof/
             echo 'Unsigned iPhoneOS arm64 compile only. Not installable. Not TestFlight.' >> proof/source.txt
-            shasum -a 256 proof/*.ipa > proof/SHA256SUMS.txt
+            (cd proof && shasum -a 256 *.ipa > SHA256SUMS.txt)
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

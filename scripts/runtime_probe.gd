@@ -172,6 +172,8 @@ func run(game) -> int:
 	await test_graphics_quality(game)
 	await test_final_debug_state(game)
 	await test_roster_sweep(game)
+	if OS.get_name() in ["Windows", "macOS", "Linux"]:
+		await test_native_keys(game)
 	# CPU is tested in a fresh match at close range.
 	game.selection = [0,0,1,0]
 	game.start_match()
@@ -1118,3 +1120,52 @@ func test_final_debug_state(game) -> void:
 	check(a.status_label.text=="GALE READY" and a.art.animation==&"idle","readiness and animation restored")
 	game.show_menu()
 	await ticks(game,2)
+
+# Synthetic keyboard events, not Input.action_press, in the actual desktop export.
+func native_key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func test_native_keys(game) -> void:
+	var prior := failures
+	var start := checks
+	game.selection = [1, roster_index(game,"rivet"), roster_index(game,"aegis"), 0]
+	game.start_match()
+	await ticks(game,20)
+	var p1 = game.fighters[0]
+	var p2 = game.fighters[1]
+	check(not is_instance_valid(game.mobile_controls),"desktop no virtual stick")
+	var x1: float = p1.position.x
+	var x2: float = p2.position.x
+	native_key(KEY_D,true)
+	native_key(KEY_LEFT,true)
+	var trace := {}
+	for step in 22:
+		await game.get_tree().physics_frame
+		if p1.art.animation == &"run":
+			trace[p1.art.frame] = true
+	native_key(KEY_D,false)
+	native_key(KEY_LEFT,false)
+	check(p1.position.x>x1+10 and p2.position.x<x2-10,"D and Left move both players")
+	check(trace.size()>=2,"Rivet animated run advances")
+	await ticks(game,10)
+	check(not Input.is_action_pressed("p1_right") and not Input.is_action_pressed("p2_left"),"movement release")
+	native_key(KEY_F,true)
+	native_key(KEY_K,true)
+	await ticks(game,3)
+	native_key(KEY_F,false)
+	native_key(KEY_K,false)
+	check(p1.art.animation==&"light_attack" and p2.art.animation==&"heavy_attack","F and K enter distinct attack clips")
+	await ticks(game,55)
+	check(p1.art.animation==&"idle" and p2.art.animation==&"idle","both recover to idle")
+	native_key(KEY_W,true)
+	await ticks(game,3)
+	native_key(KEY_W,false)
+	check(p1.velocity.y<0 and p1.art.animation==&"jump","W initiates animated jump")
+	game.show_menu()
+	await ticks(game,2)
+	print("NATIVE_KEYBOARD platform=%s checks=%d failures=%d run_frames=%d" % [OS.get_name(),checks-start,failures-prior,trace.size()])

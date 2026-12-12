@@ -73,20 +73,32 @@ func run() -> void:
 	await capture("02-forest-hud")
 	if phone:
 		var controls = game.mobile_controls
-		var arrow: Dictionary = controls.BUTTONS[1]
-		var center: Vector2 = controls.button_center(arrow)
-		var radius: float = controls.button_radius(arrow)
-		var transform: Transform2D = controls.get_global_transform_with_canvas()
-		var fighter_transform: Transform2D = game.fighters[0].get_parent().get_global_transform_with_canvas().affine_inverse()
-		game.fighters[0].position = Vector2((fighter_transform*(transform*center)).x,game.fighters[0].stage_floor.z-1.0)
-		# Force overlap from within the real gameplay bounds and confirm that
-		# rendering opacity never changes the hit target or saved radius.
-		var previous: String = controls.action_at(center)
-		for i in range(12):
-			game.update_arena_control_visibility(0.08)
-		test(float(controls.fighter_overlap.get("p1_right",0.0))>0.9,"directional control skin actually fades under a fighter")
-		test(previous=="p1_right" and controls.action_at(center)=="p1_right" and controls.button_radius(arrow)==radius,"faded arrow retains the same tap bounds")
-		await capture("03-visible-faded-arrow")
+		# Exercise both the active movement layout and its alternative without
+		# saving preferences. Legacy arrows are not joystick touch targets.
+		var original: bool = game.mobile_joystick
+		for stick in [original,not original]:
+			game.mobile_joystick = stick
+			game.update_mobile_layout()
+			var target: Dictionary = controls.JOYSTICK if stick else controls.BUTTONS[1]
+			var action: String = target.action
+			var center: Vector2 = controls.button_center(target)
+			var radius: float = controls.button_radius(target)
+			var transform: Transform2D = controls.get_global_transform_with_canvas()
+			var fighter_transform: Transform2D = game.fighters[0].get_parent().get_global_transform_with_canvas().affine_inverse()
+			var fighter = game.fighters[0]
+			fighter.position = Vector2(640,fighter.stage_floor.z-1.0)
+			for i in range(4):
+				game.update_arena_control_visibility(0.08)
+			test(float(controls.fighter_overlap.get(action,0.0))<0.1,"unobscured "+action+" starts clear")
+			var previous: String = controls.action_at(center)
+			fighter.position.x = (fighter_transform*(transform*center)).x
+			for i in range(4):
+				game.update_arena_control_visibility(0.08)
+			test(float(controls.fighter_overlap.get(action,0.0))>0.9,action+" fades under a fighter")
+			test(previous==action and controls.action_at(center)==action and controls.button_radius(target)==radius,"faded "+action+" retains the same tap bounds")
+			await capture("03-visible-faded-stick" if stick else "03-visible-faded-arrow")
+		game.mobile_joystick = original
+		game.update_mobile_layout()
 	else:
 		test(game.desktop_shortcuts.is_visible_in_tree(),"desktop living match still shows keyboard guide hint")
 	game.fighters[1].damage=100

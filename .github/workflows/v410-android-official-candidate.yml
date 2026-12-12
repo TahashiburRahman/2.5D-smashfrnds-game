@@ -1,0 +1,482 @@
+name: SmashFrnds 4.1.0 official Android candidate (artifact only)
+on:
+  push:
+    branches: ['development/4.1.0-redesign']
+    paths: ['.github/workflows/v410-android-official-candidate.yml', '.github/workflows/native-410-artifacts.yml', 'export_presets.cfg', 'project.godot', 'assets/**', 'scripts/**', 'tests/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/development/4.1.0-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 34
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK and matching Godot editor and templates
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?Android SDK not found}"
+          manager="$(command -v sdkmanager || true)"
+          if [[ -z "$manager" && -d "$sdk/cmdline-tools" ]]; then
+            manager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          fi
+          if [[ -z "$manager" ]]; then
+            curl -fL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-cli.zip"
+            unzip -q "$RUNNER_TEMP/android-cli.zip" -d "$RUNNER_TEMP/android-cli"
+            mkdir -p "$sdk/cmdline-tools"
+            mv "$RUNNER_TEMP/android-cli/cmdline-tools" "$sdk/cmdline-tools/smashfrnds"
+            manager="$sdk/cmdline-tools/smashfrnds/bin/sdkmanager"
+          fi
+          test -x "$manager"
+          set +o pipefail
+          yes | "$manager" --sdk_root="$sdk" --licenses
+          set -o pipefail
+          "$manager" --sdk_root="$sdk" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          dir="$RUNNER_TEMP/godot43"
+          mkdir -p "$dir"
+          curl -fL --retry 3 "$base/Godot_v4.3-stable_linux.x86_64.zip" -o "$dir/editor.zip"
+          unzip -q "$dir/editor.zip" -d "$dir"
+          godot="$dir/Godot_v4.3-stable_linux.x86_64"
+          chmod +x "$godot"
+          "$godot" --version
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+          curl -fL --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o "$dir/templates.zip"
+          unzip -q "$dir/templates.zip" 'templates/android_debug.apk' 'templates/android_release.apk' -d "$dir"
+          dest="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$dest" "$HOME/.config/godot"
+          cp "$dir/templates/"*.apk "$dest/"
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$sdk"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          key="$RUNNER_TEMP/debug.keystore"
+          keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Validate assets, source and mobile controls
+        run: |
+          set -euo pipefail
+          python3 tests/check_assets.py
+          "$GODOT" --headless --path . --editor --import --log-file "$RUNNER_TEMP/import.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+          "$GODOT" --headless --path . --fixed-fps 60 --script tests/smoke_test.gd --log-file "$RUNNER_TEMP/source-smoke.log"
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/source-smoke.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/source-smoke.log"; then exit 1; fi
+          "$GODOT" --headless --path . --script tests/mobile_input_probe.gd --log-file "$RUNNER_TEMP/mobile-input.log"
+          grep -E 'SMASHFRNDS_MOBILE_INPUT_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/mobile-input.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/mobile-input.log"; then exit 1; fi
+          "$GODOT" --headless --path . --script tests/lan_transport_probe.gd --log-file "$RUNNER_TEMP/lan-transport.log"
+          grep -E 'SMASHFRNDS_LAN_TRANSPORT_RESULT checks=[0-9]+ failures=0' "$RUNNER_TEMP/lan-transport.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/lan-transport.log"; then exit 1; fi
+          for probe in joystick_probe joystick_gameplay_probe command_special_pose_probe fighter_motion_probe motion_contact_probe midair_result_probe block_recoil_probe; do
+            log="$RUNNER_TEMP/$probe.log"
+            "$GODOT" --headless --path . --fixed-fps 60 --script "tests/$probe.gd" --log-file "$log"
+            if grep -E 'SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then exit 1; fi
+          done
+      - name: Export APK and verify package and signature
+        run: |
+          set -euo pipefail
+          mkdir -p builds test-artifact
+          apk=builds/SmashFrnds-V4-Android-Touch.apk
+          "$GODOT" --headless --path . --export-debug 'Android V4 Submission' "$apk" --log-file "$RUNNER_TEMP/android-export.log"
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/android-export.log"; then exit 1; fi
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.log"
+          grep -F "package: name='io.github.tahashiburrahman.smashfrnds.v4submission'" "$RUNNER_TEMP/apk-badging.log"
+          grep -F "versionCode='11' versionName='4.1.0'" "$RUNNER_TEMP/apk-badging.log"
+          grep -Fx "application-label:'SmashFrnds'" "$RUNNER_TEMP/apk-badging.log"
+          "$tools/zipalign" -c 4 "$apk"
+          python3 - "$apk" <<'PY'
+          import sys, struct, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = z.namelist()
+              for abi in ("arm64-v8a", "x86_64"):
+                  assert any(n.startswith("lib/"+abi+"/") and n.endswith(".so") for n in names), abi
+              assert "AndroidManifest.xml" in names
+              adaptive = [n for n in names if "mipmap-anydpi-v26/" in n and n.endswith(".xml")]
+              assert adaptive, "No Android adaptive icon XML found in the exported APK"
+              for leaf in ("icon_foreground.png", "icon_background.png"):
+                  match = [n for n in names if n.endswith("/"+leaf)]
+                  assert match, "No packaged icon layer: " + leaf
+                  hi = next(n for n in match if "xxxhdpi" in n)
+                  pixels = z.read(hi)
+                  assert pixels[:8] == b"\x89PNG\r\n\x1a\n", hi
+                  assert struct.unpack(">II",pixels[16:24]) == (432,432), hi
+                  proof = Path("test-artifact/launcher-proof")
+                  proof.mkdir(exist_ok=True)
+                  (proof / leaf).write_bytes(pixels)
+                  print(leaf, len(match), "densities; high-density layer 432x432")
+              (proof / "adaptive.xml").write_bytes(z.read(adaptive[0]))
+              assert any(n.startswith("assets/") for n in names)
+          PY
+          "$tools/aapt" dump resources "$apk" | grep -E 'mipmap/.*(icon|foreground|background)' > "$RUNNER_TEMP/icon-resources.log" || true
+          cp "$apk" test-artifact/
+          cp LICENSE LICENSING.md docs/FIGHTER_VOICE_CREDITS.json test-artifact/
+          cp -R licenses test-artifact/
+          printf 'Source: https://github.com/%s/tree/%s\nDebug-signed official-preset candidate. Installing over a version signed by a different key may require a clean install; uninstalling can erase settings. This job neither creates tags nor publishes releases.\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" > test-artifact/TEST-README.txt
+          (cd test-artifact && sha256sum SmashFrnds-V4-Android-Touch.apk > SHA256SUMS.txt)
+          mkdir -p emulator-evidence
+          cp test-artifact/SmashFrnds-V4-Android-Touch.apk "$RUNNER_TEMP/SmashFrnds-V4.apk"
+          sha256sum "$apk" | cut -d' ' -f1 > emulator-evidence/APK_SHA256.txt
+          printf 'Source: %s\nTree: %s\n' "$GITHUB_SHA" "$(git rev-parse "HEAD^{tree}")" > emulator-evidence/BUILD_IDENTITY.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PNG verification dependency
+        run: python3 -m pip install 'Pillow==11.3.0'
+      - name: Install OCR for the redesigned controls
+        run: |
+          if ! command -v tesseract >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends tesseract-ocr
+          fi
+          tesseract --list-langs | grep -Fx eng
+      - name: Prepare same-run APK smoke probe
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          cat > "$RUNNER_TEMP/v4-smoke.sh" <<'BASH'
+          set -euo pipefail
+          pkg=io.github.tahashiburrahman.smashfrnds.v4submission
+          cleanup() {
+            adb logcat -d > emulator-evidence/final.log || true
+            adb exec-out screencap -p > emulator-evidence/final.png || true
+          }
+          trap cleanup EXIT
+          printf '%s  %s\n' "$(cat emulator-evidence/APK_SHA256.txt)" "$RUNNER_TEMP/SmashFrnds-V4.apk" | sha256sum -c -
+          timeout 90 adb install --no-incremental "$RUNNER_TEMP/SmashFrnds-V4.apk" | tee emulator-evidence/install.log
+          grep -Fx Success emulator-evidence/install.log
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          # WindowManager rotated the prior disposable emulator during Godot's
+          # first activity, recreating the fragment before its native startup finished.
+          # Settle the emulator's own display before the first application process.
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          # 20:9 wide phone in landscape; do not change density between launch and match.
+          adb shell wm size 1080x2400
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell wm user-rotation lock 1
+          adb shell wm fixed-to-user-rotation enabled
+          ready=0
+          for ((attempt=0; attempt<20; attempt++)); do
+            adb exec-out screencap -p > "$RUNNER_TEMP/prelaunch-display.png"
+            dims="$(python3 -c 'from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)' "$RUNNER_TEMP/prelaunch-display.png")"
+            if [[ "$dims" == "2400 1080" ]]; then
+              ready=$((ready+1))
+              if ((ready >= 2)); then break; fi
+            else
+              ready=0
+            fi
+            sleep 2
+          done
+          ((ready >= 2))
+          printf 'window before app start: %s\n' "$dims" | tee emulator-evidence/prelaunch-orientation.txt
+          adb shell am force-stop "$pkg"
+          adb logcat -c
+          timeout 60 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee emulator-evidence/launch.log
+          grep -Fx 'Status: ok' <(tr -d '\r' < emulator-evidence/launch.log)
+          for ((i=0; i<40; i++)); do
+            pid="$(adb shell pidof -s "$pkg" | tr -d '\r' || true)"
+            if [[ "$pid" =~ ^[0-9]+$ ]]; then
+              adb logcat -d --pid="$pid" > emulator-evidence/launch-game.log
+              if grep -q SMASHFRNDS_LAUNCH_START_READY emulator-evidence/launch-game.log; then break; fi
+            fi
+            sleep 2
+          done
+          wait_for_marker() {
+            local marker="$1" evidence="$2"
+            for ((i=0; i<30; i++)); do
+              [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]] || return 1
+              adb logcat -d --pid="$pid" > "$evidence"
+              if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' "$evidence"; then return 1; fi
+              if grep -Fq "$marker" "$evidence"; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          capture_wide() {
+            adb exec-out screencap -p > "$1"
+            python3 -c 'from PIL import Image; import sys; assert Image.open(sys.argv[1]).size == (2400,1080)' "$1"
+          }
+          cat > "$RUNNER_TEMP/find-button.py" <<'PY'
+          import csv
+          import re
+          import subprocess
+          import sys
+          from collections import defaultdict
+          from io import BytesIO
+          from PIL import Image
+
+          screenshot, target = sys.argv[1:]
+          im = Image.open(screenshot).convert("RGB")
+          assert im.size == (2400, 1080), im.size
+          regions = {
+              "START": (940, 792, 1460, 1025),
+              "READY": (230, 710, 1100, 1000),
+              "START MATCH": (1640, 765, 2390, 1020),
+          }
+          expected = re.sub(r"[^A-Z0-9]", "", target)
+          l, t, r, b = regions[target]
+          cropped = im.crop((l, t, r, b))
+          png = BytesIO()
+          cropped.save(png, "PNG")
+          # The CTA can shift with real Android safe areas and italic font hinting.
+          # Find its large amber face rather than relying on OCR alone.
+          if target == "START MATCH":
+              from PIL import ImageFilter
+              rgb = cropped.resize((190, 58))
+              mask = Image.new("L", rgb.size)
+              mask.putdata([255 if r > 155 and g > 93 and 31 < r-g < 105 and 22 < g-b < 106 else 0 for r,g,b in rgb.getdata()])
+              mask = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
+              seen = set()
+              candidates = []
+              for yy in range(mask.height):
+                  for xx in range(mask.width):
+                      origin = (xx, yy)
+                      if origin in seen or not mask.getpixel(origin):
+                          continue
+                      queue = [origin]
+                      seen.add(origin)
+                      for x,y in queue:
+                          for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                              if 0 <= nx < mask.width and 0 <= ny < mask.height and (nx,ny) not in seen and mask.getpixel((nx,ny)):
+                                  seen.add((nx,ny))
+                                  queue.append((nx,ny))
+                      left, right = min(x for x,y in queue), max(x for x,y in queue)
+                      top, bottom = min(y for x,y in queue), max(y for x,y in queue)
+                      width, height = right-left+1, bottom-top+1
+                      if 55 <= width <= 105 and 12 <= height <= 32 and len(queue) >= width * height * 0.40:
+                          candidates.append((left,top,right,bottom))
+              if len(candidates) == 1:
+                  left,top,right,bottom = candidates[0]
+                  print(l+round((left+right+1)*cropped.width/(2*mask.width)), t+round((top+bottom+1)*cropped.height/(2*mask.height)))
+                  sys.exit(0)
+          import os
+          ocr_env = dict(os.environ, OMP_THREAD_LIMIT="1")
+          for mode in ("11", "7", "6", "12"):
+              try:
+                  result = subprocess.run(
+                      ["tesseract", "stdin", "stdout", "--psm", mode, "tsv"],
+                      input=png.getvalue(), capture_output=True, check=True, timeout=15, env=ocr_env)
+              except subprocess.TimeoutExpired:
+                  continue
+              lines = defaultdict(list)
+              for row in csv.DictReader(result.stdout.decode().splitlines(), delimiter="\t"):
+                  token = re.sub(r"[^A-Z0-9]", "", row["text"].upper())
+                  if token and float(row["conf"]) >= 25:
+                      lines[tuple(row[key] for key in ("block_num","par_num","line_num"))].append((token, row))
+              hits = []
+              for line in lines.values():
+                  for first in range(len(line)):
+                      for last in range(first + 1, len(line) + 1):
+                          phrase = line[first:last]
+                          if "".join(token for token, _ in phrase) != expected:
+                              continue
+                          left = min(int(row["left"]) for _, row in phrase)
+                          top = min(int(row["top"]) for _, row in phrase)
+                          right = max(int(row["left"])+int(row["width"]) for _, row in phrase)
+                          bottom = max(int(row["top"])+int(row["height"]) for _, row in phrase)
+                          hits.append((l+(left+right)//2, t+(top+bottom)//2))
+              if len(hits) == 1:
+                  print(*hits[0])
+                  sys.exit(0)
+          sys.exit(f"Could not identify one {target} control in its safe search region")
+          PY
+          locate_button() {
+            local image="$1" name="$2" point
+            for ((i=0; i<20; i++)); do
+              capture_wide "$image"
+              if point="$(python3 "$RUNNER_TEMP/find-button.py" "$image" "$name")"; then
+                printf '%s\n' "$point"
+                return 0
+              fi
+              sleep 1
+            done
+            return 1
+          }
+          tap_button() {
+            local image="$1" name="$2" point x y
+            point="$(locate_button "$image" "$name")"
+            read -r x y <<< "$point"
+            printf '%s @ %s,%s\n' "$name" "$x" "$y" | tee -a emulator-evidence/GUIDED_TAPS.txt
+            adb shell input tap "$x" "$y"
+          }
+
+          wait_for_marker SMASHFRNDS_LAUNCH_START_READY emulator-evidence/launch-game.log
+          tap_button emulator-evidence/01-launch.png "START"
+          tap_button emulator-evidence/02-mode-and-arena.png "READY"
+          wait_for_marker SMASHFRNDS_ANDROID_MENU_READY emulator-evidence/fighter-select.log
+          capture_wide emulator-evidence/03a-roster-first.png
+          cat > "$RUNNER_TEMP/check-visible.py" <<'VISIBLE'
+          import subprocess
+          import sys
+          from io import BytesIO
+          import re
+          from PIL import Image, ImageOps
+          path, target, region = sys.argv[1:]
+          box = tuple(map(int, region.split(",")))
+          crop = Image.open(path).crop(box).convert("L")
+          crop = ImageOps.autocontrast(crop).resize((crop.width*2,crop.height*2))
+          b=BytesIO()
+          crop.save(b,"PNG")
+          for mode in ("7","11","6"):
+              out = subprocess.run(["tesseract","stdin","stdout","--psm",mode],
+                                   input=b.getvalue(),capture_output=True,timeout=6)
+              line = re.sub("[^A-Z0-9]", "",out.stdout.decode().upper())
+              if target in line:
+                  print(f"Visible {target}: {line}")
+                  sys.exit(0)
+          sys.exit(f"Could not confirm {target} in {path}")
+          VISIBLE
+          check_wide_text() {
+            local file="$1" text="$2" box="$3"
+            for ((i=0; i<5; i++)); do
+              capture_wide "$file"
+              if python3 "$RUNNER_TEMP/check-visible.py" "$file" "$text" "$box"; then return 0; fi
+              sleep 0.5
+            done
+            return 1
+          }
+          check_wide_text emulator-evidence/03a-roster-first.png 01OF20 800,665,1400,793
+          # Glyph-only Previous. The full-bleed picker shifts the original
+          # rectangle by the documented capped 300 logical px safe reflow.
+          timeout 8 adb shell input tap 105 898
+          check_wide_text emulator-evidence/03b-roster-last.png 20OF20 800,665,1400,793
+          python3 "$RUNNER_TEMP/check-visible.py" emulator-evidence/03b-roster-last.png GHUM 350,535,900,628
+          tap_button emulator-evidence/03-fighter-select.png "START MATCH"
+          wait_for_marker SMASHFRNDS_ANDROID_MATCH_READY emulator-evidence/offline-match.log
+          sleep 2
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          adb logcat -d --pid="$pid" > emulator-evidence/full-guided-session.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/full-guided-session.log; then exit 1; fi
+          capture_wide emulator-evidence/04-offline-match.png
+          python3 - emulator-evidence/04-offline-match.png <<'ARENA_CHECK'
+          import sys
+          from PIL import Image, ImageStat
+          image = Image.open(sys.argv[1]).convert("RGB")
+          assert image.size == (2400, 1080), image.size
+          # HUD is at the top and the touch UI is mostly low. Use mid-height
+          # slices away from both so a HUD over a blank stage cannot pass.
+          boxes = (
+              ("left edge", (12, 265, 186, 540), 9.0),
+              ("main arena", (625, 285, 1745, 610), 17.0),
+              ("right edge", (2214, 265, 2388, 540), 9.0),
+          )
+          for name, box, minimum in boxes:
+              crop = image.crop(box)
+              spread = max(ImageStat.Stat(crop).stddev)
+              darkest = sum(max(p) < 13 for p in crop.getdata()) / (crop.width * crop.height)
+              print(f"{name} texture={spread:.1f} nearly-black={darkest:.1%}")
+              assert spread >= minimum and darkest < 0.40, f"Missing authored arena at {name}"
+          ARENA_CHECK
+          check_wide_text emulator-evidence/04-match-ghum.png GHUM 220,22,652,135
+          # Capture a real touch interaction; no QA feature or behavior changes
+          # to the exact APK. These centers follow the known 20:9 render.
+          capture_wide emulator-evidence/05-before-touch.png
+          timeout 8 adb shell input tap 300 569
+          capture_wide emulator-evidence/06-after-jump-tap.png
+          timeout 8 adb shell input swipe 425 765 425 765 350
+          capture_wide emulator-evidence/07-after-move-hold.png
+          [[ "$(adb shell pidof -s "$pkg" | tr -d '\r')" == "$pid" ]]
+          adb logcat -d --pid="$pid" > emulator-evidence/input-session.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal' emulator-evidence/input-session.log; then exit 1; fi
+          printf '%s\n' 'exact_apk=pass cold_start=pass roster_20=pass ghum_match=pass arena_art=pass input_captures=needs_visual_review' > emulator-evidence/APK_RUNTIME_GATE.txt
+          source tests/android_v410_mixed_smoke.sh
+          BASH
+          bash -n "$RUNNER_TEMP/v4-smoke.sh"
+
+      - name: Enable hardware-accelerated emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+
+      - name: Boot a bounded Android 14 emulator
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          sysimage='system-images;android-34;google_apis;x86_64'
+          manager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)"
+          if [[ ! -x "$manager" ]]; then
+            curl -fLsS --retry 2 --max-time 95 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-clt.zip"
+            unzip -q "$RUNNER_TEMP/android-clt.zip" -d "$RUNNER_TEMP/android-clt"
+            manager="$RUNNER_TEMP/android-clt/cmdline-tools/bin/sdkmanager"
+          fi
+          avdmanager="${manager%/*}/avdmanager"
+          test -x "$manager" && test -x "$avdmanager"
+          export PATH="$sdk/platform-tools:$sdk/emulator:${manager%/*}:$PATH"
+          hostlog="$GITHUB_WORKSPACE/emulator-evidence/emulator-host.log"
+          if [[ ! -x "$sdk/emulator/emulator" || ! -f "$sdk/system-images/android-34/google_apis/x86_64/system.img" ]]; then
+            timeout -k 10s 240s "$manager" --sdk_root="$sdk" emulator platform-tools "$sysimage" 2>&1 | tee emulator-evidence/sdk-install.txt
+          fi
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/smash-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | timeout -k 5s 20s "$avdmanager" create avd --force --name smash-ci --package "$sysimage" --device pixel_2
+          export ANDROID_SERIAL=emulator-5554
+          timeout -k 5s 20s adb start-server
+          "$sdk/emulator/emulator" -avd smash-ci -port 5554 -accel on -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot >"$hostlog" 2>&1 &
+          ep=$!
+          finish_emu() {
+            timeout 8s adb emu kill >/dev/null 2>&1 || true
+            kill "$ep" 2>/dev/null || true
+          }
+          trap finish_emu EXIT
+          booted=0
+          for ((i=0; i<62; i++)); do
+            kill -0 "$ep" || { tail -80 "$hostlog"; exit 1; }
+            if [[ "$(timeout -k 1s 3s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then booted=1; break; fi
+            sleep 2
+          done
+          [[ $booted == 1 ]] || { tail -80 "$hostlog"; exit 1; }
+          timeout -k 8s 435s bash "$RUNNER_TEMP/v4-smoke.sh"
+
+
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-410-candidate-runtime-evidence
+          path: emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Confirm release-named payload is the tested APK
+        run: |
+          set -euo pipefail
+          grep -Fx 'exact_apk=pass cold_start=pass roster_20=pass ghum_match=pass arena_art=pass input_captures=needs_visual_review' emulator-evidence/APK_RUNTIME_GATE.txt
+          grep -E '^SMASHFRNDS_ANDROID_LAN_EMULATOR_RESULT .* neutral=pass$' test-artifact/LAN_RESULT.txt
+          cd test-artifact
+          sha256sum -c SHA256SUMS.txt
+          printf '%s  %s\n' "$(cat ../emulator-evidence/APK_SHA256.txt)" SmashFrnds-V4-Android-Touch.apk | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-410-candidate-build-logs
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmashFrnds-4.1.0-Android-candidate
+          path: test-artifact/
+          if-no-files-found: error
+          retention-days: 14
