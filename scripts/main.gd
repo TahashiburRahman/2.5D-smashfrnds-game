@@ -73,6 +73,7 @@ var storm_visible_tick := 0
 var arena_wings: ArenaWings
 var arena_feather: ArenaWings
 const Marquee = preload("res://scripts/arena_marquee.gd")
+const Ringside = preload("res://scripts/ringside_ui.gd")
 const ArenaSwipe = preload("res://scripts/arena_swipe.gd")
 const SetupBackdrop = preload("res://shaders/arena_marquee_backdrop.gdshader")
 const ARENA_ACCENTS := {
@@ -807,6 +808,7 @@ func show_match_setup() -> void:
 
 	var title := text_at(card,"MATCH SETUP",Vector2(54,21),58)
 	Marquee.title(title,58)
+	Ringside.mount(card,Ringside.Cut.HEADER,1)
 	title.add_theme_color_override("font_color",Color("f4daab"))
 	muted_at(card,"01  /  MODE & ARENA",Vector2(56,86),19)
 	rule(card,Rect2(36,126,1040,1),Color("4b605f"))
@@ -853,7 +855,7 @@ func show_match_setup() -> void:
 
 	var mode_group := ButtonGroup.new()
 	var mode_choices: Array[Button] = []
-	var mode_selected := ui_style(Color("533629"),Color("eab675"))
+	var mode_selected := ui_style(Color("12515a"),Ringside.AQUA)
 	mode_selected.set_border_width_all(2)
 	var mode_holder := Control.new()
 	mode_holder.name = &"SetupModeChoices"
@@ -970,6 +972,7 @@ func show_menu() -> void:
 	shell.name = &"PickerShell"
 	var picker_title := text_at(shell,"HERO SELECT",Vector2(24,1),48)
 	Marquee.title(picker_title,48)
+	Ringside.mount(shell,Ringside.Cut.HEADER)
 	muted_at(shell,"02  /  CHOOSE YOUR FIGHTERS",Vector2(27,57),19)
 	var audio := button_at(shell,"AUDIO",Rect2(696,18,76,64) if uses_touch_ui() else Rect2(890,18,144,64),open_audio_settings.bind(menu))
 	audio.name = &"MenuAudioSettings"
@@ -992,6 +995,8 @@ func show_menu() -> void:
 	var p2_color := Color("efab91")
 	var left_card := panel(poster,Rect2(58,7,323,278),Color("182530"))
 	var right_card := panel(poster,Rect2(484,7,323,278),Color("182530"))
+	Ringside.mount(left_card,Ringside.Cut.DUEL)
+	Ringside.mount(right_card,Ringside.Cut.DUEL,1)
 	for card in [left_card,right_card]:
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var p1_trim := rule(left_card,Rect2(11,0,301,3),p1_color)
@@ -1057,7 +1062,7 @@ func show_menu() -> void:
 	pick2.hide()
 
 	var setup := panel(shell,Rect2(908,105,288,438),Color("202423"))
-	text_at(setup,"Match setup",Vector2(18,12),24)
+	Marquee.title(text_at(setup,"Match setup",Vector2(18,8),24),30)
 	rule(setup,Rect2(18,50,252,1),Color("535852"))
 	muted_at(setup,"Mode",Vector2(18,65),16)
 	if uses_touch_ui():
@@ -1669,6 +1674,10 @@ func create_hud(stage_name: String) -> void:
 		hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		health_values.append(hp_label)
 		health_bars.append(make_health_bar(card,Rect2(94,76,214,16)))
+		Ringside.mount(card,Ringside.Cut.CORNER,i)
+		Ringside.mount(health_bars[i],Ringside.Cut.TICKS)
+		Marquee.title(stats[i],24)
+		Marquee.title(hp_label,24)
 		if recovery_active:
 			var recovery_status := text_at(card,"",Vector2(94,48),15)
 			recovery_status.name = &"RecoveryStatus"
@@ -1683,6 +1692,8 @@ func create_hud(stage_name: String) -> void:
 	var name_label := text_at(center,stage_name,Vector2(0,38 if touch_hud else 43),16 if touch_hud else 18)
 	name_label.size.x = 280
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Ringside.mount(center,Ringside.Cut.CLOCK)
+	Marquee.title(clock_label,32 if touch_hud else 37)
 	if touch_hud:
 		mobile_controls = MobileControls.new()
 		if is_instance_valid(mobile_ui):
@@ -1862,11 +1873,11 @@ func resolve_command_contact(attacker,target_box: Rect2,source: Vector2) -> void
 	if target.invuln > 0:
 		return
 	if target.guard and target.facing == -direction:
-		impact(point,true,tint,true)
+		impact(point,true,tint,true,direction)
 		return
 	var before: float = target.damage
 	if target.receive_hit(40.0,direction,true,0.85,true):
-		impact(point,true,tint)
+		impact(point,true,tint,false,direction,target.health()<=0.0)
 		damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,true)
 
 func resolve_strike(attacker, heavy: bool) -> void:
@@ -1953,7 +1964,7 @@ func apply_combat_hit(attacker,target,move: Dictionary,heavy: bool,direction: in
 	var hit_tint := Color.WHITE
 	if heavy and not blocked and attacker.fighter_id in ["blaze","meilin"]:
 		hit_tint = Color(str(attacker.profile["tint"]))
-	impact(target.position+Geometry.BODY_CENTER,heavy,hit_tint,blocked)
+	impact(target.position+Geometry.BODY_CENTER,heavy,hit_tint,blocked,direction,target.health()<=0.0)
 	damage_popup(target.position+Vector2(0,-Geometry.BODY_SIZE.y),target.damage-before,heavy)
 
 func network_taal_hud_state(_slot: int) -> int:
@@ -1994,23 +2005,12 @@ func area_flash(point: Vector2,reach: float,tint: Color) -> void:
 	tween.tween_property(ring,"modulate:a",0.0,0.30)
 	tween.chain().tween_callback(ring.queue_free)
 
-func impact(point: Vector2, heavy: bool,tint: Color = Color.WHITE,blocked: bool = false) -> void:
+func impact(point: Vector2, heavy: bool,tint: Color = Color.WHITE,blocked: bool = false,direction: int = 1,finishing: bool = false) -> void:
 	battle_audio.play_hit(heavy,blocked)
-	var flash := Polygon2D.new()
-	var vertices := PackedVector2Array()
-	for i in range(16):
-		var radius := (32.0 if heavy else 20.0) if i%2==0 else 7.0
-		vertices.append(Vector2.from_angle(i*TAU/16.0)*radius)
-	flash.polygon = vertices
+	var flash := preload("res://scripts/contact_ink.gd").new()
 	flash.position = point
-	flash.color = (Color("ffdb76") if heavy else Color("e5faff")) if tint==Color.WHITE else tint.lerp(Color.WHITE,0.28)
-	flash.z_index = 20
+	flash.setup(heavy,blocked,tint,direction,finishing,finish_motion_reduced())
 	stage_root.add_child(flash)
-	var tween := flash.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(flash,"scale",Vector2(1.8,1.8),0.16)
-	tween.tween_property(flash,"modulate:a",0.0,0.16)
-	tween.chain().tween_callback(flash.queue_free)
 
 func damage_popup(point: Vector2, amount: float, heavy: bool) -> void:
 	var popup := make_label("-%d HP" % roundi(amount),26 if heavy else 19)
@@ -2231,6 +2231,9 @@ func toggle_pause() -> void:
 	if ended:
 		return
 	paused = not paused
+	if paused:
+		for fighter in fighters:
+			fighter.clear_attack_link()
 	battle_audio.pause_round(paused)
 	if paused and is_instance_valid(fighter_dialogue):
 		fighter_dialogue.clear_caption()
@@ -2279,6 +2282,8 @@ func show_finish_banner(heading: String, knockout: bool, reduced_motion: bool) -
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	banner.size = Vector2(524,104)
+	Ringside.mount(card,Ringside.Cut.FINISH)
+	Marquee.title(banner,78)
 	if not reduced_motion:
 		card.position.y -= 13.0
 		card.modulate.a = 0.65
@@ -2379,3 +2384,5 @@ func finish_match(authority_winner: int = -2) -> void:
 	else:
 		button_at(p,"REMATCH",Rect2(532,54,302,67),request_match)
 	button_at(p,"MAIN MENU",Rect2(850,54,210,67),show_menu)
+	Ringside.mount(p,Ringside.Cut.RESULT)
+	Marquee.title(title,35)

@@ -49,6 +49,10 @@ var drop_left := 0.0
 var jumps := 2
 var coyote := 0.0
 var jump_buffer := 0.0
+# A short, single-entry queue, measured on the authoritative physics clock.
+const LINK_TICKS := 5
+var queued_attack: StringName = &""
+var queued_until := -1
 var shadow: Polygon2D
 const CpuDifficulty = preload("res://scripts/cpu_difficulty.gd")
 var bot_difficulty := CpuDifficulty.Level.NORMAL
@@ -197,6 +201,10 @@ func action(name: String, held: bool = false) -> bool:
 	var key := "p%d_%s" % [player,name]
 	return Input.is_action_pressed(key) if held else Input.is_action_just_pressed(key)
 
+func clear_attack_link() -> void:
+	queued_attack = &""
+	queued_until = -1
+
 func can_drop_through_platform() -> bool:
 	return is_on_floor() and position.y < floor_y-35
 
@@ -324,6 +332,7 @@ func bot_controls() -> float:
 
 func _physics_process(delta: float) -> void:
 	if not active:
+		clear_attack_link()
 		clear_command()
 		return
 	command_tick += 1
@@ -332,6 +341,7 @@ func _physics_process(delta: float) -> void:
 		shadow_echo.tick(delta)
 	damage = clampf(damage+statuses.tick(delta),0.0,MAX_HP)
 	if health() <= 0.0:
+		clear_attack_link()
 		clear_command()
 		return
 	reflect_left = maxf(0.0,reflect_left-delta)
@@ -391,6 +401,23 @@ func _physics_process(delta: float) -> void:
 			command_now = bool(external_command.call(available))
 		else:
 			command_now = command_sequence.feed(command_tick,down_pressed,light_now,not available)
+		# Buffer ordinary attacks only after command recognition so a queued jab
+		# cannot finish a special. A fresh button supersedes an older intention.
+		var interrupt := jump_now or jump_buffer>0 or down_now or down_pressed or dodge_now or guard_now
+		if interrupt or not is_on_floor() or stun>0 or dodge_left>0 or statuses.locked() or statuses.has("root") or not command_move.is_empty() or command_now:
+			clear_attack_link()
+		elif light_now or heavy_now:
+			clear_attack_link()
+			if attack_cd>0 and attack_cd<=LINK_TICKS*delta and (attack_left<=0 or attack_fired):
+				queued_attack = &"heavy" if heavy_now else &"light"
+				queued_until = command_tick + LINK_TICKS
+		elif command_tick>queued_until:
+			if queued_until>=0:
+				clear_attack_link()
+		elif attack_cd<=0 and attack_left<=0:
+			heavy_now = queued_attack == &"heavy"
+			light_now = queued_attack == &"light"
+			clear_attack_link()
 	if statuses.has("root") or statuses.locked():
 		jump_now = false
 		jump_buffer = 0.0
@@ -466,7 +493,10 @@ func _physics_process(delta: float) -> void:
 			art.animation = attack_clip(heavy_now)
 			art.set_frame_and_progress(0,0.0)
 		else:
-			velocity.x = move_toward(velocity.x,axis*move_speed*statuses.speed_factor(),2200*delta)
+			# Plant the lead foot sooner when a grounded player changes direction.
+			# Keep air control, top speed and CPU movement profiles unchanged.
+			var plant := not cpu and is_on_floor() and axis*velocity.x<0.0
+			velocity.x = move_toward(velocity.x,axis*move_speed*statuses.speed_factor(),(3200.0 if plant else 2200.0)*delta)
 			if jump_buffer > 0 and down_now and can_drop_through_platform():
 				jump_buffer = 0
 				coyote = 0
@@ -737,6 +767,7 @@ func receive_hit(amount: float, direction: int, heavy: bool, multiplier: float =
 	velocity = Vector2(direction*power,-power*0.47)
 	stun = 0.13 if blocked else clampf(0.21+damage*0.0015,0.21,0.65)
 	clear_command()
+	clear_attack_link()
 	attack_left = 0
 	strike_active_tick = false
 	dodge_left = 0
@@ -783,6 +814,7 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 		respawn_x = mid-exit_side*offset
 		respawn_facing = int(exit_side)
 	respawn_epoch += 1
+	clear_attack_link()
 	clear_command()
 	clear_shadow_echo()
 	reflect_left = 0.0
