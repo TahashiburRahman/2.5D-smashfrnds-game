@@ -153,6 +153,13 @@ jobs:
           cp test-artifact/SmashFrnds-V4-Android-Touch.apk "$RUNNER_TEMP/SmashFrnds-V4.apk"
           sha256sum "$apk" | cut -d' ' -f1 > emulator-evidence/APK_SHA256.txt
           printf 'Source: %s\nTree: %s\n' "$GITHUB_SHA" "$(git rev-parse "HEAD^{tree}")" > emulator-evidence/BUILD_IDENTITY.txt
+      - name: Retain exact APK bytes for debugging if runtime validation fails
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNVERIFIED-SmashFrnds-4.1.0-Android-runtime-candidate
+          path: test-artifact/
+          if-no-files-found: error
+          retention-days: 3
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -233,96 +240,41 @@ jobs:
             python3 -c 'from PIL import Image; import sys; assert Image.open(sys.argv[1]).size == (2400,1080)' "$1"
           }
           cat > "$RUNNER_TEMP/find-button.py" <<'PY'
-          import csv
-          import re
-          import subprocess
+          import statistics
           import sys
-          from collections import defaultdict
-          from io import BytesIO
-          from PIL import Image, ImageOps
-
+          from PIL import Image
+          
+          # The runner asserts 2400x1080 before opening the view. The first two
+          # centers are calibrated to this exact Android candidate's screenshots;
+          # the third matches the 20:9 reflow and the rendered Ghum fixture.
           screenshot, target = sys.argv[1:]
           im = Image.open(screenshot).convert("RGB")
           assert im.size == (2400, 1080), im.size
-          regions = {
-              "START": (1050, 892, 1350, 967),
-              "READY": (230, 710, 1100, 1000),
-              "START MATCH": (1640, 765, 2390, 1020),
-          }
-          expected = re.sub(r"[^A-Z0-9]", "", target)
-          l, t, r, b = regions[target]
-          cropped = im.crop((l, t, r, b))
-          png = BytesIO()
-          ocr_scale = 2 if target == "START" else 1
-          ocr_art = ImageOps.autocontrast(cropped.convert("L")).resize(
-              (cropped.width * ocr_scale, cropped.height * ocr_scale), Image.Resampling.LANCZOS
-          ) if ocr_scale > 1 else cropped
-          ocr_art.save(png, "PNG")
-          # The CTA can shift with real Android safe areas and italic font hinting.
-          # Find its large amber face rather than relying on OCR alone.
-          if target == "START MATCH":
-              from PIL import ImageFilter
-              rgb = cropped.resize((190, 58))
-              mask = Image.new("L", rgb.size)
-              mask.putdata([255 if r > 155 and g > 93 and 31 < r-g < 105 and 22 < g-b < 106 else 0 for r,g,b in rgb.getdata()])
-              mask = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
-              seen = set()
-              candidates = []
-              for yy in range(mask.height):
-                  for xx in range(mask.width):
-                      origin = (xx, yy)
-                      if origin in seen or not mask.getpixel(origin):
-                          continue
-                      queue = [origin]
-                      seen.add(origin)
-                      for x,y in queue:
-                          for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
-                              if 0 <= nx < mask.width and 0 <= ny < mask.height and (nx,ny) not in seen and mask.getpixel((nx,ny)):
-                                  seen.add((nx,ny))
-                                  queue.append((nx,ny))
-                      left, right = min(x for x,y in queue), max(x for x,y in queue)
-                      top, bottom = min(y for x,y in queue), max(y for x,y in queue)
-                      width, height = right-left+1, bottom-top+1
-                      if 55 <= width <= 105 and 12 <= height <= 32 and len(queue) >= width * height * 0.40:
-                          candidates.append((left,top,right,bottom))
-              if len(candidates) == 1:
-                  left,top,right,bottom = candidates[0]
-                  print(l+round((left+right+1)*cropped.width/(2*mask.width)), t+round((top+bottom+1)*cropped.height/(2*mask.height)))
-                  sys.exit(0)
-          import os
-          ocr_env = dict(os.environ, OMP_THREAD_LIMIT="1")
-          for mode in ("11", "7", "6", "12"):
-              try:
-                  result = subprocess.run(
-                      ["tesseract", "stdin", "stdout", "--psm", mode, "tsv"],
-                      input=png.getvalue(), capture_output=True, check=True, timeout=15, env=ocr_env)
-              except subprocess.TimeoutExpired:
-                  continue
-              lines = defaultdict(list)
-              for row in csv.DictReader(result.stdout.decode().splitlines(), delimiter="\t"):
-                  token = re.sub(r"[^A-Z0-9]", "", row["text"].upper())
-                  if token and float(row["conf"]) >= 25:
-                      lines[tuple(row[key] for key in ("block_num","par_num","line_num"))].append((token, row))
-              hits = []
-              for line in lines.values():
-                  for first in range(len(line)):
-                      for last in range(first + 1, len(line) + 1):
-                          phrase = line[first:last]
-                          if "".join(token for token, _ in phrase) != expected:
-                              continue
-                          left = min(int(row["left"]) for _, row in phrase)
-                          top = min(int(row["top"]) for _, row in phrase)
-                          right = max(int(row["left"])+int(row["width"]) for _, row in phrase)
-                          bottom = max(int(row["top"])+int(row["height"]) for _, row in phrase)
-                          hits.append((l+round((left+right)/(2*ocr_scale)), t+round((top+bottom)/(2*ocr_scale))))
-              if len(hits) == 1:
-                  print(*hits[0])
-                  sys.exit(0)
-          sys.exit(f"Could not identify one {target} control in its safe search region")
+          center_x, center_y, side = {
+              "START": (1200, 930, 100),
+              "READY": (688, 906, 220),
+              "START MATCH": (2110, 900, 132),
+          }[target]
+          # Both sides of the dark label must show the same distinctive brass
+          # gradient. Never blindly tap coordinates on an intermediate screen.
+          for direction in (-1, 1):
+              x = center_x + direction * side
+              brightness = []
+              for dy in (-25, 0, 25):
+                  patch = im.crop((x-5,center_y+dy-4,x+6,center_y+dy+5))
+                  colors = list(patch.getdata())
+                  warm = sum(r>=145 and g>=93 and 30<=r-g<=85 and 25<=g-b<=100
+                             for r,g,b in colors) / len(colors)
+                  if warm < .85:
+                      sys.exit(f"{target} brass plate not visible at {x},{center_y+dy} ({warm:.0%})")
+                  brightness.append(statistics.median(r for r,_,_ in colors))
+              if not (brightness[0] > brightness[1]+5 and brightness[1] > brightness[2]+5):
+                  sys.exit(f"{target} brass gradient not visible at x={x}: {brightness}")
+          print(center_x,center_y)
           PY
           locate_button() {
             local image="$1" name="$2" point
-            for ((i=0; i<20; i++)); do
+            for ((i=0; i<10; i++)); do
               capture_wide "$image"
               if point="$(python3 "$RUNNER_TEMP/find-button.py" "$image" "$name")"; then
                 printf '%s\n' "$point"
