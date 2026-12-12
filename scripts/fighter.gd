@@ -877,6 +877,7 @@ func reset_after_fall(cross_arena: bool = false) -> void:
 	position = Vector2(respawn_x,spawn.y-100)
 	velocity = Vector2.ZERO
 	facing = respawn_facing
+	art.flip_h = facing < 0
 	jump_buffer = 0
 	coyote = 0
 	attack_elapsed = 0

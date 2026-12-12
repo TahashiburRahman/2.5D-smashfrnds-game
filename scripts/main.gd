@@ -2536,6 +2536,8 @@ func finish_match(authority_winner: int = -2) -> void:
 		lan.publish_finish(winner)
 	for f in fighters:
 		f.clear_shadow_echo()
+		# The final command has no next physics tick to retire its drawing.
+		f.command_fx.hide()
 		f.active = false
 		f.set_physics_process(false)
 		f.shield.hide()
