@@ -33,32 +33,38 @@ func _ready() -> void:
 	start.pressed.connect(_open_game.bind(true))
 	var lane := ColorRect.new()
 	lane.name = &"LaunchLoadingLane"
-	lane.color = Color("071422")
+	lane.color = Color.TRANSPARENT
 	lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lane.clip_contents = true
 	add_child(lane)
 	var status := Label.new()
 	status.text = "LOADING"
-	status.position = Vector2(5,20)
-	Marquee.title(status,27)
+	status.position = Vector2(4,27)
+	Marquee.title(status,30)
 	status.add_theme_color_override("font_color",Color("fff2d9"))
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lane.add_child(status)
 	var dash := TitanDash.new()
+	dash.duration = 3.0
+	dash.title_run = true
 	dash.name = &"LoadingTitanDash"
 	dash.position = Vector2(111,0)
-	dash.size = Vector2(273,76)
+	dash.size = Vector2(275,76)
 	lane.add_child(dash)
 	resized.connect(_layout.bind(art,start))
 	_layout(art,start)
 	if DisplayServer.get_name() != "headless":
 		var request := ResourceLoader.load_threaded_request(MAIN)
-		await get_tree().create_timer(dash.duration).timeout
-		if request == OK:
-			while ResourceLoader.load_threaded_get_status(MAIN) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				await get_tree().process_frame
-			if ResourceLoader.load_threaded_get_status(MAIN) == ResourceLoader.THREAD_LOAD_LOADED:
-				_preloaded_game = ResourceLoader.load_threaded_get(MAIN) as PackedScene
+		# The sprint is a presentation clock, not a fictitious loading percentage.
+		# If preload is slow, Titan keeps running short of the finish stripe.
+		while true:
+			var pending := request == OK and _load_status() == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+			dash.waiting_for_scene = pending
+			if not pending and dash.elapsed >= dash.duration:
+				break
+			await get_tree().process_frame
+		if request == OK and _load_status() == ResourceLoader.THREAD_LOAD_LOADED:
+			_preloaded_game = ResourceLoader.load_threaded_get(MAIN) as PackedScene
 	if not is_instance_valid(_preloaded_game):
 		_preloaded_game = load(MAIN) as PackedScene
 	if not is_instance_valid(_preloaded_game):
@@ -72,6 +78,9 @@ func _ready() -> void:
 	start.show()
 	start.grab_focus()
 	print("SMASHFRNDS_LAUNCH_START_READY")
+
+func _load_status() -> int:
+	return ResourceLoader.load_threaded_get_status(MAIN)
 
 func _layout(art: TextureRect, start: Button) -> void:
 	var safe := Rect2(Vector2.ZERO,size)

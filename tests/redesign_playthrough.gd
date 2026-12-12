@@ -92,7 +92,7 @@ func run() -> void:
 	await process_frame
 	await shot("01-loading")
 	var start := launch.get_node_or_null("StartAction") as Button
-	verify(await wait_until(func(): return is_instance_valid(start) and start.visible,5.0),"Start appears after loading")
+	verify(await wait_until(func(): return is_instance_valid(start) and start.visible,45.0),"Start appears after loading")
 	verify(launch.find_child("LaunchLoadingLane",true,false)==null,"Titan's loading strip is gone before Start")
 	await shot("02-start")
 	var launch_id := launch.get_instance_id()

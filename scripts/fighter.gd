@@ -20,6 +20,9 @@ const CommandInput = preload("res://scripts/command_input.gd")
 const CommandFx = preload("res://scripts/command_special_fx.gd")
 const CommandPose = preload("res://scripts/command_special_pose.gd")
 const MAX_HP := 100.0
+const REGEN_HP := 15.0
+const REGEN_COOLDOWN := 30.0
+var regen_cooldown := 0.0
 var command_sequence := CommandInput.new()
 var command_tick := 0
 var command_move: Dictionary = {}
@@ -215,6 +218,23 @@ func action(name: String, held: bool = false) -> bool:
 		return external_input.call(name, held)
 	var key := "p%d_%s" % [player,name]
 	return Input.is_action_pressed(key) if held else Input.is_action_just_pressed(key)
+
+# The match drives this only on the authoritative simulation, never on a guest.
+func can_regen() -> bool:
+	return active and not cpu and regen_cooldown <= 0.0 and health() > 0.0 and health() < MAX_HP
+
+func step_regen(delta: float, playable: bool = true) -> void:
+	# Sample even when locked: a held button must not become a later press.
+	var pressed := fresh_action("regen",64)
+	if not playable:
+		return
+	regen_cooldown = maxf(0.0,regen_cooldown-delta)
+	# Account for floating-point residue after 1800 physics frames.
+	if regen_cooldown < 0.000001:
+		regen_cooldown = 0.0
+	if pressed and can_regen():
+		damage = maxf(0.0,damage-REGEN_HP)
+		regen_cooldown = REGEN_COOLDOWN
 
 func finisher_ready() -> bool:
 	return not finisher_spent and finisher_charge >= Specials.FINISHER_HP

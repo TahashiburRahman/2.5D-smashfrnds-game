@@ -3,7 +3,7 @@ extends RefCounted
 const PORT := 27842
 signal message_received(data: PackedByteArray)
 # Both Forest decks move in this release; older terrain cannot pair safely.
-const VERSION := 10 # 9-bit session inputs and host-only finisher snapshots
+const VERSION := 11 # 10-bit session inputs; host sends both Regen timers
 const HELLO := 1
 const ACCEPT := 2
 const INPUT_FRAME := 3

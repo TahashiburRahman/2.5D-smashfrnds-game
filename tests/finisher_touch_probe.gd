@@ -34,7 +34,7 @@ func run() -> void:
 	root.add_child(c)
 	c.set_active(true)
 	var finish: Dictionary = Controls.BUTTONS.back()
-	check(finish.action == "p1_finisher" and Controls.BUTTONS.size()==9,"one distinct finisher")
+	check(finish.action == "p1_finisher" and Controls.BUTTONS.size()==10,"one distinct finisher")
 	for view in [Vector2(1280,720),Vector2(1600,720),Vector2(1280,960)]:
 		for mirror in [false,true]:
 			for scale_choice in [0,1,2]:

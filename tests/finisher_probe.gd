@@ -72,7 +72,7 @@ func run() -> void:
 	session.transport.hosting = true
 	session.transport.ready = true
 	session._apply_start(1,0,1,0,false)
-	send_edge(session,3,512)
+	send_edge(session,3,1024)
 	check(session.take_remote_edges()==0,"reject unknown bits")
 	send_edge(session,4,256)
 	send_edge(session,4,256)

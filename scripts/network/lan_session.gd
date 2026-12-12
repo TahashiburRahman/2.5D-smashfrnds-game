@@ -14,8 +14,8 @@ const PLAYER_EDGE := 21
 const CLIPS := [&"idle",&"run",&"jump",&"fall",&"light_attack",&"heavy_attack",&"block",&"dodge",&"hit",&"knockout"]
 const MAX_PROJECTILES := 16
 const MAX_U32 := 0xffffffff
-const ACTIONS := ["left", "right", "jump", "down", "light", "heavy", "block", "dodge", "finisher"]
-const SESSION_MASK := 0x1ff
+const ACTIONS := ["left", "right", "jump", "down", "light", "heavy", "block", "dodge", "finisher", "regen"]
+const SESSION_MASK := 0x3ff
 const MAX_HP := 100.0
 const MAX_SECONDS := 180.0
 const COORD_LIMIT := 16384.0
@@ -27,7 +27,8 @@ const TAAL_PHASE_MS := 1200
 const TAAL_PHASE_MASK := 2047
 const TAAL_OPEN_FLAG := 1 << 11
 const TAAL_HEAVY_SHIFT := 12
-const SNAPSHOT_HEADER_BYTES := 55
+const REGEN_MAX_MS := 30000
+const SNAPSHOT_HEADER_BYTES := 59
 const PROJECTILE_BYTES := 12
 
 enum Phase { LOBBY, MATCH, RESULTS, DISCONNECTED }
@@ -159,10 +160,12 @@ func start_match(fighter_one: int, fighter_two: int, arena: int, allow_recovery:
 		_apply_start(next_epoch, fighter_one, fighter_two, arena, allow_recovery)
 	return error
 
-func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_one: float, hp_two: float, seconds: float, poses: PackedByteArray = PackedByteArray([0,0,0,0,0,1]), shots: Array = [], reliable: bool = false, hud_state: PackedInt32Array = PackedInt32Array([0,0,0,0]), finishers: PackedByteArray = PackedByteArray([0,0])) -> Error:
+func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_one: float, hp_two: float, seconds: float, poses: PackedByteArray = PackedByteArray([0,0,0,0,0,1]), shots: Array = [], reliable: bool = false, hud_state: PackedInt32Array = PackedInt32Array([0,0,0,0]), finishers: PackedByteArray = PackedByteArray([0,0]), regen_ms: PackedInt32Array = PackedInt32Array([0,0])) -> Error:
 	if not transport.hosting or not transport.ready or phase != Phase.MATCH:
 		return ERR_UNAUTHORIZED
 	if tick <= last_snapshot_tick or tick < 0 or tick > MAX_U32 or not _valid_snapshot(position_one, position_two, hp_one, hp_two, seconds):
+		return ERR_INVALID_PARAMETER
+	if regen_ms.size() != 2 or regen_ms[0] < 0 or regen_ms[1] < 0 or regen_ms[0] > REGEN_MAX_MS or regen_ms[1] > REGEN_MAX_MS:
 		return ERR_INVALID_PARAMETER
 	if finishers.size()!=2 or not _valid_finishers(finishers,poses):
 		return ERR_INVALID_PARAMETER
@@ -179,6 +182,8 @@ func send_snapshot(tick: int, position_one: Vector2, position_two: Vector2, hp_o
 	packet[44] = shots.size()
 	packet[53] = finishers[0]
 	packet[54] = finishers[1]
+	packet.encode_u16(55,regen_ms[0])
+	packet.encode_u16(57,regen_ms[1])
 	for i in range(4):
 		packet.encode_u16(45 + i * 2,hud_state[i])
 	for i in range(shots.size()):
@@ -256,6 +261,9 @@ func _on_message(data: PackedByteArray) -> void:
 		var seconds := data.decode_float(34)
 		var poses := data.slice(38,44)
 		var shot_count := int(data[44])
+		var regen_ms := PackedInt32Array([data.decode_u16(55),data.decode_u16(57)])
+		if regen_ms[0] > REGEN_MAX_MS or regen_ms[1] > REGEN_MAX_MS:
+			return
 		var finishers := data.slice(53,55)
 		if not _valid_finishers(finishers,poses):
 			return
@@ -270,7 +278,7 @@ func _on_message(data: PackedByteArray) -> void:
 				return
 			shots.append([point, Color.hex(data.decode_u32(offset + 8))])
 		last_snapshot_tick = tick
-		latest_snapshot = {"tick": tick, "positions": [one, two], "hp": [hp_one, hp_two], "seconds": seconds, "poses": poses, "shots": shots, "hud_state": hud_state, "finishers":finishers}
+		latest_snapshot = {"tick": tick, "positions": [one, two], "hp": [hp_one, hp_two], "seconds": seconds, "poses": poses, "shots": shots, "hud_state": hud_state, "finishers":finishers, "regen_ms":regen_ms}
 
 func _apply_start(match_epoch: int, fighter_one: int, fighter_two: int, arena: int, allow_recovery: bool) -> void:
 	_reset_match_fields()

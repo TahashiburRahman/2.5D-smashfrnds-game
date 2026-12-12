@@ -119,6 +119,7 @@ var recovery_enabled := false
 var recovery_active := false
 var recovery_ready_at: Array[float] = [180.0,180.0]
 var recovery_labels: Array[Label] = []
+var regen_labels: Array[Label] = []
 var finisher_labels: Array[Label] = []
 var pick1: OptionButton
 var pick2: OptionButton
@@ -550,8 +551,8 @@ func bind_key(action: String, key: Key) -> void:
 		InputMap.action_add_event(action,event)
 
 func install_inputs() -> void:
-	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_G,"block":KEY_H,"dodge":KEY_R,"finisher":KEY_T}
-	var p2 := {"left":KEY_LEFT,"right":KEY_RIGHT,"jump":KEY_UP,"down":KEY_DOWN,"light":KEY_J,"heavy":KEY_K,"block":KEY_L,"dodge":KEY_U,"finisher":KEY_O}
+	var p1 := {"left":KEY_A,"right":KEY_D,"jump":KEY_W,"down":KEY_S,"light":KEY_F,"heavy":KEY_G,"block":KEY_H,"dodge":KEY_R,"finisher":KEY_T,"regen":KEY_Y}
+	var p2 := {"left":KEY_LEFT,"right":KEY_RIGHT,"jump":KEY_UP,"down":KEY_DOWN,"light":KEY_J,"heavy":KEY_K,"block":KEY_L,"dodge":KEY_U,"finisher":KEY_O,"regen":KEY_I}
 	for action in p1:
 		bind_key("p1_"+action,p1[action])
 	for action in p2:
@@ -775,6 +776,7 @@ func clear_match() -> void:
 	health_bars.clear()
 	recovery_labels.clear()
 	finisher_labels.clear()
+	regen_labels.clear()
 	recovery_active = false
 	finish_banner = null
 	guide_open = false
@@ -1594,7 +1596,8 @@ func show_loading() -> void:
 	stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var loading := muted_at(composition,"LOADING MATCH",Vector2(369,646),22)
 	Marquee.title(loading,22)
-	var lane := rule(composition,Rect2(535,618,339,62),Color("#071422"))
+	loading.add_theme_color_override("font_color",Color("fff2d9"))
+	var lane := rule(composition,Rect2(535,618,339,62),Color.TRANSPARENT)
 	lane.name = &"MatchLoadingLane"
 	lane.clip_contents = true
 	var dash := preload("res://scripts/loading_titan_dash.gd").new()
@@ -1796,12 +1799,20 @@ func create_hud(stage_name: String) -> void:
 		Marquee.title(stats[i],24)
 		Marquee.title(hp_label,24)
 		if not touch_hud:
-			var meter := text_at(card,"",Vector2(94,35 if recovery_active else 41),18)
+			var meter := text_at(card,"",Vector2(94,35),18)
 			meter.name = &"FinisherStatus"
-			Marquee.title(meter,17 if recovery_active else 21)
+			Marquee.title(meter,17)
 			finisher_labels.append(meter)
+		var regen := text_at(card,"",Vector2(94,33 if touch_hud else 55),14)
+		regen.name = &"RegenStatus"
+		Marquee.title(regen,16)
+		regen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		regen_labels.append(regen)
 		if recovery_active:
-			var recovery_status := text_at(card,"",Vector2(94,48 if touch_hud else 55),15)
+			var recovery_status := text_at(card,"",Vector2(94,52 if touch_hud else 55),15)
+			if not touch_hud:
+				recovery_status.position.x = 199
+				Marquee.title(recovery_status,15)
 			recovery_status.name = &"RecoveryStatus"
 			recovery_status.add_theme_color_override("font_color",Color("a7ead0"))
 			recovery_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1958,6 +1969,17 @@ func update_hud() -> void:
 			var recovery_text := "HEAL: %ds" % remaining if remaining>0 else "HEAL: LAND HEAVY"
 			if recovery_labels[i].text!=recovery_text:
 				recovery_labels[i].text = recovery_text
+		if regen_labels.size() == 2:
+			var regen := regen_labels[i]
+			regen.visible = not f.cpu and hp > 0.0
+			var online: bool = lan != null and lan.is_lan_match()
+			var local_slot := 1 if online and lan.is_guest_match() else 0
+			var key := "" if uses_touch_ui() or (online and i != local_slot) else ("[Y] " if online or i == 0 else "[I] ")
+			var status := "%ds" % ceili(f.regen_cooldown) if f.regen_cooldown > 0.0 else ("FULL" if hp >= 100.0 else "+15")
+			var caption := key + "REGEN " + status
+			if regen.text != caption:
+				regen.text = caption
+				regen.add_theme_color_override("font_color", Color("72f1bd") if f.can_regen() else Color("bfccda"))
 		var health_text := "%d HP" % ceili(hp)
 		if health_values[i].text!=health_text:
 			health_values[i].text = health_text
@@ -2183,6 +2205,11 @@ func _physics_process(delta: float) -> void:
 		lan.tick()
 		if lan.is_guest_match():
 			return
+	if running and not ended and fighters.size() == 2:
+		var playable: bool = not paused and not match_loading and time_left > 0.0 and fighters[0].health() > 0.0 and fighters[1].health() > 0.0
+		for fighter in fighters:
+			if not fighter.cpu:
+				fighter.step_regen(delta,playable)
 	if running and not paused and not ended and is_instance_valid(stage_root):
 		if is_instance_valid(storm_rail) or is_instance_valid(forest_chain):
 			if lan and lan.is_lan_match():
@@ -2247,6 +2274,7 @@ func update_arena_control_visibility(delta: float) -> void:
 	if running and fighters.size()==2:
 		# Guests still send p1 input locally but play the second fighter.
 		var local_fighter = fighters[1 if lan and lan.is_guest_match() else 0]
+		mobile_controls.set_regen_state(local_fighter.health(),local_fighter.regen_cooldown)
 		mobile_controls.set_finisher(local_fighter.finisher_charge,local_fighter.finisher_ready(),local_fighter.finisher_spent)
 	var rects: Array[Rect2] = []
 	if running and not paused and active_art_stage.has("world_frame"):
@@ -2502,6 +2530,8 @@ func finish_match(authority_winner: int = -2) -> void:
 	# A fast K.O. must restore the arena caption in the same frame.
 	if finisher_lesson != null and finisher_lesson.is_valid():
 		finisher_lesson.custom_step(8.0)
+	for meter in regen_labels:
+		meter.hide()
 	for meter in finisher_labels:
 		meter.hide()
 	if is_instance_valid(fighter_dialogue):
