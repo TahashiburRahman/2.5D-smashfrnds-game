@@ -23,6 +23,10 @@
 
 ## Screenshots
 
+<img src="icon.png" width="112" alt="SmashFrnds app icon: Rivet and Aegis clashing">
+
+[Download the GitHub share artwork](docs/branding/smashfrnds-social-preview.jpg)
+
 | Start | Hero Select |
 | --- | --- |
 | ![SmashFrnds start screen and the redesigned roster artwork](docs/screenshots/v410-start.webp) | ![Hero Select cycles through matchups covering all 20 fighters](docs/screenshots/v410-hero-select.webp) |
