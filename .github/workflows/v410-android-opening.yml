@@ -1,0 +1,129 @@
+name: Capture SmashFrnds 4.1.0 Android cold start
+on:
+  push:
+    branches: ['qa/v410-android-opening-record']
+    paths: ['.github/workflows/v410-android-opening.yml']
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Fetch and verify the published 4.1.0 Android APK
+        run: |
+          set -euo pipefail
+          mkdir -p emulator-evidence
+          apk="$RUNNER_TEMP/SmashFrnds-V4.apk"
+          curl -fLsS --retry 3 --max-time 180 'https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/download/v4.1.0/SmashFrnds-V4-Android-Touch.apk' -o "$apk"
+          echo "e451608964769d97881e344a015572bf35afaccabc2f8f604ab20ca6089526a9  $apk" | sha256sum -c -
+          sha256sum "$apk" | cut -d' ' -f1 > emulator-evidence/APK_SHA256.txt
+          if ! command -v ffprobe >/dev/null; then sudo apt-get update -q && sudo apt-get install -y ffmpeg; fi
+      - name: Prepare continuous native screen recording
+        run: |
+          cat > "$RUNNER_TEMP/v4-smoke.sh" <<'SCRIPT'
+          set -euo pipefail
+          apk="$RUNNER_TEMP/SmashFrnds-V4.apk"
+          pkg=io.github.tahashiburrahman.smashfrnds.v4submission
+          record=/sdcard/smash-opening.mp4
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell wm size 1080x2400
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell wm user-rotation lock 1
+          adb shell wm fixed-to-user-rotation enabled
+          adb install --no-incremental "$apk" | tee emulator-evidence/install.txt
+          grep -Fx Success emulator-evidence/install.txt
+          adb shell am force-stop "$pkg"
+          adb logcat -c
+          adb shell rm -f "$record"
+          event(){ printf '%s %s\n' "$(date -u +%FT%T.%NZ)" "$1" | tee -a emulator-evidence/events.txt; }
+          event RECORD_REQUEST
+          adb shell screenrecord --size 1600x720 --bit-rate 2200000 --time-limit 24 "$record" > emulator-evidence/screenrecord.log 2>&1 &
+          recording=$!
+          for i in {1..20}; do adb shell pidof screenrecord >/dev/null 2>&1 && break; sleep .1; done
+          adb shell pidof screenrecord
+          sleep .35
+          event AM_START
+          timeout 15 adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee emulator-evidence/launch.txt || true
+          pid=$(adb shell pidof -s "$pkg" | tr -d '\r' || true)
+          if [[ "$pid" =~ ^[0-9]+$ ]]; then
+           for i in {1..28}; do
+             adb logcat -d --pid="$pid" > emulator-evidence/start.log
+             grep -q SMASHFRNDS_LAUNCH_START_READY emulator-evidence/start.log && break
+             sleep .25
+           done
+           if grep -q SMASHFRNDS_LAUNCH_START_READY emulator-evidence/start.log; then
+             event START_TAP
+             adb shell input tap 1200 930
+             sleep 1.25
+             adb exec-out screencap -p > emulator-evidence/mode-and-arena.png
+           fi
+          fi
+          timeout 32 tail --pid="$recording" -f /dev/null
+          wait "$recording"
+          event RECORD_COMPLETE
+          adb pull "$record" emulator-evidence/smashfrnds-android-opening.mp4
+          ffprobe -v error -show_streams -show_format -of json emulator-evidence/smashfrnds-android-opening.mp4 > emulator-evidence/ffprobe.json
+          python3 - <<'PY'
+          import json
+          q=json.load(open('emulator-evidence/ffprobe.json'))
+          tracks=[s for s in q['streams'] if s['codec_type']=='video']
+          assert tracks and tracks[0]['codec_name']=='h264',q
+          assert float(q['format']['duration'])>=6.0,q
+          PY
+          SCRIPT
+          bash -n "$RUNNER_TEMP/v4-smoke.sh"
+      - name: Enable hardware-accelerated emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+
+      - name: Boot a bounded Android 14 emulator
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?}"
+          sysimage='system-images;android-34;google_apis;x86_64'
+          manager="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)"
+          if [[ ! -x "$manager" ]]; then
+            curl -fLsS --retry 2 --max-time 95 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-clt.zip"
+            unzip -q "$RUNNER_TEMP/android-clt.zip" -d "$RUNNER_TEMP/android-clt"
+            manager="$RUNNER_TEMP/android-clt/cmdline-tools/bin/sdkmanager"
+          fi
+          avdmanager="${manager%/*}/avdmanager"
+          test -x "$manager" && test -x "$avdmanager"
+          export PATH="$sdk/platform-tools:$sdk/emulator:${manager%/*}:$PATH"
+          hostlog="$GITHUB_WORKSPACE/emulator-evidence/emulator-host.log"
+          if [[ ! -x "$sdk/emulator/emulator" || ! -f "$sdk/system-images/android-34/google_apis/x86_64/system.img" ]]; then
+            timeout -k 10s 240s "$manager" --sdk_root="$sdk" emulator platform-tools "$sysimage" 2>&1 | tee emulator-evidence/sdk-install.txt
+          fi
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/smash-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | timeout -k 5s 20s "$avdmanager" create avd --force --name smash-ci --package "$sysimage" --device pixel_2
+          export ANDROID_SERIAL=emulator-5554
+          timeout -k 5s 20s adb start-server
+          "$sdk/emulator/emulator" -avd smash-ci -port 5554 -accel on -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot >"$hostlog" 2>&1 &
+          ep=$!
+          finish_emu() {
+            timeout 8s adb emu kill >/dev/null 2>&1 || true
+            kill "$ep" 2>/dev/null || true
+          }
+          trap finish_emu EXIT
+          booted=0
+          for ((i=0; i<62; i++)); do
+            kill -0 "$ep" || { tail -80 "$hostlog"; exit 1; }
+            if [[ "$(timeout -k 1s 3s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then booted=1; break; fi
+            sleep 2
+          done
+          [[ $booted == 1 ]] || { tail -80 "$hostlog"; exit 1; }
+          timeout -k 8s 435s bash "$RUNNER_TEMP/v4-smoke.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v410-android-opening-evidence
+          path: emulator-evidence/
+          if-no-files-found: error
+          retention-days: 7
