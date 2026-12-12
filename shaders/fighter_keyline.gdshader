@@ -3,10 +3,13 @@ render_mode unshaded;
 
 // Lean, compression, reach and trailing cloth. All warps vanish at the soles.
 // Operate in cell space so mirroring is inherited from AnimatedSprite2D.
+uniform float cell_fit = 1.0;
 uniform vec4 pose = vec4(0.0);
 varying vec4 tint;
 
 void vertex() {
+	// Sprite origin is the foot anchor. Scale the quad, never the atlas UVs.
+	VERTEX *= cell_fit;
 	tint = COLOR;
 }
 

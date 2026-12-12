@@ -17,6 +17,20 @@ const STYLES := {
 	"taal": Vector4(1.60, 1.14, 0.96, 1.05)
 }
 
+# Optical corrections to unusually compact drawings, not fighter stats.
+# Compare heads, shoulders and torso widths, never a bow/hat or raised hand.
+# Columns: heavy draw/release (cells 10/11), then prone (cell 15).
+const CELL_FIT := {
+	"aegis": Vector3(1.07,0.95,1.35),
+	"dune": Vector3(1.14,1.0,1.0),
+	"meilin": Vector3(1.07,1.0,1.0),
+	"shade": Vector3(1.14,1.0,1.54),
+	"taal": Vector3(1.0,1.0,1.20),
+	"titan": Vector3(1.0,1.0,1.40),
+	"volt": Vector3(1.0,1.0,1.14),
+}
+
+var cell_fit := Vector3.ONE
 var art: AnimatedSprite2D
 var style: Vector4
 var ink: ShaderMaterial
@@ -34,7 +48,20 @@ func _init(sprite: AnimatedSprite2D, id: String) -> void:
 	style = STYLES.get(id, Vector4.ONE)
 	ink = sprite.material.duplicate()
 	art.material = ink
+	if CELL_FIT.has(id):
+		cell_fit = CELL_FIT[id]
+		art.animation_changed.connect(_fit_cell)
+		art.frame_changed.connect(_fit_cell)
+		_fit_cell()
 	reduce_motion = "--smashfrnds-reduced-motion" in OS.get_cmdline_user_args()
+
+func _fit_cell() -> void:
+	var fit := 1.0
+	if art.animation == &"knockout":
+		fit = cell_fit.z
+	elif art.animation == &"heavy_attack":
+		fit = cell_fit.y if art.frame == 1 else cell_fit.x
+	ink.set_shader_parameter("cell_fit",fit)
 
 func _process(delta: float) -> void:
 	if reduce_motion or Graphics.preset == Graphics.PERFORMANCE or art.animation == &"knockout":
