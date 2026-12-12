@@ -265,7 +265,7 @@ func test_packaged_motion_arenas(game) -> void:
 		check(index >= 0,stage_id+" exists in the normal arena list")
 		if index < 0:
 			continue
-		var texture_path: String = game.FOREST_CHAIN_BACKGROUND if stage_id == "forest" else game.STORM_RAIL_BACKGROUND
+		var texture_path: String = preload("res://scripts/arena_stage_410.gd").art_path(stage_id)
 		check(ResourceLoader.exists(texture_path,"Texture2D"),stage_id+" moving background is present in this build")
 		game.selection = [1,0,1,index]
 		game.start_match()

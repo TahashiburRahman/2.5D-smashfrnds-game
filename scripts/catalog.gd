@@ -122,7 +122,8 @@ static func map_texture_path(stage: Dictionary) -> String:
 	return str(stage.get("path", MAP_ROOT + str(stage.get("file",""))))
 
 static func map_preview_texture(stage: Dictionary) -> Texture2D:
-	var art := load(map_texture_path(stage)) as Texture2D
+	var scenery := preload("res://scripts/arena_stage_410.gd").art_path(str(stage.id))
+	var art := load(scenery if ResourceLoader.exists(scenery,"Texture2D") else map_texture_path(stage)) as Texture2D
 	if not stage.has("preview_crop"):
 		return art
 	var preview := AtlasTexture.new()

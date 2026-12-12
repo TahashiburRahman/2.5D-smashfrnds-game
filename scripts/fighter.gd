@@ -72,6 +72,7 @@ var shield: Polygon2D
 const StatusEffects = preload("res://scripts/status_effects.gd")
 const Geometry = preload("res://scripts/combat_geometry.gd")
 const FighterKeyline = preload("res://shaders/fighter_keyline.tres")
+const FighterMotion = preload("res://scripts/fighter_motion.gd")
 var profile: Dictionary = {}
 var fighter_id := ""
 var statuses = StatusEffects.new()
@@ -128,6 +129,7 @@ func setup(data: Dictionary, frames: SpriteFrames, number: int, is_cpu: bool, po
 	art.flip_h = facing < 0
 	add_child(art)
 	art.play(&"idle")
+	add_child(FighterMotion.new(art, fighter_id))
 	shield = Polygon2D.new()
 	var points := PackedVector2Array()
 	for i in range(32):

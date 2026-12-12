@@ -30,13 +30,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 172,
-    "sha256": "a178bac1a44bd7f282a7d6eb4b98b054fa75a910facf54afba8b2a2a9c7486f3",
-    "source_sha256": "62fcce5fd8bc7b4c711e59d77abee5b867c0940ab263d084d6785c0eb63817b7",
+    "processing": "4.1.0 development: 16 new generated poses from the project fighter portrait. Trimmed, registered and packed on a transparent 4\u00d74 grid in Godot.",
+    "sha256": "3d1034abf17500f13326fc254b3f40f1ba60a9adc146ae040fb22e41226ba863",
+    "source_sha256": "30e5e022118761daf9716d45d781231a1d262cccdc2069f0156d8c633c9c92ca",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "dune": {
@@ -101,13 +100,12 @@
       256
     ],
     "display_cell_height": 172.8,
-    "processing": "Previously reviewed cleanup: detached alpha fragments removed; one-pixel transparent cell border.",
-    "removed_isolated_alpha_pixels": 573,
-    "sha256": "7d314e1ca57e530513ce0ca14b0871498f0a3a606ab675902a2aca3376a5c888",
-    "source_sha256": "a452d029cd440ac1abbe3196be5e2b050b4ea2b985034e102e14ce1d6b5e87a9",
+    "processing": "4.1.0 development: 16 new generated poses from the project fighter portrait. Trimmed, registered and packed on a transparent 4\u00d74 grid in Godot.",
+    "sha256": "bae4ddd58ec78df54f9382f79fa0ca442ceb9e8384e3ec90a882c85a98208d1f",
+    "source_sha256": "40f406474a259f381840fe0c9aebc0cb41d0928d226c3cd36fb9125e6dde8e6b",
     "source_size": [
-      1024,
-      1024
+      1254,
+      1254
     ]
   },
   "nyx": {

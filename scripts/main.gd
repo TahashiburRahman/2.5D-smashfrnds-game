@@ -1129,7 +1129,7 @@ func show_menu() -> void:
 	# Device pixel counts aren't a proxy for touch target size on high-DPI phones.
 	var compact_roster := uses_touch_ui() and (get_window().size.y <= 420 or Vector2(get_window().size).aspect() >= 1.7)
 	var fight_caption := "WI-FI LOBBY" if guided_wi_fi else ("START MATCH" if guided_setup else "FIGHT")
-	var fight := button_at(shell,fight_caption,Rect2(908,540,288,96) if compact_roster else Rect2(908,551,288,63),func():
+	var fight := button_at(shell,fight_caption,Rect2(908,551,288,96) if compact_roster else Rect2(908,551,288,63),func():
 		battle_audio.play_ui(&"confirm")
 		start_selected())
 	fight.name = &"FightAction"
@@ -1542,7 +1542,9 @@ func start_match() -> void:
 		background_path = STORM_RAIL_BACKGROUND
 	elif has_forest_chain:
 		background_path = FOREST_CHAIN_BACKGROUND
-	background.texture = load(background_path)
+	var scenery := preload("res://scripts/arena_stage_410.gd").art_path(str(stage.id))
+	var redesigned := panorama and ResourceLoader.exists(scenery,"Texture2D")
+	background.texture = load(scenery if redesigned else background_path)
 	if is_instance_valid(arena_wings):
 		# Match wings use native canvas drawing. The arena itself remains the only
 		# Sprite2D in the collision-aligned central rectangle on every platform.
@@ -1559,6 +1561,8 @@ func start_match() -> void:
 		background.scale = VIEW/background.texture.get_size()
 	background.z_index = -10
 	stage_root.add_child(background)
+	if redesigned:
+		preload("res://scripts/arena_stage_410.gd").install(stage_root,stage)
 	if is_instance_valid(arena_wings) and not panorama:
 		# Alpha feathers cover only the outer non-playable art margin, below HUD and fighters.
 		arena_feather = ArenaWings.new()
