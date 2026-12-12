@@ -2,6 +2,8 @@
 
 ## 4.1.0: Ringside
 
+**Final official release.** The original project is no longer actively maintained. Development can continue in community forks under the existing [licensing terms](LICENSING.md).
+
 ### Added
 
 - Expanded to 20 playable fighters and five arenas. Rivet, Kheya, Pivvi, Jori, Kiln, Nuri, Orrik, Benu and Ghum join the original roster. Each has their own moves, story and voiced lines.

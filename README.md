@@ -1,5 +1,7 @@
 # SmashFrnds
 
+> Active development has ended. **[4.1.0 · Ringside](https://github.com/TahashiburRahman/2.5D-smashfrnds-game/releases/tag/v4.1.0)** is the final official release. The source and downloads remain public. Community development can continue in forks; no further official releases or maintainer support are planned.
+
 **An original 2.5D platform fighter with 20 fighters and five arenas.** Win by knocking your rival down to zero HP. Play against the CPU, a local opponent, or a friend on the same Wi-Fi.
 
 ![Jori's ribbon hits Rivet, who closes the gap and counters with Overhaul](docs/screenshots/v410-gameplay.webp)
@@ -10,7 +12,7 @@
 
 ## Download V4 for all platforms
 
-**Current release: 4.1.0 · Ringside.**
+**Final official release: 4.1.0 · Ringside.**
 
 | Platform | Download | Install notes |
 | --- | --- | --- |
@@ -73,6 +75,8 @@ On phones, use the joystick and separate action buttons. Use **Pause → Edit To
 These are simulated or CI LAN tests, not verification of all physical-device combinations. In forced packet-loss testing, two dropped input samples could cause one command special to be missed; input recovered on the next neutral update. Bot balance tests do not establish human matchup balance.
 
 ## Development and credits
+
+Fork this repository and open `project.godot` in Godot 4.3 to get started. The project source code is [GPL-3.0-only](LICENSE). Check the [licensing scope](LICENSING.md) and included notices before reusing assets or redistributing a build.
 
 - [Repository handoff](AGENTS.md) · [Skill index](SKILLS.md) · [Development evidence](docs/V4_1_DEV_REVIEW.md)
 - Run `python3 tests/check_assets.py` and `godot --headless --path . --fixed-fps 60 --script tests/smoke_test.gd` after importing the project.

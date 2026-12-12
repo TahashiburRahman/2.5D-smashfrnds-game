@@ -1,11 +1,15 @@
 ---
 name: smashfrnds
-description: Resume and maintain the SmashFrnds Godot 4 fighting game. Use for combat, animations, graphics, balance, regression tests, GitHub changes, platform builds and stable releases.
+description: Study the completed SmashFrnds Godot 4 fighting game or work on a community fork. Use for combat, animations, graphics, balance, regression tests, GitHub changes, platform builds and stable releases.
 ---
 
 # SmashFrnds project skill
 
 Read the [4.1 development review](../../../docs/V4_1_DEV_REVIEW.md) first. The [health release skill](../smashfrnds-health-release/SKILL.md) covers an older baseline, not the V4 package. Repository and exact CI logs are authoritative. Do not replay the old chat or regenerate accepted assets.
+
+## Project status
+
+4.1.0 is the final official release. Use a community fork for new work and consult the [licensing scope](../../../LICENSING.md) before reusing assets or distributing builds. Do not treat the workflow below as authorization to publish changes upstream.
 
 ## Portfolio discovery
 
