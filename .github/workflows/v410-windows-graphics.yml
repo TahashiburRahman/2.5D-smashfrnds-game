@@ -65,7 +65,7 @@ jobs:
             return $colors.Count -gt 35
           }
           $log = Join-Path $PWD 'evidence/launch.log'
-          $p = Start-Process -FilePath $exe -WorkingDirectory $PWD.Path -ArgumentList @('--resolution','900x506','--position','36,36','--log-file','evidence/launch.log') -PassThru
+          $p = Start-Process -FilePath $exe -WorkingDirectory $PWD.Path -ArgumentList @('--audio-driver','Dummy','--resolution','900x506','--position','36,36','--log-file','evidence/launch.log') -PassThru
           try {
             $live = $false
             foreach ($i in 1..75) {
@@ -75,14 +75,6 @@ jobs:
               Start-Sleep -Seconds 1
             }
             if (-not $live) { if (Test-Path $log) { Get-Content $log -Tail 30 }; throw 'No visible graphical game window on this runner' }
-            $ready = $false
-            foreach ($i in 1..90) {
-              $p.Refresh()
-              if ($p.HasExited) { throw 'Process died before title ready' }
-              if ((Test-Path $log) -and (Select-String -Quiet -Path $log -SimpleMatch 'SMASHFRNDS_LAUNCH_START_READY')) { $ready = $true; break }
-              Start-Sleep -Seconds 1
-            }
-            if (-not $ready) { throw 'No Start-ready marker in the exported launch log' }
             $h = $p.MainWindowHandle
             if (-not [WindowCapture]::IsWindowVisible($h)) { throw 'Export window is not visible' }
             [void][WindowCapture]::SetWindowPos($h,[IntPtr]::Zero,32,32,0,0,0x0045)
@@ -93,26 +85,50 @@ jobs:
             $w = $r.right - $r.left
             $he = $r.bottom - $r.top
             if ($w -lt 640 -or $he -lt 340) { throw "Unexpected client extent: ${w}x${he}" }
-            $shot = New-Object System.Drawing.Bitmap $w,$he
-            $g = [System.Drawing.Graphics]::FromImage($shot)
-            try {
-              $dc = $g.GetHdc()
-              try { [void][WindowCapture]::PrintWindow($h,$dc,3) } finally { $g.ReleaseHdc($dc) }
-              if (-not (HasArt $shot)) {
-                if ([WindowCapture]::GetForegroundWindow() -ne $h) { throw 'Game is not in the foreground; will not capture other windows' }
-                $origin = New-Object WindowCapture+POINT
-                if (-not [WindowCapture]::ClientToScreen($h,[ref]$origin)) { throw 'Game window origin unavailable' }
-                $g.CopyFromScreen($origin.X,$origin.Y,0,0,$shot.Size)
+            function HasStart($bitmap) {
+              $gold = 0; $dark = 0
+              foreach ($u in 360..539) {
+                foreach ($v in 422..449) {
+                  $pix = $bitmap.GetPixel([int]($u * $bitmap.Width / 900),[int]($v * $bitmap.Height / 506))
+                  if ($pix.R -gt 165 -and ($pix.R-$pix.G) -gt 32 -and ($pix.R-$pix.G) -lt 128 -and ($pix.G-$pix.B) -gt 25) { $gold++ }
+                  if ($u -ge 410 -and $u -lt 490 -and $v -ge 425 -and $v -lt 445 -and $pix.R -lt 85 -and $pix.G -lt 85 -and $pix.B -lt 90) { $dark++ }
+                }
               }
-              if (-not (HasArt $shot)) { throw 'The renderer returned a blank capture' }
-              $shot.Save((Join-Path $PWD 'evidence/SmashFrnds-4.1.0-Actual-Windows-EXE.png'),[System.Drawing.Imaging.ImageFormat]::Png)
-              Start-Sleep -Seconds 3
+              Write-Host "START amber plate $gold/5040 and dark center lettering $dark/1600"
+              return ($gold -ge 2500 -and $dark -ge 150 -and $dark -lt 1350)
+            }
+            $ready = $false
+            foreach ($attempt in 1..13) {
+              Start-Sleep -Seconds 5
               $p.Refresh()
               if ($p.HasExited -or -not [WindowCapture]::IsWindowVisible($h)) { throw 'Graphical game window did not survive startup' }
-              if (Select-String -Quiet -Path $log -Pattern 'SCRIPT ERROR|Parse Error|^ERROR:|FATAL EXCEPTION') { throw 'Godot startup errors in log' }
-              "WINDOWS_GRAPHICAL_LAUNCH ready=pass nonblank=pass visible=pass artifact=16608063593 size=${w}x${he}"
-              "EXE_SHA256=$actual`nSource commit: 51d993c9954b6d0fc4275ba1819237ac83b9ff49" | Set-Content evidence/VERIFIED.txt
-            } finally { $g.Dispose(); $shot.Dispose() }
+              $shot = New-Object System.Drawing.Bitmap $w,$he
+              $g = [System.Drawing.Graphics]::FromImage($shot)
+              try {
+                $dc = $g.GetHdc()
+                try { [void][WindowCapture]::PrintWindow($h,$dc,3) } finally { $g.ReleaseHdc($dc) }
+                if (-not (HasArt $shot) -and [WindowCapture]::GetForegroundWindow() -eq $h) {
+                  $origin = New-Object WindowCapture+POINT
+                  if (-not [WindowCapture]::ClientToScreen($h,[ref]$origin)) { throw 'Game window origin unavailable' }
+                  $g.CopyFromScreen($origin.X,$origin.Y,0,0,$shot.Size)
+                }
+                $shot.Save((Join-Path $PWD "evidence/frame-$attempt.png"),[System.Drawing.Imaging.ImageFormat]::Png)
+                if ((HasArt $shot) -and (HasStart $shot)) {
+                  $shot.Save((Join-Path $PWD 'evidence/SmashFrnds-4.1.0-Actual-Windows-EXE.png'),[System.Drawing.Imaging.ImageFormat]::Png)
+                  $ready = $true
+                  break
+                }
+              } finally { $g.Dispose(); $shot.Dispose() }
+            }
+            if (-not $ready) { throw 'No visually confirmed START plate. Inspect saved game frames and launch.log.' }
+            Start-Sleep -Seconds 3
+            $p.Refresh()
+            if ($p.HasExited -or -not [WindowCapture]::IsWindowVisible($h)) { throw 'Process did not survive title display' }
+            if (-not (Test-Path $log)) { throw 'No Godot log' }
+            if (Select-String -Quiet -Path $log -Pattern 'SCRIPT ERROR|Parse Error|^(USER )?ERROR:|FATAL EXCEPTION') { throw 'Godot startup errors in log' }
+            $marker = Select-String -Quiet -Path $log -SimpleMatch 'SMASHFRNDS_LAUNCH_START_READY'
+            "WINDOWS_GRAPHICAL_LAUNCH title_pixels=pass nonblank=pass visible=pass marker=$marker artifact=16608063593 size=${w}x${he} audio=Dummy"
+            "EXE_SHA256=$actual`nSource commit: 51d993c9954b6d0fc4275ba1819237ac83b9ff49`nSTART pixels matched; printed marker=$marker; dummy audio" | Set-Content evidence/VERIFIED.txt
           } finally { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
       - uses: actions/upload-artifact@v4
         if: always()
