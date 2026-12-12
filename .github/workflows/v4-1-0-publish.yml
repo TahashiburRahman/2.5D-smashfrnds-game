@@ -1,0 +1,81 @@
+name: Publish verified SmashFrnds 4.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v4-1-0-publish.yml']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: smashfrnds-v4-1-0-publish
+  cancel-in-progress: false
+env:
+  VERIFIED_SHA: 36b1be3ab3f18a18021a417f9206b59c09f7726e
+  NATIVE_RUN: 48958107757
+  ANDROID_RUN: 48958107752
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify pinned artifacts and publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/main'
+          test "$(git rev-parse HEAD^)" = "$VERIFIED_SHA"
+          git diff --exit-code "$VERIFIED_SHA" HEAD -- . ':(exclude).github/workflows/v4-1-0-publish.yml'
+          for run in "$NATIVE_RUN" "$ANDROID_RUN"; do
+            gh run view "$run" --repo "$GITHUB_REPOSITORY" --json conclusion,headSha --jq '.conclusion + " " + .headSha' | grep -Fx "success $VERIFIED_SHA"
+          done
+          tag=v4.1.0
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo 'This tag or release already exists; refusing to overwrite.' >&2
+            exit 1
+          fi
+          gh run download "$ANDROID_RUN" --repo "$GITHUB_REPOSITORY" -n SmashFrnds-4.1.0-Android-candidate -D apk
+          for platform in windows-x64 mac-universal iphoneos-unsigned iphone-simulator; do
+            gh run download "$NATIVE_RUN" --repo "$GITHUB_REPOSITORY" -n "dev-410-${platform}-$VERIFIED_SHA" -D "$platform"
+          done
+          (cd apk && sha256sum -c SHA256SUMS.txt)
+          printf '%s  %s\n' 'e451608964769d97881e344a015572bf35afaccabc2f8f604ab20ca6089526a9' apk/SmashFrnds-V4-Android-Touch.apk | sha256sum -c -
+          grep -F "/tree/$VERIFIED_SHA" apk/TEST-README.txt
+          for platform in windows-x64 mac-universal iphoneos-unsigned; do
+            grep -Fx "source=$VERIFIED_SHA" "$platform/source.txt"
+            (cd "$platform" && sha256sum -c SHA256SUMS.txt)
+          done
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[1-9][0-9]* failures=0' windows-x64/source.txt
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[1-9][0-9]* failures=0' mac-universal/source.txt
+          grep -F 'capture=pass' iphone-simulator/RESULT.txt
+          grep -E '^SIM_JOYSTICK platform=iOS checks=[1-9][0-9]* failures=0$' iphone-simulator/stick-result.txt
+          grep -F 'SMASHFRNDS_ANDROID_LAN_EMULATOR_RESULT' apk/LAN_RESULT.txt
+          mkdir public
+          cp apk/SmashFrnds-V4-Android-Touch.apk public/
+          cp windows-x64/*.exe public/SmashFrnds-V4.exe
+          cp mac-universal/*.zip public/SmashFrnds-V4-macOS.zip
+          cp iphoneos-unsigned/*UNSIGNED-DO-NOT-INSTALL.ipa public/SmashFrnds-V4-iPhone-UNSIGNED.ipa
+          for platform in Android Windows macOS iPhone; do
+            zip -q -r "public/SmashFrnds-V4-${platform}-Notices.zip" LICENSE LICENSING.md licenses docs/FIGHTER_VOICE_CREDITS.json
+          done
+          (cd public && sha256sum ./* > SHA256SUMS.txt)
+          cat > release-notes.md <<EOF
+          SmashFrnds 4.1.0 includes 20 fighters, five arenas, a customizable mobile joystick, and a redesigned Hero Select. The command special is Block → Dodge → Light; Finisher and Regen have separate controls.
+
+          - Android: ARM64 and x86-64; debug-signed. If an older signing certificate differs, a clean install may be required. Uninstalling clears local settings.
+          - Windows: unsigned x64 executable.
+          - macOS: universal app, ad-hoc signed and not notarized.
+          - iPhone: unsigned developer IPA. Not installable without signing and provisioning; not TestFlight.
+
+          Both players need the same build for same-Wi-Fi play. Automated CPU results are not a certification of human competitive balance.
+
+          [Android validation]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$ANDROID_RUN) · [Native build validation]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$NATIVE_RUN)
+          EOF
+          gh release create "$tag" public/* --repo "$GITHUB_REPOSITORY" --target "$VERIFIED_SHA" --latest --title 'SmashFrnds 4.1.0 — Ringside' --notes-file release-notes.md
