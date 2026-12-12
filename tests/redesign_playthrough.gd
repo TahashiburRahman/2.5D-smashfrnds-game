@@ -117,6 +117,8 @@ func run() -> void:
 		return
 	await process_frame
 	verify(game.menu.name==&"ModeMapSetup","Start opens Mode & Arena")
+	if game.menu.has_node("TitleHandoff"):
+		await create_timer(0.30).timeout
 	await shot("03-setup")
 	var prev := game.menu.find_child("SetupPreviousArena",true,false) as Button
 	tap(prev)

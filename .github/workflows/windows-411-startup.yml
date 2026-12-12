@@ -1,0 +1,110 @@
+name: 4.1.1 Windows startup candidate
+# The companion Android launcher workflow runs on the same preset change.
+on:
+  push:
+    branches: ['development/4.1.1-startup']
+    paths: ['.github/workflows/windows-411-startup.yml', 'project.godot', 'export_presets.cfg', 'scripts/**', 'tests/**']
+permissions:
+  contents: read
+concurrency:
+  group: windows-411-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/development/4.1.1-startup'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: windows-x64, runner: windows-2022, editor: win64.exe}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      EDITOR: ${{ matrix.editor }}
+      TEMPLATE_SHA: f5f10dbaf56a7908349e64b94ea8c2c93c2cc11fb1014c9565b68a2bb437b922
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact development source and install Godot 4.3
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          grep -Fx 'config/version="4.1.1"' project.godot
+          mkdir proof
+          printf 'source=%s\ntree=%s\nplatform=%s\nrun=%s/%s/actions/runs/%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$TARGET" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > proof/source.txt
+          cp LICENSE LICENSING.md docs/FIGHTER_VOICE_CREDITS.json proof/
+          cp -R licenses proof/
+          base=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "$base/Godot_v4.3-stable_$EDITOR.zip" -o editor.zip
+          curl -fsSL --retry 3 "$base/Godot_v4.3-stable_export_templates.tpz" -o templates.zip
+          if [[ "$TARGET" == windows-x64 ]]; then
+            echo "$TEMPLATE_SHA  templates.zip" | sha256sum -c -
+            python -m zipfile -e editor.zip .
+            godot="$PWD/Godot_v4.3-stable_win64_console.exe"
+            dest="$(cygpath -u "$APPDATA")/Godot"
+            mkdir -p "$dest/export_templates/4.3.stable"
+            python - "$dest/export_templates/4.3.stable" <<'PYZIP'
+          from pathlib import Path
+          import shutil, sys, zipfile
+          with zipfile.ZipFile("templates.zip") as archive:
+              for kind in ("debug", "release"):
+                  name = f"windows_{kind}_x86_64.exe"
+                  with archive.open("templates/" + name) as src, (Path(sys.argv[1]) / name).open("wb") as out:
+                      shutil.copyfileobj(src, out)
+          PYZIP
+            test -s "$godot"
+            curl -fsSL --retry 3 https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -o rcedit.exe
+            printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/windows/rcedit = "%s"\n' "$(cygpath -m "$PWD/rcedit.exe")" > "$dest/editor_settings-4.3.tres"
+          else
+            echo "$TEMPLATE_SHA  templates.zip" | shasum -a 256 -c -
+            ditto -x -k editor.zip editor
+            godot="$PWD/editor/Godot.app/Contents/MacOS/Godot"
+            dest="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+            mkdir -p "$dest"
+            unzip -qj templates.zip templates/ios.zip templates/macos.zip -d "$dest"
+          fi
+          "$godot" --version | tee -a "$GITHUB_WORKSPACE/proof/source.txt" | grep -F '4.3.stable.official.'
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Export and run the actual desktop executable headlessly
+        if: matrix.target == 'windows-x64' || matrix.target == 'mac-universal'
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --editor --import --log-file "$RUNNER_TEMP/import.log"
+          if [[ "$TARGET" == windows-x64 ]]; then
+            exe="$RUNNER_TEMP/SmashFrnds.exe"
+            "$GODOT" --headless --export-release 'Windows V4 Submission' "$exe" --log-file "$RUNNER_TEMP/export.log"
+            cp "$exe" proof/
+            echo 'Unsigned Windows x64 development build' >> proof/source.txt
+            (cd proof && sha256sum *.exe > SHA256SUMS.txt)
+          else
+            app="$RUNNER_TEMP/SmashFrnds.app"
+            "$GODOT" --headless --export-release 'macOS V4 Submission' "$app" --log-file "$RUNNER_TEMP/export.log"
+            exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+            lipo "$exe" -verify_arch x86_64 arm64
+            codesign --verify --deep --strict "$app"
+            ditto -c -k --sequesterRsrc --keepParent "$app" proof/SmashFrnds-macOS.zip
+            echo "Ad-hoc signed, not notarized; smoke architecture $(uname -m)" >> proof/source.txt
+            (cd proof && shasum -a 256 *.zip > SHA256SUMS.txt)
+          fi
+          "$exe" --headless --fixed-fps 60 --log-file "$RUNNER_TEMP/smoke.log" -- --smashfrnds-smoke
+          grep -E 'SMASHFRNDS_SMOKE_RESULT checks=[1-9][0-9]* failures=0' "$RUNNER_TEMP/smoke.log" >> proof/source.txt
+          grep -E 'NATIVE_KEYBOARD platform=(Windows|macOS) checks=7 failures=0 run_frames=[2-9]' "$RUNNER_TEMP/smoke.log" | tee -a proof/source.txt
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP"/{import,export,smoke}.log; then exit 1; fi
+          if [[ "$TARGET" == mac-universal ]]; then
+            "$GODOT" --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --script tests/animation_render_probe.gd --log-file "$RUNNER_TEMP/animation.log"
+            grep -E 'ANIMATION_RENDER_RESULT checks=[1-9][0-9]* failures=0' "$RUNNER_TEMP/animation.log" | tee -a proof/source.txt
+            if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "$RUNNER_TEMP/animation.log"; then exit 1; fi
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: SmashFrnds-4.1.1-Windows-startup-candidate
+          path: proof/
+          if-no-files-found: error
+          retention-days: 7

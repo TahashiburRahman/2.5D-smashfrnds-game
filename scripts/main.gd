@@ -239,6 +239,11 @@ func _ready() -> void:
 			get_tree().remove_meta(&"smashfrnds_open_setup")
 			guided_setup = true
 			show_match_setup()
+			if get_tree().has_meta(&"smashfrnds_title_rect"):
+				var title_rect: Rect2 = get_tree().get_meta(&"smashfrnds_title_rect")
+				get_tree().remove_meta(&"smashfrnds_title_rect")
+				if not finish_motion_reduced():
+					_wipe_title(title_rect)
 		else:
 			show_menu()
 			if OS.has_feature("android"):
@@ -795,6 +800,35 @@ func clear_match() -> void:
 	guide_left = null
 	guide_right = null
 
+# Carry the actual launch crop across the scene cut, in viewport space.
+# The transient plate never takes focus or intercepts a setup tap.
+func _wipe_title(rect: Rect2) -> void:
+	var layer := CanvasLayer.new()
+	layer.name = &"TitleHandoff"
+	layer.layer = presentation_layer().layer + 1
+	menu.add_child(layer)
+	var mask := Control.new()
+	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mask.clip_contents = true
+	mask.size = get_viewport().get_visible_rect().size
+	layer.add_child(mask)
+	var plate := TextureRect.new()
+	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	plate.texture = load(LOADING_ART)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.position = rect.position
+	plate.size = rect.size
+	mask.add_child(plate)
+	var edge := ColorRect.new()
+	edge.color = ACCENT
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mask.add_child(edge)
+	edge.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	edge.offset_left = -5
+	var wipe := layer.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	wipe.tween_property(mask,"size:x",0.0,0.22)
+	wipe.tween_callback(layer.queue_free)
+
 func show_match_setup() -> void:
 	clear_match()
 	menu = screen()
@@ -819,7 +853,7 @@ func show_match_setup() -> void:
 	rule(card,Rect2(36,36,5,39),Color("b68956"))
 	var audio := button_at(card,"AUDIO",Rect2(520,26,152,78),open_audio_settings.bind(menu))
 	audio.name = &"SetupAudioSettings"
-	audio.tooltip_text = "Audio settings"
+	audio.tooltip_text = "" if uses_touch_ui() else "Audio settings"
 	Marquee.glyph(audio,Marquee.GEAR)
 	if uses_touch_ui():
 		var setup_controls := button_at(card,"CONTROLS",Rect2(688,26,222,78),show_menu_touch_settings)
@@ -830,7 +864,7 @@ func show_match_setup() -> void:
 	if runtime_platform() != "iOS":
 		var setup_exit := button_at(card,"Exit",Rect2(926,26,150,78),func(): get_tree().quit())
 		setup_exit.name = &"ExitApp"
-		setup_exit.tooltip_text = "Close SmashFrnds"
+		setup_exit.tooltip_text = "" if uses_touch_ui() else "Close SmashFrnds"
 		Marquee.glyph(setup_exit,Marquee.CLOSE)
 		setup_exit.add_theme_stylebox_override("hover",ui_style(Color("493137"),Color("d58f77")))
 
@@ -847,7 +881,7 @@ func show_match_setup() -> void:
 	swipe.size = Vector2(596,335)
 	swipe.clip_contents = true
 	swipe.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	swipe.tooltip_text = "Drag or swipe horizontally to browse arenas"
+	swipe.tooltip_text = "" if uses_touch_ui() else "Drag or swipe horizontally to browse arenas"
 	preview_plate.add_child(swipe)
 	var thumb := texture_at(swipe,Rect2(Vector2.ZERO,swipe.size))
 	thumb.name = &"SetupArenaPreview"
@@ -943,11 +977,11 @@ func show_match_setup() -> void:
 	swipe.swiped.connect(advance)
 	var previous := button_at(preview_plate,"",Rect2(5,342,91,76),advance.bind(-1))
 	previous.name = &"SetupPreviousArena"
-	previous.tooltip_text = "Previous arena"
+	previous.tooltip_text = "" if uses_touch_ui() else "Previous arena"
 	Marquee.glyph(previous,Marquee.BACK,true)
 	var next := button_at(preview_plate,"",Rect2(502,342,91,76),advance.bind(1))
 	next.name = &"SetupNextArena"
-	next.tooltip_text = "Next arena"
+	next.tooltip_text = "" if uses_touch_ui() else "Next arena"
 	Marquee.glyph(next,Marquee.NEXT,true)
 	for arrow in [previous,next]:
 		arrow.add_theme_constant_override("icon_max_width",42)
