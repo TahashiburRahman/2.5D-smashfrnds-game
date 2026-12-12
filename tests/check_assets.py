@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Dependency-free asset contract checks from the repository root."""
-import json, struct, zlib
+import hashlib, json, re, struct, zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,10 +35,22 @@ def png(path, expected, rgba=False):
 
 roster = json.loads((CHAR/'roster.json').read_text(encoding='utf-8'))
 meta = json.loads((ANIM/'animations.json').read_text(encoding='utf-8'))
-ids = {c['id'] for c in roster['characters']}
-assert ids == {'blaze','meilin','aegis','dune','titan','nyx','volt','frost','thorn','shade'}
-assert len(roster['characters']) == len(ids) == 10
-assert {c['id'] for c in meta['fighters']} == ids
+# These are the playable slots for this release. Taal is loaded from the
+# independently approved bundle and inserted at its stable LAN slot.
+expected = [
+    'blaze', 'meilin', 'aegis', 'dune', 'titan', 'nyx', 'volt', 'frost', 'thorn', 'shade',
+    'taal', 'rivet', 'kheya', 'pivvi', 'jori', 'kiln', 'nuri', 'orrik', 'benu', 'ghum',
+]
+manifest = (ROOT/'scripts/roster_manifest.gd').read_text(encoding='utf-8')
+manifest_ids = re.search(r'^const IDS := (\[[^\]]*\])', manifest, re.M)
+manifest_taal_slot = re.search(r'^const TAAL_SLOT := (\d+)\s*$', manifest, re.M)
+assert manifest_ids and json.loads(manifest_ids.group(1)) == expected
+assert manifest_taal_slot and int(manifest_taal_slot.group(1)) == expected.index('taal')
+expected_disk = [fighter_id for fighter_id in expected if fighter_id != 'taal']
+assert [c['id'] for c in roster['characters']] == expected_disk
+assert [c['id'] for c in meta['fighters']] == expected_disk
+profiles = json.loads((CHAR/'combat_profiles.json').read_text(encoding='utf-8'))['fighters']
+assert set(profiles) == set(expected_disk)
 required_clips = {'idle','run','jump','fall','light_attack','heavy_attack','block','dodge','hit','knockout'}
 for c in roster['characters']:
     png(CHAR/c['sprite'],tuple(c.get('canvas_px',roster['canvas_px'])),True)
@@ -57,7 +69,24 @@ for c in meta['fighters']:
         assert clip['fps']>0 and isinstance(clip['loop'],bool), name
     assert c['sheet'] == c['id']+'_animations.png'
     png(ANIM/c['sheet'],(cols*w,rows*h),True)
+# The separate Taal loader expects reviewed RGBA art and this exact atlas
+# grid/anchor. Validate the raw files, not just its approval metadata.
+taal = ROOT/'extras/taal'
+taal_art = taal/'art'
+approval = json.loads((taal_art/'approved.json').read_text(encoding='utf-8'))
+assert approval['id'] == 'taal'
+for name, key, size in [
+    ('taal.png', 'portrait_sha256', (512, 512)),
+    ('taal_animations.png', 'atlas_sha256', (1024, 1024)),
+]:
+    path = taal_art/name
+    png(path, size, True)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == approval[key], path
+taal_visuals = (taal/'taal_visuals.gd').read_text(encoding='utf-8')
+assert re.search(r'"grid":\{"columns":4,"rows":4,"cell_width":256,"cell_height":256\}', taal_visuals)
+assert re.search(r'"anchor_px":\[128,224\]', taal_visuals)
+
 # Authored overscan: center crop to the current screen, not pre-stretch to 16:9.
 for name in ['sunset_neon_rooftop_arena.png','forest_ruins_arena.png','golden_bazaar_sunset_arena.png']:
     png(ROOT/'assets/maps'/name,(1536,1024))
-print('PASS roster, animation contract and 23 PNG images')
+print(f'PASS {len(expected)} roster slots, {2 * len(expected) + 3} PNG images and animation contracts')

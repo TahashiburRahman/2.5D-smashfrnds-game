@@ -2,7 +2,7 @@ name: 4.1.0 Android launcher preview
 on:
   push:
     branches: ['development/4.1.0-redesign']
-    paths: ['.github/workflows/android-410-launcher-preview.yml', 'assets/ui/android/**', 'export_presets.cfg', 'assets/characters/roster.json', 'assets/audio/fighter_dialogue/**']
+    paths: ['.github/workflows/android-410-launcher-preview.yml', 'assets/ui/android/**', 'export_presets.cfg', 'assets/characters/roster.json', 'assets/audio/fighter_dialogue/**', 'tests/check_assets.py']
   workflow_dispatch:
 
 permissions:
