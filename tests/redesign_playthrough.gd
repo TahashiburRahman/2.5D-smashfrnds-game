@@ -141,7 +141,7 @@ func run() -> void:
 	if not game.running:
 		quit(1)
 		return
-	verify(game.stage_root.get_child(0).visible and game.stage_root.get_child(0).texture.resource_path.ends_with("ferry_ghat_at_dusk.webp"),"native stage sprite remains visible")
+	verify(game.stage_root.get_child(0).visible and game.stage_root.get_child(0).texture.resource_path=="res://assets/maps/v410/ferry_ghat.webp","native stage sprite remains visible")
 	await shot("07-arena-art")
 	# Reproducible visual fixture: set the opponent at low HP; the authored
 	# Dune input, projectile, damage resolver, and finish run normally.

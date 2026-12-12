@@ -38,7 +38,7 @@ func run() -> void:
 	check(loading.mouse_filter == Control.MOUSE_FILTER_STOP and is_instance_valid(art), "loading owns a centered composition and blocks menu presses")
 	check(loading.get_child(0).anchor_right == 1.0 and loading.get_child(0).anchor_bottom == 1.0, "backdrop covers expanded mobile viewport")
 	check(art != null and art.size.is_equal_approx(Vector2(1280, 720)) and art.anchor_left == 0.5, "authored composition stays centered at original aspect")
-	check(game.loading_portraits == 10 and art.get_child(0).texture.resource_path == "res://assets/ui/loading_roster.webp", "match loading uses the original illustrated banner")
+	check(game.loading_portraits == 11 and art.get_child(0).texture.resource_path == "res://assets/ui/loading_roster.webp", "match loading uses the 11-fighter illustrated banner")
 	var lane := art.get_node_or_null("MatchLoadingLane") as Control
 	check(lane != null and lane.clip_contents and is_instance_valid(lane.get_node_or_null("LoadingTitanDash")), "Titan is confined to an isolated match-loading strip")
 	check(not game.menu.is_visible_in_tree(), "loading hides otherwise live menu controls")

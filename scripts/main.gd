@@ -1332,6 +1332,10 @@ func update_idle_portrait(portrait: TextureRect, fighter: Dictionary) -> void:
 			if first:
 				var cell := first.get_size()
 				var fit := minf(portrait.size.x/cell.x,(portrait.size.y+28.0)/cell.y)
+				# One fit for each entire atlas, never per frame. Reserve headroom
+				# at the crest of the 33px hop, including Titan’s high guard.
+				if id == "titan":
+					fit = minf(fit,185.0 / (224.0 - 36.0))
 				var offset: Vector2 = catalog.visual_settings(id)["offset"]
 				# Frame cells all share one origin. Scale the atlas cell, not each pose.
 				idle.offset = offset
@@ -1455,39 +1459,24 @@ func show_loading() -> void:
 	composition.offset_right = VIEW.x * 0.5
 	composition.offset_top = -VIEW.y * 0.5
 	composition.offset_bottom = VIEW.y * 0.5
-	loading_portraits = 0
-	if ResourceLoader.exists(LOADING_ART):
-		var art := texture_at(composition,Rect2(Vector2.ZERO,VIEW),load(LOADING_ART))
-		art.stretch_mode = TextureRect.STRETCH_SCALE
-		loading_portraits = 10
-	else:
-		# Development fallback reuses existing portraits. Stable release requires the composed image.
-		var order := ["aegis","frost","titan","thorn","dune","shade","nyx","blaze","meilin","volt"]
-		for i in range(order.size()):
-			var x := 18.0+(i%5)*248.0
-			var y := 132.0+floori(i/5.0)*252.0
-			texture_at(composition,Rect2(x,y,236,244),load(Catalog.ROOT+order[i]+".png"))
-			loading_portraits += 1
-	# Keep match-specific details in a footer over the original illustrated banner.
-	rule(composition,Rect2(0,562,1280,158),Color("#0c151fee"))
-	rule(composition,Rect2(36,578,5,65),ACCENT)
-	text_at(composition,"ENTER THE ARENA",Vector2(54,577),36)
-	muted_at(composition,"PREPARE FOR BATTLE",Vector2(57,628),15)
-	var v := muted_at(composition,"V"+str(ProjectSettings.get_setting("application/config/version")),Vector2(1080,585),15)
-	v.size.x = 160
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var arena := muted_at(composition,str(arena_pool[selection[3]]["name"]).to_upper(),Vector2(740,629),15)
-	arena.size.x = 500
-	arena.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rule(composition,Rect2(36,662,1208,1),Color("51565c"))
-	muted_at(composition,"LOADING MATCH",Vector2(36,674),13)
-	var lane := rule(composition,Rect2(930,653,314,57),Color("#192b3b"))
+	# Overscan is painted into the poster. Show the centered 16:9 safe
+	# composition plus its natural extensions on wider and taller devices.
+	var art := texture_at(composition,Rect2(-320,-180,1920,1080),load(LOADING_ART))
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	loading_portraits = 11
+	var stage := text_at(composition,str(arena_pool[selection[3]]["name"]).to_upper(),Vector2(0,575),33)
+	Marquee.title(stage,33)
+	stage.size.x = VIEW.x
+	stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var loading := muted_at(composition,"LOADING MATCH",Vector2(369,646),22)
+	Marquee.title(loading,22)
+	var lane := rule(composition,Rect2(535,618,339,62),Color("#071422"))
 	lane.name = &"MatchLoadingLane"
 	lane.clip_contents = true
 	var dash := preload("res://scripts/loading_titan_dash.gd").new()
 	dash.duration = 0.32
 	dash.name = &"LoadingTitanDash"
-	dash.size = Vector2(312,57)
+	dash.size = lane.size
 	lane.add_child(dash)
 
 func start_selected() -> void:
