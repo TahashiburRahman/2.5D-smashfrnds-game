@@ -376,7 +376,7 @@ func _exit_tree() -> void:
 	release_all()
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font := preload("res://assets/fonts/barlow/BarlowCondensed-ExtraBoldItalic.ttf")
 	var grabbed: Array = drag_fingers.values()
 	for i in range(BUTTONS.size()):
 		var button: Dictionary = BUTTONS[i]
@@ -402,15 +402,15 @@ func _draw() -> void:
 			if visibility > 0.0:
 				draw_faded_direction(center,radius,action=="p1_right",visibility,pressed)
 			continue
-		var size := roundi(radius*0.29)
+		var size := roundi(radius*0.375)
 		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 		var baseline := (font.get_ascent(size)-font.get_descent(size))*0.5
-		var anchor := center+Vector2(-width*0.5,baseline+radius*0.30)
+		var anchor := center+Vector2(-width*0.5,baseline+radius*0.36)
 		var ink := Color("101725")
 		ink.a = lerpf(1.0,0.70,visibility)
 		var letters := Color("fff9ec")
 		letters.a = lerpf(1.0,0.80,visibility)
-		if not pressed:
+		if not pressed or visibility >= 0.4:
 			draw_string_outline(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,4,ink)
 		draw_string(font,anchor,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,size,ink if pressed and visibility < 0.4 else letters)
 
